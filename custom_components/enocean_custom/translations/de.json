@@ -57,6 +57,12 @@
         "dimmer_4bs": "4BS-Dimmer (z. B. Eltako)"
       }
     },
+    "ute_output": {
+      "options": {
+        "0": "Ausgang 1",
+        "1": "Ausgang 2"
+      }
+    },
     "pairing_failure_action": {
       "options": {
         "retry": "Erneut versuchen",
@@ -259,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Ubiwizz-Modul über seine UTE-Anfrage zuordnen",
-        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie Ausgang 1 oder 2. Home Assistant aktiviert dann einen zeitlich begrenzten Empfänger, bevor Sie die lokale PRESS-Sequenz starten; er antwortet nur auf eine passende UTE-Anfrage dieses Moduls. Das EEP wird dem empfangenen Telegramm entnommen, nicht geraten.",
+        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie Ausgang 1 oder Ausgang 2. Ist dieses Modul bereits mit diesem Gateway verknüpft, hebt eine erfolgreiche neue Verknüpfung sie auf: Führen Sie pro Ausgang nur einen aktivierten Zyklus und eine PRESS-Sequenz aus. Home Assistant aktiviert einen zeitlich begrenzten Listener, antwortet nur auf eine passende UTE-Anfrage und verlangt vor dem Speichern eine D2-Statusantwort des gewählten Ausgangs. Das EEP stammt aus dem empfangenen Telegramm und wird nicht geraten.",
         "data": {
           "name": "Name",
           "qr_code": "Modul-EURID oder Inbetriebnahme-Etikett",
@@ -268,16 +274,23 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale Zuordnung jetzt starten",
-        "description": "Der Empfänger ist scharf. Bestätigen Sie sofort und starten Sie dann die lokale PRESS-Sequenz. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, auf das rote Blinken warten, dann einen weiteren kurzen Tastendruck. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden gedrückt halten (Werksreset). Home Assistant sendet kein UTE-Telegramm, bis es die passende bidirektionale Anfrage genau dieses Moduls empfängt.",
+        "description": "Mit der Bestätigung wird der Listener aktiviert. Führen Sie direkt danach genau eine lokale PRESS-Sequenz für den gewählten Ausgang aus. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset). Eine erfolgreiche Antwort schaltet die Verknüpfung um: War das Modul bereits mit diesem Gateway verknüpft, wird die Verknüpfung aufgehoben. Home Assistant prüft den Ausgang anschließend mit begrenzten schreibgeschützten D2-Statusabfragen und speichert erst nach seiner Antwort. Bleibt das Modul stumm, wiederholen Sie PRESS nicht sofort; lesen Sie zuerst die Hinweise zur Wiederholung.",
         "data": {
-          "ute_ready": "Der UTE-Empfänger ist scharf; ich starte jetzt die lokale PRESS-Sequenz"
+          "ute_ready": "UTE-Empfänger scharf schalten; ich starte die lokale PRESS-Sequenz direkt danach"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Vorhandenen Schalter durch lokale Zuordnung umwandeln",
-        "description": "Vorhandener Schalter: {name}. Nach der passenden UTE-Anfrage des Moduls und der bestätigten Antwort wird diese Zeile auf das vom Modul deklarierte Funkprofil umgestellt und sendet gerichtete D2-Befehle mit der Base ID des Gateways. Name, Entität, Gerät und Bereich bleiben erhalten. Diese Umwandlung kann nicht über die Oberfläche rückgängig gemacht werden; stellen Sie dafür ein Home-Assistant-Backup wieder her. Der Empfänger ist noch nicht scharf. Bestätigen Sie und starten Sie dann sofort die lokale PRESS-Sequenz. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, auf das rote Blinken warten, dann einen weiteren kurzen Tastendruck. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden gedrückt halten (Werksreset).",
+        "description": "Vorhandener Schalter: {name}. Der Listener ist noch nicht aktiviert. Führen Sie nach der Zustimmung genau eine lokale PRESS-Sequenz für den gewählten Ausgang aus. Eine erfolgreiche Antwort schaltet die Verknüpfung um: Ein bereits mit diesem Gateway verknüpftes Modul wird getrennt. Erst eine anschließende passende D2-Statusantwort beweist die Steuerung und wandelt diese Zeile in das vom Modul gemeldete Funkprofil um, mit gerichteten D2-Befehlen von der Base ID des Gateways. Name, Entität, Gerät und Bereich bleiben erhalten; ohne diese Antwort bleibt die Zeile unverändert. Die Umwandlung kann in der Oberfläche nicht rückgängig gemacht werden; stellen Sie dafür ein Home-Assistant-Backup wieder her. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset).",
         "data": {
           "ute_ready": "Ich stimme der Umwandlung dieses Schalters zu; Empfänger scharf schalten, dann starte ich die lokale PRESS-Sequenz"
+        }
+      },
+      "ute_discover_retry_confirm": {
+        "title": "Verknüpfung des vorhandenen Ubiwizz-Schalters wiederholen",
+        "description": "Vorhandener durch UTE nachgewiesener Schalter: {name}. Der Listener ist noch nicht aktiviert. Eine neue erfolgreiche UTE-Antwort schaltet die Verknüpfung um: Da dieses Modul bereits mit diesem Gateway verknüpft sein kann, kann die Verknüpfung aufgehoben werden. Stimmen Sie nur zu, wenn Sie genau einen aktivierten Zyklus und eine PRESS-Sequenz am gewählten Ausgang ausführen möchten. Home Assistant verwendet anschließend begrenzte schreibgeschützte D2-Statusabfragen; die vorhandene Zeile wird erst nach einer passenden Antwort gespeichert und bleibt sonst unverändert. Name, Entität, Gerät und Bereich bleiben erhalten.",
+        "data": {
+          "ute_ready": "Ich verstehe das Umschalten der Verknüpfung und stimme einer einmaligen Wiederholung für diesen Schalter zu"
         }
       },
       "radio_probe": {
@@ -318,6 +331,7 @@
       "waiting_for_device": "Drücken Sie jetzt die Taste am Gerät. Es wird bis zu 60 Sekunden auf einen unbekannten EnOcean-Sender gewartet.",
       "pairing_actuator": "Kopplung läuft bis zu {timeout} Sekunden. Befehle werden wiederholt gesendet; halten Sie das Modul im Kopplungsmodus.",
       "waiting_for_ute_request": "Es wird bis zu {timeout} Sekunden auf die exakte UTE-Anfrage des Moduls gewartet. Home Assistant antwortet nur auf eine passende Anfrage innerhalb der Protokollfrist.",
+      "verifying_ute_association": "Die UTE-Antwort wurde akzeptiert. Der gewählte Ausgang wird etwa {timeout} Sekunden lang mit schreibgeschützten D2-Statusabfragen geprüft; das Modul kann bis zum Verlassen des Verknüpfungsmodus stumm bleiben. Ohne seine Antwort wird nichts gespeichert.",
       "waiting_for_radio_probe": "Es wird bis zu {timeout} Sekunden auf ein vollständiges Telegramm des ausgewählten Moduls gewartet. Diese Diagnose sendet keinen Funkbefehl."
     },
     "error": {
@@ -328,7 +342,7 @@
       "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
       "invalid_qr_code": "Der Wert ist weder ein unterstützter Inbetriebnahme-QR-Inhalt der EnOcean Alliance noch eine ID im Format AA:BB:CC:DD.",
       "invalid_ute_target": "Geben Sie die exakte Vier-Byte-EURID des Moduls als AA:BB:CC:DD oder ein unterstütztes Inbetriebnahme-Etikett ein.",
-      "ute_not_ready": "Bestätigen Sie, dass der Empfänger scharf ist, bevor Sie die lokale PRESS-Sequenz starten.",
+      "ute_not_ready": "Bestätigen Sie, dass Sie die lokale PRESS-Sequenz starten, sobald der Empfänger scharf ist.",
       "invalid_exact_integer": "Der Wert muss eine exakte ganze Zahl innerhalb der angezeigten Grenzen sein.",
       "invalid_number": "Der Wert muss eine endliche Zahl innerhalb der angezeigten Grenzen sein.",
       "invalid_temperature_range": "Die Minimaltemperatur muss unter der Maximaltemperatur liegen.",
@@ -367,6 +381,7 @@
       "ute_discovery_queue_rejected": "Die UTE-Antwort wurde nicht in die Dongle-Warteschlange aufgenommen. Es wurde kein Gerät gespeichert.",
       "ute_discovery_base_id_unavailable": "Die Base-ID des Dongles ist nicht verfügbar, daher wurde die passende Anfrage nicht beantwortet und kein Gerät gespeichert.",
       "ute_discovery_transport_rejected": "Die passende UTE-Anfrage wurde empfangen und eine Antwort geschrieben, aber ESP3 hat ihr Transportergebnis abgelehnt. Es wurde kein Gerät gespeichert.",
+      "ute_discovery_unconfirmed": "Die UTE-Antwort wurde akzeptiert, aber das Modul hat nicht auf die begrenzten D2-Statusprüfungen des gewählten Ausgangs geantwortet. Es wurde nichts geschrieben und eine vorhandene Zeile bleibt unverändert. Das Modul hat die Verknüpfung möglicherweise umgeschaltet oder befand sich noch im lokalen Verknüpfungsmodus. Prüfen Sie seinen physischen Zustand und wiederholen Sie den Vorgang nur einmal mit einem aktivierten Zyklus und einer PRESS-Sequenz; wiederholen Sie die Sequenz nicht in einer Schleife.",
       "ute_discovery_collision": "Diese Ausgangsidentität und dieser Kanal existieren bereits. Es wurde kein Gerät gespeichert.",
       "ute_discovery_failed": "Die UTE-Zuordnung konnte nicht sicher abgeschlossen werden. Es wurde kein Gerät gespeichert.",
       "ute_discovery_no_request": "Vor Ablauf des Empfangsfensters wurde keine passende UTE-Anfrage empfangen. Es wurde weder eine Funkantwort gesendet noch ein Gerät gespeichert.",

@@ -1,5 +1,41 @@
 # Changelog
 
+## 2.16.5 - 2026-12-06
+
+### Fixes
+
+- **The Ubiwizz UTE association names the output instead of a raw channel
+  number.** The guided association asked for "channel 0/1"; it now offers
+  *Sortie 1* and *Sortie 2* (English: *Output 1/2*), matching the module
+  silkscreen, and keeps the internal channel mapping invisible.
+- **The association warns about the toggle behavior before arming.** A
+  UBID1507C accepts every association answer while it is in learn mode and
+  each accepted answer *undoes* the previous one: associating twice silences
+  the module. The confirmation screen now spells this out before the
+  listener is armed, and its wording no longer claims the listener is armed
+  before it actually is: confirming is what arms it.
+- **Nothing is written before the module proves itself.** After the UTE
+  exchange is accepted on the transport, Home Assistant now sends up to four
+  read-only D2 status queries (at 0, 10, 20 and 30 seconds, covering the
+  module's local-association interval) and only creates or converts the row
+  if the module answers one. The queries run on their own progress screen,
+  with a dedicated "do not press PRESS again" text, so the wait is visible
+  instead of looking stuck on "waiting for the module request". No relay
+  command is ever sent. A silent module aborts with a dedicated retry
+  message and leaves the configuration strictly unchanged.
+- **An already associated row can be re-associated safely.** Re-running the
+  association for an exact UTE row (same EURID and output, radio proof
+  present) previously failed as a collision, which made recovery from a
+  module-side toggle impossible. It now opens a dedicated consent screen
+  that names the row; on success the same device, entities and subentry are
+  kept and no duplicate is created.
+
+### Documentation
+
+- The README and `docs/ubiwizz-installation.md` describe the output choice,
+  the toggle warning, the application-level proof and the consented retry,
+  in English, French, German and Dutch.
+
 ## 2.16.4 - 2026-12-06
 
 ### Fixes

@@ -40,7 +40,9 @@ from .const import (
 from .d2_01 import (
     CONF_D2_01_FEEDBACK_CHECK,
     CONF_D2_01_QUERY_ON_START,
+    D201Target,
     d2_01_targets,
+    get_d2_01_runner,
 )
 from .device_catalog import (
     UBIWIZZ_LIGHT_D2_01_08,
@@ -150,6 +152,32 @@ UTE_DISCOVERY_LISTEN_TIMEOUT = 180
 # the matching module request has been answered, not when the listener is
 # armed: the listening window itself is bounded by UTE_DISCOVERY_LISTEN_TIMEOUT.
 UTE_DISCOVERY_TIMEOUT = 30.0
+# The observed module stays in association mode for about 30 seconds and does
+# not answer D2 queries during that time. Query immediately, then every 10 s:
+# the fourth attempt is the first one certain to be at/after that boundary.
+# Each attempt retains the D2-01 specification's own 300 ms response window.
+UTE_DISCOVERY_VERIFY_ATTEMPTS = 4
+UTE_DISCOVERY_VERIFY_INTERVAL = 10.0
+
+
+def _ubiwizz_output_selector() -> selector.SelectSelector:
+    """Return the translated one-based output picker; stored values stay 0/1."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[str(channel) for channel in UBID1507C.output_channels],
+            translation_key="ute_output",
+        )
+    )
+
+
+def _ubiwizz_output_channel(value: object) -> int | None:
+    """Accept selector strings and legacy direct integer submissions."""
+    if isinstance(value, str) and value in tuple(
+        str(channel) for channel in UBID1507C.output_channels
+    ):
+        return int(value)
+    channel = _exact_int(value)
+    return channel if channel in UBID1507C.output_channels else None
 
 
 def _unique_id_for(device: dict[str, Any]) -> str:
@@ -210,14 +238,7 @@ def _ute_discovery_schema() -> vol.Schema:
             vol.Required(_CONF_QR_CODE): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),
-            vol.Required(CONF_CHANNEL, default=0): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=min(UBID1507C.output_channels),
-                    max=max(UBID1507C.output_channels),
-                    step=1,
-                    mode=selector.NumberSelectorMode.BOX,
-                )
-            ),
+            vol.Required(CONF_CHANNEL, default="0"): _ubiwizz_output_selector(),
         }
     )
 
@@ -468,6 +489,23 @@ def _commissioning_identity_conflicts_with_existing(
     return label_profile is not None and label_profile != _D2_RELAY_EEP
 
 
+def _is_exact_ute_row(device: dict[str, Any]) -> bool:
+    """Return whether a default switch carries this Ubiwizz UTE radio proof."""
+    metadata = device.get(CONF_RADIO_METADATA)
+    return (
+        device.get("platform") == "switch"
+        and device.get("switch_type") == "default"
+        and isinstance(metadata, dict)
+        and metadata.get("sender_id") == device.get("id")
+        and metadata.get("evidence") == Evidence.EXACT.value
+        and metadata.get("eep_source") == "radio_declared"
+        and metadata.get("eep") in ("D2-01-08", "D2-01-12")
+        and metadata.get("manufacturer_id") == UBID1507C.ute_manufacturer_id
+        and not metadata.get("product_id")
+        and not metadata.get("product_reference")
+    )
+
+
 class EnOceanOptionsFlow(OptionsFlow):
     """Add or remove EnOcean devices entirely from the UI."""
 
@@ -495,6 +533,8 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._ute_discovery_name: str | None = None
         self._ute_discovery_existing_name: str | None = None
         self._ute_discovery_converting = False
+        self._ute_discovery_retrying = False
+        self._ute_discovery_verify_task: asyncio.Task[None] | None = None
         self._ute_discovery_eep: str | None = None
         self._ute_discovery_channel: int | None = None
         self._ute_discovery_target_id: list[int] | None = None
@@ -795,7 +835,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         if user_input is None:
             return self._show_ute_discovery_form()
 
-        channel = _exact_int(user_input.get(CONF_CHANNEL))
+        channel = _ubiwizz_output_channel(user_input.get(CONF_CHANNEL))
         target_id = _parse_commissioning_code(user_input.get(_CONF_QR_CODE))
         if channel not in UBID1507C.output_channels:
             return self._show_ute_discovery_form(
@@ -814,6 +854,10 @@ class EnOceanOptionsFlow(OptionsFlow):
             conversion["name"] if conversion is not None else None
         )
         self._ute_discovery_converting = conversion is not None
+        self._ute_discovery_retrying = conversion is not None and _is_exact_ute_row(
+            conversion
+        )
+        self._ute_discovery_verify_task = None
         self._ute_discovery_eep = None
         self._ute_discovery_channel = channel
         self._ute_discovery_target_id = target_id
@@ -829,16 +873,11 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._ute_discovery_generation += 1
 
         if conversion is not None:
-            # Converting an existing entity is a separate, explicit consent gate.
-            # Do not even arm the listener before the operator acknowledges it.
+            # Existing rows require a dedicated consent gate before arming.
+            if self._ute_discovery_retrying:
+                return await self.async_step_ute_discover_retry_confirm()
             return await self.async_step_ute_discover_convert_confirm()
-        manager = get_learn_manager(self.hass)
-        if not manager.start_ute(
-            timeout=UTE_DISCOVERY_LISTEN_TIMEOUT,
-            owner=_FLOW_OWNER,
-            packet_callback=self._ute_request_received,
-        ):
-            return self.async_abort(reason="learn_in_progress")
+        # Every path shows the association-toggle warning before arming.
         return await self.async_step_ute_discover_confirm()
 
     async def async_step_ute_discover_convert_confirm(self, user_input=None):
@@ -854,6 +893,28 @@ class EnOceanOptionsFlow(OptionsFlow):
                     {} if user_input is None else {_CONF_UTE_READY: "ute_not_ready"}
                 ),
             )
+        return await self._async_arm_ute_discovery()
+
+    async def async_step_ute_discover_retry_confirm(self, user_input=None):
+        """Consent explicitly to the association toggle on an exact UTE row."""
+        if (
+            not self._ute_discovery_retrying
+            or self._ute_discovery_existing_name is None
+        ):
+            return self.async_abort(reason="ute_discovery_collision")
+        if user_input is None or user_input.get(_CONF_UTE_READY) is not True:
+            return self.async_show_form(
+                step_id="ute_discover_retry_confirm",
+                data_schema=_ute_discovery_confirm_schema(),
+                description_placeholders={"name": self._ute_discovery_existing_name},
+                errors=(
+                    {} if user_input is None else {_CONF_UTE_READY: "ute_not_ready"}
+                ),
+            )
+        return await self._async_arm_ute_discovery()
+
+    async def _async_arm_ute_discovery(self):
+        """Arm the one-request listener only after the applicable consent."""
         manager = get_learn_manager(self.hass)
         if not manager.start_ute(
             timeout=UTE_DISCOVERY_LISTEN_TIMEOUT,
@@ -878,7 +939,7 @@ class EnOceanOptionsFlow(OptionsFlow):
                 errors={_CONF_UTE_READY: "ute_not_ready"},
             )
         self._ute_discovery_ready = True
-        return await self.async_step_ute_discover_progress()
+        return await self._async_arm_ute_discovery()
 
     async def async_step_ute_discover_progress(self, user_input=None):
         """Wait for a matching inbound CMD0 and its bounded CMD1 response."""
@@ -906,6 +967,45 @@ class EnOceanOptionsFlow(OptionsFlow):
                 progress_action="waiting_for_ute_request",
                 progress_task=task,
                 description_placeholders={"timeout": str(UTE_DISCOVERY_LISTEN_TIMEOUT)},
+            )
+        if self._ute_discovery_outcome == "transport_accepted":
+            return self.async_show_progress_done(next_step_id="ute_discover_verify")
+        return self.async_show_progress_done(next_step_id="ute_discover_result")
+
+    async def async_step_ute_discover_verify(self, user_input=None):
+        """Show the application-level proof as its own progress screen.
+
+        The first progress task ends once the UTE response transport finished.
+        Verification runs in a second task so the frontend really switches to
+        the "do not press PRESS again" text before the first query is sent.
+        """
+        task = self._ute_discovery_verify_task
+        if task is None:
+            if (
+                self._ute_discovery_outcome != "transport_accepted"
+                or self._ute_discovery_device is None
+            ):
+                return self.async_abort(reason="ute_discovery_not_ready")
+            generation = self._ute_discovery_generation
+            task = self.hass.async_create_task(
+                self._async_verify_ute_association(generation),
+                "EnOcean UTE application proof",
+            )
+            self._ute_discovery_verify_task = task
+        if not task.done():
+            return self.async_show_progress(
+                step_id="ute_discover_verify",
+                progress_action="verifying_ute_association",
+                progress_task=task,
+                description_placeholders={
+                    "timeout": str(
+                        round(
+                            UTE_DISCOVERY_VERIFY_INTERVAL
+                            * (UTE_DISCOVERY_VERIFY_ATTEMPTS - 1)
+                            + 5
+                        )
+                    )
+                },
             )
         return self.async_show_progress_done(next_step_id="ute_discover_result")
 
@@ -936,6 +1036,40 @@ class EnOceanOptionsFlow(OptionsFlow):
                 generation,
                 "timeout" if self._ute_discovery_written else "write_unconfirmed",
             )
+            return
+
+    async def _async_verify_ute_association(self, generation: int) -> None:
+        """Require D2 CMD4 application proof before exposing a writable row.
+
+        Only read-only CMD3 status queries are sent. Four attempts at 0/10/20/30
+        seconds cover the observed 30-second local-association interval without
+        an unbounded loop or any relay command.
+        """
+        device = self._ute_discovery_device
+        if device is None:
+            self._complete_ute_discovery(generation, "unconfirmed")
+            return
+        target = D201Target(
+            dev_id=tuple(device["id"]),
+            channel=device["channel"],
+            name=device["name"],
+            eep=device.get(CONF_RADIO_METADATA, {}).get("eep"),
+        )
+        runner = get_d2_01_runner(
+            self.hass, self.config_entry.entry_id, self.config_entry.runtime_data
+        )
+        for attempt in range(UTE_DISCOVERY_VERIFY_ATTEMPTS):
+            if generation != self._ute_discovery_generation:
+                return
+            if attempt:
+                await asyncio.sleep(UTE_DISCOVERY_VERIFY_INTERVAL)
+                if generation != self._ute_discovery_generation:
+                    return
+            report = await runner.async_run([target], reason="UTE association proof")
+            if report.answered == 1:
+                self._complete_ute_discovery(generation, "success")
+                return
+        self._complete_ute_discovery(generation, "unconfirmed")
 
     @callback
     def _ute_request_received(self, packet: Any) -> None:
@@ -961,9 +1095,10 @@ class EnOceanOptionsFlow(OptionsFlow):
             or packet.rorg_manufacturer != UBID1507C.ute_manufacturer_id
         ):
             return
-        # DB5 is the channel the module asks to teach in: the selected output,
-        # 0xFF for all channels, or the profile's documented channel count.
-        # It never overrides the output chosen by the operator.
+        # DB5 is normally an individual channel or 0xFF for all channels.
+        # This profile was instead observed sending 0x02, its channel count:
+        # DB5 is not the requested output and never overrides the operator's
+        # selection. Keep the existing compatibility allow-list unchanged.
         accepted_channels = accepted_ute_request_channels(UBID1507C, channel)
         db5 = packet.channel
         LOGGER.debug(
@@ -1079,16 +1214,16 @@ class EnOceanOptionsFlow(OptionsFlow):
             return
         self._complete_ute_discovery(
             generation,
-            "success"
+            "transport_accepted"
             if self._ute_discovery_response_accepted
             else "transport_rejected",
         )
 
     @callback
     def _complete_ute_discovery(self, generation: int, outcome: str) -> None:
-        if (
-            generation != self._ute_discovery_generation
-            or self._ute_discovery_outcome is not None
+        if generation != self._ute_discovery_generation or (
+            self._ute_discovery_outcome is not None
+            and self._ute_discovery_outcome != "transport_accepted"
         ):
             return
         self._ute_discovery_outcome = outcome
@@ -1101,6 +1236,9 @@ class EnOceanOptionsFlow(OptionsFlow):
         get_learn_manager(self.hass).stop(owner=_FLOW_OWNER)
         self._ute_discovery_generation += 1
         self._ute_discovery_response_token = None
+        for task in (self._ute_discovery_task, self._ute_discovery_verify_task):
+            if task is not None and not task.done():
+                task.cancel()
         if self._ute_discovery_complete is not None:
             self._ute_discovery_complete.set()
 
@@ -1122,6 +1260,7 @@ class EnOceanOptionsFlow(OptionsFlow):
                 "queue_rejected": "ute_discovery_queue_rejected",
                 "base_id_unavailable": "ute_discovery_base_id_unavailable",
                 "transport_rejected": "ute_discovery_transport_rejected",
+                "unconfirmed": "ute_discovery_unconfirmed",
                 "collision": "ute_discovery_collision",
             }.get(self._ute_discovery_outcome or "", "ute_discovery_failed")
         )
@@ -1349,16 +1488,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         """Build the serializable details schema for the chosen actuator."""
         if self._pairing_actuator_type == _ACTUATOR_RELAY:
             return vol.Schema(
-                {
-                    vol.Required(CONF_CHANNEL, default=0): selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=min(UBID1507C.output_channels),
-                            max=max(UBID1507C.output_channels),
-                            step=1,
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    )
-                }
+                {vol.Required(CONF_CHANNEL, default="0"): _ubiwizz_output_selector()}
             )
         return vol.Schema(
             {
@@ -1403,7 +1533,11 @@ class EnOceanOptionsFlow(OptionsFlow):
             valid_channels = UBID1507C.output_channels
         else:
             valid_channels = tuple(range(32))
-        channel = _exact_int(user_input.get(CONF_CHANNEL, 0))
+        channel = (
+            _ubiwizz_output_channel(user_input.get(CONF_CHANNEL))
+            if self._pairing_actuator_type == _ACTUATOR_RELAY
+            else _exact_int(user_input.get(CONF_CHANNEL, 0))
+        )
         if channel is None or channel not in valid_channels:
             return self._show_pair_actuator_details(
                 errors={CONF_CHANNEL: "invalid_channel"}
@@ -2150,12 +2284,14 @@ class EnOceanOptionsFlow(OptionsFlow):
     def _ute_discovery_convertible_row(
         self, target_id: list[int], channel: int
     ) -> dict[str, Any] | None:
-        """Return the unique switch row UTE may prove without radio/product proof.
+        """Return the unique unproven or exact-UTE switch row eligible here.
 
         ``profile_unknown`` means that an observed RPS/1BS sender has not declared
         an EEP; like absent metadata it carries no radio or product proof. Manual
-        and profile-unknown rows are therefore convertible. Exact and assisted
-        rows, ambiguous identities, other platforms and YAML senders are not.
+        and profile-unknown rows are convertible. A default switch whose exact
+        radio-declared Ubiwizz manufacturer/EEP proof came from UTE is eligible
+        for a separately consented retry. Assisted rows, exact rows of another
+        origin, ambiguous identities, other platforms and YAML senders are not.
         """
         if combine_hex(target_id) in get_known_ids(self.hass):
             return None
@@ -2173,12 +2309,14 @@ class EnOceanOptionsFlow(OptionsFlow):
             return None
         if metadata.get("evidence") in ("manual", "profile_unknown"):
             return matches[0]
+        if _is_exact_ute_row(matches[0]):
+            return matches[0]
         return None
 
     def _ute_discovery_identity_is_occupied(
         self, target_id: list[int], channel: int
     ) -> bool:
-        """Reject every collision except one convertible, unproven switch row."""
+        """Reject collisions except one unproven or retryable exact-UTE row."""
         if combine_hex(target_id) in get_known_ids(self.hass):
             return True
         matches = [
@@ -2193,7 +2331,7 @@ class EnOceanOptionsFlow(OptionsFlow):
     def _options_with_ute_discovery_device(
         self, device: dict[str, Any]
     ) -> dict[str, Any] | None:
-        """Add a new UTE device or replace its one unproven switch row in place.
+        """Add, convert an unproven row, or confirm one exact-UTE retry in place.
 
         The proven row deliberately replaces legacy switch-specific fields:
         ``switch_type`` becomes ``default`` and a historical actuator profile is
@@ -2223,6 +2361,15 @@ class EnOceanOptionsFlow(OptionsFlow):
             != existing
         ):
             return None
+
+        # A retry of an already exact UTE row needs no metadata rewrite: the
+        # application proof restores confidence while the raw row stays intact.
+        if self._ute_discovery_retrying:
+            if existing.get(CONF_RADIO_METADATA, {}).get("eep") != device.get(
+                CONF_RADIO_METADATA, {}
+            ).get("eep"):
+                return None
+            return dict(self.config_entry.options)
 
         # The name already exists in HA and must survive the proof upgrade.
         promoted = dict(device)

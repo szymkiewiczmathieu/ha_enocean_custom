@@ -31,13 +31,14 @@ try:
     from homeassistant.helpers import entity_registry as er
     from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-    from custom_components.enocean_custom import options_flow
+    from custom_components.enocean_custom import d2_01, options_flow
     from custom_components.enocean_custom.const import DOMAIN, SIGNAL_RECEIVE_MESSAGE
     from custom_components.enocean_custom.enocean_library.protocol.constants import (
         PACKET,
         RORG,
     )
     from custom_components.enocean_custom.enocean_library.protocol.packet import (
+        RadioPacket,
         UTETeachInPacket,
     )
     from custom_components.enocean_custom.learn import get_learn_manager
@@ -69,6 +70,7 @@ class FakeDongle:
 
     def __init__(self, base_id=BASE_ID, *, delay=0.0, manual=False):
         self.base_id = base_id
+        self.hass = None
         self.sent = []
         self.response_callbacks = []
         self.written_callbacks = []
@@ -76,6 +78,9 @@ class FakeDongle:
         self.transport_accepted = True
         self.delay = delay
         self.manual = manual
+        self.auto_status = True
+        self.status_after_attempt = 1
+        self.status_queries = 0
 
     def send(self, packet, response_callback=None, written_callback=None):
         self.sent.append(packet)
@@ -91,7 +96,27 @@ class FakeDongle:
                 loop.call_later(
                     self.delay * 2, response_callback, self.transport_accepted
                 )
+            if packet.data[0] == RORG.VLD and packet.data[1] & 0x0F == 0x03:
+                self.status_queries += 1
+                if (
+                    self.auto_status
+                    and self.status_queries >= self.status_after_attempt
+                ):
+                    loop.call_later(
+                        self.delay * 2 + 0.001, self._deliver_status, packet
+                    )
         return True
+
+    def _deliver_status(self, query):
+        """Return a valid CMD4 on the queried channel from its destination."""
+        channel = query.data[2] & 0x1F
+        destination = query.optional[1:5]
+        packet = RadioPacket(
+            PACKET.RADIO_ERP1,
+            data=[RORG.VLD, 0x04, 0x60 | channel, 0x80, *destination, 0],
+            optional=[3, *BASE_ID, 0xFF, 0],
+        )
+        async_dispatcher_send(self.hass, SIGNAL_RECEIVE_MESSAGE, packet)
 
 
 def ute_request(
@@ -123,6 +148,27 @@ def ute_request(
     )
     packet.received = datetime.now(UTC) - timedelta(milliseconds=age_ms)
     return packet
+
+
+def exact_ute_row(*, name="Existing relay", channel=0):
+    """Return a synthetic switch row previously proven by this UTE flow."""
+    return UI_DEVICE_SCHEMA(
+        {
+            "id": TARGET_ID,
+            "platform": "switch",
+            "name": name,
+            "channel": channel,
+            "switch_type": "default",
+            "radio_metadata": {
+                "sender_id": TARGET_ID,
+                "eep": "D2-01-12",
+                "eep_source": "radio_declared",
+                "evidence": "exact",
+                "manufacturer_id": 0x046,
+                "support": "supported",
+            },
+        }
+    )
 
 
 @unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
@@ -160,6 +206,7 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
             version=1,
         )
         entry.runtime_data = FakeDongle(base_id, delay=delay, manual=manual)
+        entry.runtime_data.hass = self.hass
         self.hass.config_entries._entries[entry.entry_id] = entry
         flow = options_flow.EnOceanOptionsFlow()
         flow.hass, flow.handler = self.hass, entry.entry_id
@@ -170,7 +217,11 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
         result = await flow.async_step_ute_discover(
             {"name": "Dressing", "qr_code": TARGET_LABEL, "channel": channel}
         )
-        if result["step_id"] == "ute_discover_convert_confirm":
+        if result["step_id"] == "ute_discover_retry_confirm":
+            result = await flow.async_step_ute_discover_retry_confirm(
+                {"ute_ready": True}
+            )
+        elif result["step_id"] == "ute_discover_convert_confirm":
             result = await flow.async_step_ute_discover_convert_confirm(
                 {"ute_ready": True}
             )
@@ -189,9 +240,184 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def finish(self, flow):
         await self.hass.async_block_till_done()
+        # Poll the listener progress screen until its task settles; the fake
+        # dongle's written/accepted callbacks may land after small delays.
+        result = None
+        for _ in range(50):
+            result = await flow.async_step_ute_discover_progress()
+            if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
+                break
+            await asyncio.sleep(0.02)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS_DONE)
+        if result["step_id"] == "ute_discover_verify":
+            # Verification is its own progress screen with its own task.
+            for _ in range(50):
+                result = await flow.async_step_ute_discover_verify()
+                if result["type"] is FlowResultType.SHOW_PROGRESS_DONE:
+                    break
+                await asyncio.sleep(0.02)
+            self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS_DONE)
+        self.assertEqual(result["step_id"], "ute_discover_result")
+        return await flow.async_step_ute_discover_result()
+
+    async def test_output_choices_are_explicit_and_keep_internal_channels(self):
+        schema = options_flow._ute_discovery_schema()
+        marker = next(key for key in schema.schema if key == "channel")
+        select = schema.schema[marker]
+        self.assertEqual(select.config["options"], ["0", "1"])
+        self.assertEqual(select.config["translation_key"], "ute_output")
+        self.assertEqual(marker.default(), "0")
+
+        pairing_flow, _dongle = self.new_flow()
+        pairing_flow._pairing_actuator_type = options_flow._ACTUATOR_RELAY
+        pairing_schema = pairing_flow._pair_actuator_details_schema()
+        pairing_marker = next(key for key in pairing_schema.schema if key == "channel")
+        self.assertEqual(
+            pairing_schema.schema[pairing_marker].config["options"], ["0", "1"]
+        )
+
+        for output, channel in (("0", 0), ("1", 1)):
+            with self.subTest(output=output):
+                flow, _dongle = self.new_flow()
+                result = await flow.async_step_ute_discover(
+                    {"name": "Relay", "qr_code": TARGET_LABEL, "channel": output}
+                )
+                self.assertEqual(result["step_id"], "ute_discover_confirm")
+                self.assertEqual(flow._ute_discovery_channel, channel)
+                flow.async_remove()
+
+    async def test_status_query_follows_ute_transport_and_never_commands_relay(self):
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=1)
+        self.assertEqual(dongle.sent, [])
+        self.module_sends(ute_request(channels=2))
+        self.assertEqual(len(dongle.sent), 1, "UTE response is sent first")
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(len(dongle.sent), 2)
+        query = dongle.sent[1]
+        self.assertEqual(query.data, [RORG.VLD, 0x03, 1, *BASE_ID, 0])
+        self.assertEqual(query.optional, [3, *TARGET_ID, 0xFF, 0])
+        self.assertTrue(
+            all(
+                packet.data[0] != RORG.VLD or packet.data[1] & 0x0F != 0x01
+                for packet in dongle.sent
+            ),
+            "the flow must never emit a D2 relay command",
+        )
+
+    async def test_silent_module_is_not_persisted_and_has_dedicated_retry_message(self):
+        flow, dongle = self.new_flow()
+        dongle.auto_status = False
+        with (
+            patch.object(options_flow, "UTE_DISCOVERY_VERIFY_ATTEMPTS", 2),
+            patch.object(options_flow, "UTE_DISCOVERY_VERIFY_INTERVAL", 0),
+            patch.object(d2_01, "RESPONSE_WINDOW_SECONDS", 0.001),
+            patch.object(
+                self.hass.config_entries,
+                "async_update_entry",
+                wraps=self.hass.config_entries.async_update_entry,
+            ) as update_entry,
+        ):
+            await self.arm(flow)
+            self.module_sends(ute_request())
+            result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.ABORT)
+        self.assertEqual(result["reason"], "ute_discovery_unconfirmed")
+        self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [])
+        update_entry.assert_not_called()
+        self.assertEqual(dongle.status_queries, 2)
+
+    async def test_progress_changes_to_application_verification(self):
+        flow, dongle = self.new_flow()
+        dongle.auto_status = False
+        await self.arm(flow)
+        self.module_sends(ute_request())
+        await asyncio.sleep(0.01)
         result = await flow.async_step_ute_discover_progress()
         self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS_DONE)
-        return await flow.async_step_ute_discover_result()
+        self.assertEqual(result["step_id"], "ute_discover_verify")
+        result = await flow.async_step_ute_discover_verify()
+        self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
+        self.assertEqual(result["step_id"], "ute_discover_verify")
+        self.assertEqual(result["progress_action"], "verifying_ute_association")
+        self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [])
+        flow.async_remove()
+
+    async def test_silent_existing_rows_stay_strictly_unchanged(self):
+        unproven = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Existing relay",
+                "channel": 0,
+                "switch_type": "RPS",
+            }
+        )
+        for existing in (unproven, exact_ute_row()):
+            with self.subTest(evidence=existing.get("radio_metadata")):
+                flow, dongle = self.new_flow(devices=[existing])
+                dongle.auto_status = False
+                with (
+                    patch.object(options_flow, "UTE_DISCOVERY_VERIFY_ATTEMPTS", 2),
+                    patch.object(options_flow, "UTE_DISCOVERY_VERIFY_INTERVAL", 0),
+                    patch.object(d2_01, "RESPONSE_WINDOW_SECONDS", 0.001),
+                    patch.object(
+                        self.hass.config_entries,
+                        "async_update_entry",
+                        wraps=self.hass.config_entries.async_update_entry,
+                    ) as update_entry,
+                ):
+                    await self.arm(flow)
+                    self.module_sends(ute_request())
+                    result = await self.finish(flow)
+                self.assertEqual(result["reason"], "ute_discovery_unconfirmed")
+                self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [existing])
+                update_entry.assert_not_called()
+
+    async def test_status_answer_after_an_early_silent_attempt_persists(self):
+        flow, dongle = self.new_flow()
+        dongle.status_after_attempt = 2
+        with (
+            patch.object(options_flow, "UTE_DISCOVERY_VERIFY_ATTEMPTS", 2),
+            patch.object(options_flow, "UTE_DISCOVERY_VERIFY_INTERVAL", 0),
+            patch.object(d2_01, "RESPONSE_WINDOW_SECONDS", 0.001),
+        ):
+            await self.arm(flow)
+            self.module_sends(ute_request())
+            result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(dongle.status_queries, 2)
+
+    async def test_exact_ute_row_can_retry_only_after_dedicated_consent(self):
+        existing = exact_ute_row()
+        flow, dongle = self.new_flow(devices=[existing])
+        result = await flow.async_step_ute_discover(
+            {"name": "Ignored", "qr_code": TARGET_LABEL, "channel": "0"}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_retry_confirm")
+        self.assertEqual(result["description_placeholders"], {"name": "Existing relay"})
+        result = await flow.async_step_ute_discover_retry_confirm({"ute_ready": False})
+        self.assertEqual(result["type"], FlowResultType.FORM)
+        self.assertFalse(get_learn_manager(self.hass).is_active)
+        self.assertEqual(dongle.sent, [])
+        result = await flow.async_step_ute_discover_retry_confirm({"ute_ready": True})
+        self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
+        self.module_sends(ute_request())
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"][CONF_UI_DEVICES], [existing])
+
+    async def test_exact_row_without_ubiwizz_ute_origin_remains_refused(self):
+        existing = exact_ute_row()
+        existing["radio_metadata"]["manufacturer_id"] = 0x047
+        flow, dongle = self.new_flow(devices=[existing])
+        result = await flow.async_step_ute_discover(
+            {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+        )
+        self.assertEqual(result["reason"], "ute_discovery_collision")
+        self.assertEqual(dongle.sent, [])
 
     async def test_arms_before_press_and_answers_matching_request_only(self):
         flow, dongle = self.new_flow()
@@ -234,6 +460,22 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
                     flow.config_entry, options={CONF_UI_DEVICES: []}
                 )
 
+    async def test_new_row_toggle_warning_precedes_listener_arming(self):
+        flow, _dongle = self.new_flow()
+        manager = get_learn_manager(self.hass)
+        result = await flow.async_step_ute_discover(
+            {"name": "Relay", "qr_code": TARGET_LABEL, "channel": "0"}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_confirm")
+        self.assertFalse(manager.is_active)
+        result = await flow.async_step_ute_discover_confirm({"ute_ready": False})
+        self.assertEqual(result["errors"], {"ute_ready": "ute_not_ready"})
+        self.assertFalse(manager.is_active)
+        result = await flow.async_step_ute_discover_confirm({"ute_ready": True})
+        self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
+        self.assertTrue(manager.is_active)
+        flow.async_remove()
+
     async def test_association_listener_is_explicitly_bounded_to_180_seconds(self):
         flow, _dongle = self.new_flow()
         manager = get_learn_manager(self.hass)
@@ -258,7 +500,10 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
                 self.module_sends(ute_request())
                 self.assertEqual(len(dongle.sent), 1)
                 await flow._ute_discovery_task
-                self.assertEqual(flow._ute_discovery_outcome, "success")
+                # Phase one ends at transport acceptance; the application
+                # proof now runs as the separate verification progress task
+                # driven by finish() below.
+                self.assertEqual(flow._ute_discovery_outcome, "transport_accepted")
                 result = await self.finish(flow)
                 self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
                 self.assertEqual(result["data"][CONF_UI_DEVICES][0]["id"], TARGET_ID)

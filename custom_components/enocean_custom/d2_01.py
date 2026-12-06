@@ -31,11 +31,12 @@ Measurement" (page 136) likewise changes the device's autonomous reporting
 with no read-back. Only what the actuator itself reports in CMD 0x4 is
 exposed, read-only.
 
-Radio discipline: a query is transmitted only at start-up when the operator
-enabled ``d2_01_query_on_start`` (off by default) or when the per-actuator
-"Refresh state" button is pressed. Queries are serialized, one ESP3 command in
-flight, at least 250 ms apart, at most one per device and channel per pass,
-and never retried.
+Radio discipline: a query is transmitted at start-up only when the operator
+enabled ``d2_01_query_on_start`` (off by default), when the per-actuator
+"Refresh state" button is pressed, or during the explicitly consented UTE
+association proof. Queries are serialized, one ESP3 command in flight, at
+least 250 ms apart, at most one per device and channel per pass, and never
+retried within a pass. The UTE flow runs its own separately bounded passes.
 """
 
 from __future__ import annotations

@@ -332,7 +332,11 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
     """A legacy RPS row keeps its real registry objects through UTE conversion."""
     from custom_components.enocean_custom.const import SIGNAL_RECEIVE_MESSAGE
     from custom_components.enocean_custom.enocean_library.protocol.constants import (
+        PACKET,
         RORG,
+    )
+    from custom_components.enocean_custom.enocean_library.protocol.packet import (
+        RadioPacket,
     )
     from tests.test_ute_commissioning import ute_request
 
@@ -354,6 +358,16 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
             hass.loop.call_soon_threadsafe(written_callback)
         if response_callback is not None:
             hass.loop.call_soon_threadsafe(response_callback, True)
+        if packet.data[0] == RORG.VLD and packet.data[1] & 0x0F == 0x03:
+            channel = packet.data[2] & 0x1F
+            response = RadioPacket(
+                PACKET.RADIO_ERP1,
+                data=[RORG.VLD, 0x04, 0x60 | channel, 0x80, *SENDER, 0],
+                optional=[3, *entry.runtime_data.base_id, 0xFF, 0],
+            )
+            hass.loop.call_soon_threadsafe(
+                async_dispatcher_send, hass, SIGNAL_RECEIVE_MESSAGE, response
+            )
         return True
 
     entry.runtime_data.send = send
@@ -363,7 +377,7 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
     )
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {"name": "Ignored replacement", "qr_code": "05:8F:22:33", "channel": 0},
+        {"name": "Ignored replacement", "qr_code": "05:8F:22:33", "channel": "0"},
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "ute_discover_convert_confirm"
@@ -375,12 +389,19 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
     flow_id = result["flow_id"]
     async_dispatcher_send(hass, SIGNAL_RECEIVE_MESSAGE, ute_request(sender=SENDER))
     await hass.async_block_till_done()
-    for _attempt in range(3):
+    seen_actions = []
+    for _attempt in range(8):
         result = await hass.config_entries.options.async_configure(flow_id)
         await hass.async_block_till_done()
-        if result["type"] is not FlowResultType.SHOW_PROGRESS_DONE:
+        if result["type"] is FlowResultType.SHOW_PROGRESS:
+            seen_actions.append((result["step_id"], result["progress_action"]))
+        if result["type"] is FlowResultType.CREATE_ENTRY:
             break
     assert result["type"] is FlowResultType.CREATE_ENTRY
+    # The real flow manager must have shown the verification screen itself,
+    # not stayed on "waiting for the module request" while D2 queries ran.
+    assert ("ute_discover_verify", "verifying_ute_association") in seen_actions
+    assert ("ute_discover_progress", "waiting_for_ute_request") not in seen_actions
 
     after = entity_registry.async_get(entity_id)
     assert after.unique_id == before.unique_id == "93266483-0"
@@ -408,6 +429,54 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
         0,
     ]
     assert command.optional == [3, *SENDER, 0xFF, 0]
+    assert setup_calls == [entry.entry_id]
+
+    # Re-association of that exact UTE row is a separately consented retry.
+    # It must preserve the same real registry objects and raw options row.
+    exact_rows = entry.options[CONF_UI_DEVICES]
+    entry.runtime_data.sent.clear()
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "ute_discover"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Ignored retry name", "qr_code": "05:8F:22:33", "channel": "0"},
+    )
+    assert result["step_id"] == "ute_discover_retry_confirm"
+    assert result["description_placeholders"] == {"name": "Existing relay"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ute_ready": False}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert entry.runtime_data.sent == []
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ute_ready": True}
+    )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    retry_flow_id = result["flow_id"]
+    async_dispatcher_send(hass, SIGNAL_RECEIVE_MESSAGE, ute_request(sender=SENDER))
+    await hass.async_block_till_done()
+    seen_actions = []
+    for _attempt in range(8):
+        result = await hass.config_entries.options.async_configure(retry_flow_id)
+        await hass.async_block_till_done()
+        if result["type"] is FlowResultType.SHOW_PROGRESS:
+            seen_actions.append((result["step_id"], result["progress_action"]))
+        if result["type"] is FlowResultType.CREATE_ENTRY:
+            break
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    # The real flow manager must have shown the verification screen itself,
+    # not stayed on "waiting for the module request" while D2 queries ran.
+    assert ("ute_discover_verify", "verifying_ute_association") in seen_actions
+    assert ("ute_discover_progress", "waiting_for_ute_request") not in seen_actions
+    retried = entity_registry.async_get(entity_id)
+    assert retried.unique_id == before.unique_id
+    assert retried.device_id == before.device_id
+    assert retried.config_subentry_id == subentry_id
+    assert device_registry.async_get(retried.device_id).area_id == area.id
+    assert entity_registry.async_get("switch.existing_relay_2") is None
+    assert entry.options[CONF_UI_DEVICES] == exact_rows
     assert setup_calls == [entry.entry_id]
 
 

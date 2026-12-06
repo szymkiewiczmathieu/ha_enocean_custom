@@ -66,10 +66,18 @@ in the manual.
 
 For Home Assistant association, select **Associate a Ubiwizz module from its
 UTE request**, enter the module EURID from its label (a typed `AA:BB:CC:DD` ID
-or supported 30S/1P label), and choose relay output `0` or `1`. The output
-choice selects the stored row only; it is never written into a UTE telegram.
-Submitting the form arms a listener bounded to 180 seconds and sends no radio.
-Confirm the second form, then start the local PRESS sequence.
+or supported 30S/1P label), and choose **Output 1** or **Output 2** (the default
+is Output 1). The internal channel values remain `0` and `1`. The output choice
+selects the stored row only; it is never written into a UTE telegram. The first
+form only prepares the association and sends no radio. Confirm the second form
+to arm a listener bounded to 180 seconds, then start the local PRESS sequence.
+
+**A successful UTE association toggles this module's association with the
+gateway.** If it is already associated with this gateway, another successful
+association disassociates it. Run only one armed cycle and one PRESS sequence
+per output, then let the application verification finish. Do not immediately
+repeat PRESS because the module is temporarily silent while it remains in its
+local association mode.
 
 The module transmits its UTE teach-in request (RORG `D4`, CMD0). Home
 Assistant answers only when every check passes:
@@ -79,27 +87,32 @@ Assistant answers only when every check passes:
 | Sender        | exactly the entered EURID                                                             |
 | Request       | teach-in or not-specific (never delete), bidirectional, response expected                 |
 | Profile       | `D2-01-08` or `D2-01-12`, manufacturer `0x046`                                        |
-| DB5 (channel) | the selected output, `0xFF` (all channels), or `0x02` (the documented field capture)  |
+| DB5 (compatibility) | the selected output, `0xFF` (all channels), or observed `0x02` meaning **two channels**, not output 2 |
 | Freshness     | parsed less than 500 ms before the check                                              |
 | Base ID       | resolved on the dongle                                                                |
-| Identity      | no matching row, or exactly one switch row without radio/product proof; no YAML sender                    |
+| Identity      | no matching row, one unproven switch row, or one exact UTE switch row eligible for consented retry; no YAML sender |
 
 If the selected `(EURID, output)` already exists as one UI switch row with no
 `radio_metadata`, with manual evidence, or with `profile_unknown`, the flow
 offers an in-place conversion instead of a collision. The confirmation names
-that row and must be accepted **before** the listener is armed. A row with exact
-or assisted evidence, multiple matching rows, another platform at that identity,
-or a sender still declared in YAML remains refused.
+that row and must be accepted **before** the listener is armed. An existing
+default switch with `exact`, `radio_declared` Ubiwizz manufacturer/EEP metadata
+is instead offered a **separate retry consent** naming that row and repeating
+the toggle warning. Assisted rows, product-proven rows, exact rows not matching
+that UTE origin, multiple matching rows, another platform at that identity, or
+a sender still declared in YAML remain refused.
 
-After the full UTE transport proof, the existing row is replaced rather than
-deleted and recreated: its name, entity ID, unique ID, registry device, area and
-config subentry are preserved, and no `_2` entity is created. On a two-output
-module only the selected output's row changes. `switch_type` becomes `default`,
-so subsequent commands are directed D2 frames sent from the gateway Base ID.
-The old actuator profile and other legacy row-specific fields are not retained:
-UTE proves the module-declared EEP, not the product identity. The entered
-replacement name is ignored in favour of the existing name. A timeout, refused
-request, cancellation or transport error leaves every option unchanged.
+After the full UTE exchange **and matching application feedback**, an unproven
+row is replaced rather than deleted and recreated: its name, entity ID, unique
+ID, registry device, area and config subentry are preserved, and no `_2` entity
+is created. On a two-output module only the selected output's row changes.
+`switch_type` becomes `default`, so subsequent commands are directed D2 frames
+sent from the gateway Base ID. The old actuator profile and other legacy
+row-specific fields are not retained: UTE proves the module-declared EEP, not
+the product identity. The entered replacement name is ignored in favour of the
+existing name. An exact-row retry writes the original options back unchanged.
+A timeout, refused request, cancellation, transport error, or missing D2 status
+leaves every existing option unchanged.
 
 **The conversion is not reversible from the interface.** Take a Home Assistant
 backup before association; restoring that backup is the rollback path. Do not
@@ -119,19 +132,39 @@ optional: 03 [module EURID] FF 00
 ```
 
 The listener closes before the response is queued, so one session answers at
-most one request. The switch row is saved only after the dongle reports the
-physical serial write of that exact packet and ESP3 `OK`, within 30 seconds;
-the stored EEP, manufacturer, and evidence come from the module's own request
-(`radio_declared`, `exact`). A window that expires without a matching request,
-an unavailable Base ID, a queue refusal, a missing write confirmation, or a
-missing or rejected ESP3 result each end the flow without saving anything.
-ESP3 `OK` proves only that the USB dongle transmitted the response; it cannot
-prove the module retained the association. Verify normal directed D2 feedback
-and safe `turn_on`/`turn_off` control afterwards.
+most one request. The dongle must report the physical serial write of that exact
+packet and ESP3 `OK` within 30 seconds. This is only transport evidence. The
+flow then displays a verification phase and sends read-only D2-01 CMD3 status
+queries to the selected sender/output: immediately, then every 10 seconds, for
+at most four attempts (nominally 0, 10, 20 and 30 seconds). Each attempt uses
+the EEP's 300 ms CMD4 response window after its physical write (plus the bounded
+ESP3 transport wait). The spacing covers the observed roughly 30-second
+association period without an unbounded loop; no status query is sent before
+the accepted UTE response, and no relay command is sent by this flow.
 
-This association action never broadcasts UTE and never sends a D2 relay
-command. Normal `turn_on` and `turn_off` control remains the separate directed
-D2 path, and ESP3 `OK` on that path is also only transport evidence.
+Only a matching CMD4 status response from that sender and output completes the
+proof. The row is then created, converted, or confirmed for retry with EEP and
+manufacturer taken from the module's request (`radio_declared`, `exact`). If no
+response arrives, the flow explains that the module did not confirm, may have
+toggled out of association, and should be retried only once; no options are
+written and an existing row remains strictly unchanged. An unavailable Base ID,
+queue refusal, missing write confirmation, rejected ESP3 result, or collision
+found during verification likewise ends the flow without saving a device.
+
+Normal directed D2 feedback and safe `turn_on`/`turn_off` control remain the
+final field validation. ESP3 `OK` on that control path is also only transport
+evidence.
+
+#### Troubleshooting: converted row but silent module
+
+A row marked `exact` by an older release after only ESP3 `OK` is not proof of
+current control. If that UTE-created default switch no longer answers, **do not
+delete or recreate it**. Start the same UTE flow for that EURID and output,
+review the dedicated retry warning, and run one armed cycle plus one PRESS
+sequence. A successful retry associates the module again and preserves the raw
+row and all registry identities. If verification fails, the row stays exactly
+as it was and the other output is untouched. Repeating the sequence without
+waiting can simply toggle the association off again.
 
 ### Passive radio test
 

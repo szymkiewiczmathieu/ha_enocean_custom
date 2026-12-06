@@ -57,6 +57,12 @@
         "dimmer_4bs": "4BS dimmer (e.g. Eltako)"
       }
     },
+    "ute_output": {
+      "options": {
+        "0": "Output 1",
+        "1": "Output 2"
+      }
+    },
     "pairing_failure_action": {
       "options": {
         "retry": "Try again",
@@ -259,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Associate a Ubiwizz module through its UTE request",
-        "description": "Enter the exact module EURID and select output 1 or 2. Home Assistant then arms a time-limited listener before you start the local PRESS sequence; it answers only a matching UTE request from that module. The EEP is taken from the received telegram, not guessed.",
+        "description": "Enter the exact module EURID and select Output 1 or Output 2. If this module is already associated with this gateway, a successful new association will disassociate it: run only one armed cycle and one PRESS sequence per output. Home Assistant arms a time-limited listener, answers only a matching UTE request, then requires a D2 status response from the selected output before saving anything. The EEP is taken from the received telegram, not guessed.",
         "data": {
           "name": "Name",
           "qr_code": "Module EURID or commissioning label",
@@ -268,16 +274,23 @@
       },
       "ute_discover_confirm": {
         "title": "Start local association now",
-        "description": "The listener is armed. Confirm immediately, then start the local PRESS sequence. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset). Home Assistant sends no UTE telegram until it receives the matching bidirectional request from this exact module.",
+        "description": "Confirming arms the listener. Right after confirming, run exactly one local PRESS sequence for the selected output. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset). A successful response toggles association on this module: if it was already associated with this gateway, it becomes disassociated. Home Assistant then checks the selected output with bounded read-only D2 status queries and saves only after its response. If the module stays silent, do not repeat PRESS immediately; read the retry guidance first.",
         "data": {
-          "ute_ready": "The UTE listener is armed; I will now start the local PRESS sequence"
+          "ute_ready": "Arm the UTE listener; I will start the local PRESS sequence right after confirming"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Convert the existing switch through local association",
-        "description": "Existing switch: {name}. After the module's matching UTE request and confirmed response, this row will be converted to the radio profile declared by the module and will send directed D2 commands from the gateway Base ID. Its name, entity, device and area will be preserved. This conversion cannot be undone in the interface; restore a Home Assistant backup to revert. The listener is not armed yet. Confirm, then immediately start the local PRESS sequence. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset).",
+        "description": "Existing switch: {name}. The listener is not armed yet. After consent, run exactly one local PRESS sequence for the selected output. A successful response toggles association: a module already associated with this gateway becomes disassociated. Only a subsequent matching D2 status response proves application control and converts this row to the module-declared radio profile, using directed D2 commands from the gateway Base ID. Its name, entity, device and area are preserved; without that response, the row stays strictly unchanged. This conversion cannot be undone in the interface; restore a Home Assistant backup to revert. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset).",
         "data": {
           "ute_ready": "I consent to converting this switch; arm the listener and I will now start the local PRESS sequence"
+        }
+      },
+      "ute_discover_retry_confirm": {
+        "title": "Retry association of the existing Ubiwizz switch",
+        "description": "Existing UTE-proven switch: {name}. The listener is not armed yet. A new successful UTE response toggles association: because this module may already be associated with this gateway, it can become disassociated. Consent only if you intend exactly one armed cycle and one PRESS sequence on the selected output. Home Assistant will then use bounded read-only D2 status queries; the existing row is saved only after a matching response and otherwise remains strictly unchanged. Its name, entity, device and area are preserved.",
+        "data": {
+          "ute_ready": "I understand the association toggle and consent to one retry on this switch"
         }
       },
       "radio_probe": {
@@ -318,6 +331,7 @@
       "waiting_for_device": "Press the button on the device now. Waiting up to 60 seconds for an unknown EnOcean sender.",
       "pairing_actuator": "Pairing in progress for up to {timeout} seconds. Commands are sent repeatedly; keep the module in pairing mode.",
       "waiting_for_ute_request": "Waiting up to {timeout} seconds for the exact module UTE request. Home Assistant will answer only a matching request within the protocol deadline.",
+      "verifying_ute_association": "The UTE response was accepted. Checking the selected output with read-only D2 status queries for up to about {timeout} seconds; the module may remain silent until it leaves association mode. Nothing is saved without its response.",
       "waiting_for_radio_probe": "Waiting up to {timeout} seconds for one complete telegram from the selected module. This diagnostic sends no radio command."
     },
     "error": {
@@ -328,7 +342,7 @@
       "sender_id_collision": "This sender ID is already used by another light, climate actor or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
       "invalid_qr_code": "The value is neither a supported EnOcean Alliance commissioning QR payload nor an ID formatted as AA:BB:CC:DD.",
       "invalid_ute_target": "Enter the exact four-byte module EURID as AA:BB:CC:DD or a supported commissioning label.",
-      "ute_not_ready": "Confirm that the listener is armed before starting the local PRESS sequence.",
+      "ute_not_ready": "Confirm that you will start the local PRESS sequence once the listener is armed.",
       "invalid_exact_integer": "Value must be an exact integer within the displayed bounds.",
       "invalid_number": "Value must be a finite number within the displayed bounds.",
       "invalid_temperature_range": "Minimum temperature must be lower than maximum temperature.",
@@ -367,6 +381,7 @@
       "ute_discovery_queue_rejected": "The UTE response was not accepted into the dongle queue. No device was saved.",
       "ute_discovery_base_id_unavailable": "The dongle Base ID is unavailable, so the matching request was not answered and no device was saved.",
       "ute_discovery_transport_rejected": "The matching UTE request was received and a response was written, but ESP3 rejected its transport result. No device was saved.",
+      "ute_discovery_unconfirmed": "The UTE response was accepted, but the module did not answer the bounded D2 status checks on the selected output. Nothing was written and any existing row is unchanged. The module may have toggled out of association, or may still have been in its local association mode. Check its physical state, then retry only once with one armed cycle and one PRESS sequence; do not repeat the sequence in a loop.",
       "ute_discovery_collision": "This output identity and channel already exist. No device was saved.",
       "ute_discovery_failed": "The UTE association could not be completed safely. No device was saved.",
       "ute_discovery_no_request": "No matching UTE request was received before the listening window expired. No radio response or device was saved.",

@@ -147,12 +147,14 @@ existing row keeps the sender ID it already has.
   for output 2): the module transmits its UTE teach-in request (`D4`, CMD0).
   Only a matching request (exact EURID, bidirectional with response expected,
   `D2-01-08`/`D2-01-12`, manufacturer `0x046`, DB5 equal to the selected
-  output, `0xFF`, or the documented `0x02`), parsed less than 500 ms earlier,
-  is answered with exactly one directed standard
+  output, `0xFF`, or the observed `0x02` channel count), parsed less than
+  500 ms earlier, is answered with exactly one directed standard
   `D4 91 [DB5 from request] 46 00 [12 or 08] 01 D2 [dongle Base ID] 00` telegram
-  to that EURID. The switch row is saved only after the dongle confirms the
-  physical write and ESP3 `OK`, and its profile comes from the module's own
-  request. The flow never broadcasts UTE and never sends a D2 relay command.
+  to that EURID. After the dongle confirms the physical write and ESP3 `OK`,
+  bounded read-only D2 status queries must still get a response from the
+  selected output before the switch row is saved. Its profile comes from the
+  module's own request. The flow never broadcasts UTE and never sends a D2
+  relay command.
   A separate **passive radio test** listens for one telegram from an EURID and
   sends nothing at all.
 - **ESP3 `OK` is transport evidence, not device evidence.** Switch and light
@@ -467,17 +469,28 @@ switch type. Rows created before 2.10.0 with `switch_type: RPS`, which the
 switch platform used to treat as UBID1507C at runtime, were migrated once to
 carry the profile explicitly so their behaviour is unchanged.
 
+The guided association offers an explicit **Output 1 / Output 2** choice
+(internal channels `0` and `1`, defaulting to Output 1). A successful UTE
+association **toggles** the module's association with this gateway: if it is
+already associated, another successful association disassociates it. Run only
+one armed cycle and one PRESS sequence per output. After ESP3 confirms the UTE
+response, the flow makes four bounded, read-only D2 status attempts at 0, 10,
+20 and 30 seconds. It writes nothing until the selected output answers; a
+silent module leaves every existing row unchanged.
+
 If a switch row for the selected EURID and output already exists without radio
-or product proof (including a legacy `RPS` row), the guided UTE association can
-convert it **in place** after explicit consent. The confirmation names the row;
-no listener is armed before that consent. Only after the complete UTE exchange
-is confirmed does the row become a `default` D2 switch using the gateway Base
-ID. Its name, entity ID, unique ID, device, area and subentry are preserved, and
-the other output of a two-channel module is untouched. Legacy `switch_type`,
-actuator-profile and other row-specific fields are replaced by the proven row.
-Conversion cannot be undone in the interface: take a Home Assistant backup
-first and restore it to roll back. Exact/assisted rows, ambiguous duplicates,
-other platforms and senders still managed in YAML remain refused.
+or product proof (including a legacy `RPS` row), the flow can convert it **in
+place** after explicit consent. A UTE-created `exact` default row can instead be
+retried through a separate consent screen. Both screens name the row and warn
+about the association toggle before arming the listener. On success, conversion
+replaces the unproven row while preserving its name, entity ID, unique ID,
+device, area and subentry; retry leaves the raw row unchanged. Commands use D2
+with the gateway Base ID, the other output is untouched, and no `_2` entity is
+created. Legacy `switch_type`, actuator-profile and other row-specific fields
+are replaced only during conversion. Assisted/product-proven rows, ambiguous
+duplicates, other platforms and senders still managed in YAML remain refused.
+Take a Home Assistant backup first: interface conversion has no undo button.
+For a converted but silent row, retry the same output once without deleting it.
 
 ```yaml
 switch:

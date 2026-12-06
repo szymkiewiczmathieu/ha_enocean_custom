@@ -57,6 +57,12 @@
         "dimmer_4bs": "Variateur 4BS (ex. Eltako)"
       }
     },
+    "ute_output": {
+      "options": {
+        "0": "Sortie 1",
+        "1": "Sortie 2"
+      }
+    },
     "pairing_failure_action": {
       "options": {
         "retry": "Réessayer",
@@ -259,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Associer un module Ubiwizz à partir de sa requête UTE",
-        "description": "Saisissez l’EURID exact du module et sélectionnez la sortie 1 ou 2. Home Assistant arme ensuite une écoute limitée dans le temps avant la séquence PRESS ; il répond uniquement à une requête UTE correspondante de ce module. L’EEP provient du télégramme reçu, il n’est pas deviné.",
+        "description": "Saisissez l’EURID exact du module et sélectionnez Sortie 1 ou Sortie 2. Si ce module est déjà associé à cette passerelle, une nouvelle association réussie le désassociera : ne lancez qu’un cycle armé et une séquence PRESS par sortie. Home Assistant arme une écoute limitée dans le temps, répond uniquement à une requête UTE correspondante, puis exige une réponse d’état D2 de la sortie choisie avant toute écriture. L’EEP provient du télégramme reçu, il n’est pas deviné.",
         "data": {
           "name": "Nom",
           "qr_code": "EURID du module ou étiquette de commissioning",
@@ -268,16 +274,23 @@
       },
       "ute_discover_confirm": {
         "title": "Démarrer maintenant l’association locale",
-        "description": "L’écoute est armée. Confirmez immédiatement, puis lancez la séquence PRESS locale. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Home Assistant n’envoie aucun télégramme UTE avant d’avoir reçu la requête bidirectionnelle correspondante de ce module précis.",
+        "description": "La validation arme l’écoute. Juste après avoir validé, exécutez exactement une séquence PRESS locale pour la sortie choisie. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Une réponse réussie inverse l’association : si le module était déjà associé à cette passerelle, il devient désassocié. Home Assistant vérifie ensuite la sortie par des requêtes d’état D2 en lecture seule, bornées, et n’écrit qu’après sa réponse. Si le module reste muet, ne répétez pas PRESS immédiatement ; lisez d’abord les conseils de reprise.",
         "data": {
-          "ute_ready": "L’écoute UTE est armée ; je démarre maintenant la séquence PRESS locale"
+          "ute_ready": "Armez l’écoute UTE ; je lance la séquence PRESS locale juste après"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Convertir le switch existant par association locale",
-        "description": "Switch existant : {name}. Après la requête UTE correspondante du module et la confirmation de la réponse, cette ligne sera convertie vers le profil radio déclaré par le module et enverra des commandes D2 ciblées avec le Base ID de la passerelle. Son nom, son entité, son appareil et sa zone seront conservés. Cette conversion n’est pas réversible depuis l’interface ; restaurer une sauvegarde Home Assistant pour revenir en arrière. L’écoute n’est pas encore armée. Confirmez, puis lancez immédiatement la séquence PRESS locale. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine).",
+        "description": "Switch existant : {name}. L’écoute n’est pas encore armée. Après consentement, exécutez exactement une séquence PRESS locale pour la sortie choisie. Une réponse réussie inverse l’association : un module déjà associé à cette passerelle devient désassocié. Seule une réponse d’état D2 correspondante ultérieure prouve le contrôle applicatif et convertit cette ligne vers le profil radio déclaré par le module, avec des commandes D2 ciblées depuis le Base ID de la passerelle. Son nom, son entité, son appareil et sa zone sont conservés ; sans cette réponse, la ligne reste strictement inchangée. Cette conversion n’est pas réversible depuis l’interface ; restaurez une sauvegarde Home Assistant pour revenir en arrière. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine).",
         "data": {
           "ute_ready": "Je consens à convertir ce switch ; armez l’écoute et je vais maintenant lancer la séquence PRESS locale"
+        }
+      },
+      "ute_discover_retry_confirm": {
+        "title": "Reprendre l’association du switch Ubiwizz existant",
+        "description": "Switch existant prouvé par UTE : {name}. L’écoute n’est pas encore armée. Une nouvelle réponse UTE réussie inverse l’association : comme ce module peut déjà être associé à cette passerelle, il peut devenir désassocié. Ne consentez que si vous voulez exactement un cycle armé et une séquence PRESS sur la sortie choisie. Home Assistant utilisera ensuite des requêtes d’état D2 bornées en lecture seule ; la ligne existante n’est enregistrée qu’après une réponse correspondante et reste sinon strictement inchangée. Son nom, son entité, son appareil et sa zone sont conservés.",
+        "data": {
+          "ute_ready": "Je comprends l’inversion d’association et consens à une seule reprise sur ce switch"
         }
       },
       "radio_probe": {
@@ -318,6 +331,7 @@
       "waiting_for_device": "Appuyez maintenant sur le bouton de l'équipement. Attente jusqu'à 60 secondes d'un expéditeur EnOcean inconnu.",
       "pairing_actuator": "Appairage en cours pendant au plus {timeout} secondes. Les commandes sont répétées ; garde le module en mode appairage.",
       "waiting_for_ute_request": "Attente jusqu’à {timeout} secondes de la requête UTE du module exact. Home Assistant répondra uniquement à une requête correspondante, dans le délai protocolaire.",
+      "verifying_ute_association": "La réponse UTE a été acceptée. Vérification de la sortie choisie par requêtes d’état D2 en lecture seule pendant environ {timeout} secondes au maximum ; le module peut rester muet jusqu’à sa sortie du mode association. Rien n’est enregistré sans sa réponse.",
       "waiting_for_radio_probe": "Attente d'un télégramme complet du module sélectionné pendant {timeout} secondes au maximum. Ce diagnostic n'envoie aucune commande radio."
     },
     "error": {
@@ -328,7 +342,7 @@
       "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
       "invalid_qr_code": "La valeur n'est ni un QR de commissioning EnOcean Alliance pris en charge, ni un ID au format AA:BB:CC:DD.",
       "invalid_ute_target": "Saisissez l'EURID exact à quatre octets au format AA:BB:CC:DD ou une étiquette de commissioning prise en charge.",
-      "ute_not_ready": "Confirmez que l’écoute est armée avant de démarrer la séquence PRESS locale.",
+      "ute_not_ready": "Confirmez que vous lancerez la séquence PRESS locale une fois l’écoute armée.",
       "invalid_exact_integer": "La valeur doit être un entier exact dans les limites affichées.",
       "invalid_number": "La valeur doit être un nombre fini dans les limites affichées.",
       "invalid_temperature_range": "La température minimale doit être inférieure à la température maximale.",
@@ -367,6 +381,7 @@
       "ute_discovery_queue_rejected": "La réponse UTE n’a pas été acceptée dans la file du dongle. Aucun équipement n’a été enregistré.",
       "ute_discovery_base_id_unavailable": "Le Base ID du dongle est indisponible ; la requête correspondante n’a pas reçu de réponse et aucun équipement n’a été enregistré.",
       "ute_discovery_transport_rejected": "La requête UTE correspondante a été reçue et une réponse a été écrite, mais ESP3 a rejeté le transport. Aucun équipement n’a été enregistré.",
+      "ute_discovery_unconfirmed": "La réponse UTE a été acceptée, mais le module n’a pas répondu aux vérifications d’état D2 bornées sur la sortie choisie. Rien n’a été écrit et toute ligne existante est inchangée. Le module a peut-être basculé hors association ou était encore en mode association local. Vérifiez son état physique, puis ne relancez qu’une fois avec un cycle armé et une séquence PRESS ; ne répétez pas la séquence en boucle.",
       "ute_discovery_collision": "Cette identité de sortie et ce canal existent déjà. Aucun équipement n'a été enregistré.",
       "ute_discovery_failed": "L’association UTE n’a pas pu être terminée en sécurité. Aucun équipement n’a été enregistré.",
       "ute_discovery_no_request": "Aucune requête UTE correspondante n’a été reçue avant la fin de la fenêtre d’écoute. Aucune réponse radio et aucun équipement n’ont été enregistrés.",

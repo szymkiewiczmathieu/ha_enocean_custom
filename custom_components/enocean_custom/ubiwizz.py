@@ -66,11 +66,11 @@ def accepted_ute_request_channels(
 ) -> frozenset[int]:
     """Return the UTE CMD0 DB5 values that may address one selected output.
 
-    The specification values are the selected output itself and ``0xFF`` (all
-    channels). The field capture documented for this profile showed the module
-    requesting with DB5 ``0x02``, its number of outputs, so that documented
-    value is accepted as well. Every other DB5 value is rejected; the stored
-    row always uses the output the operator selected, never DB5.
+    The specification normally uses an individual output or ``0xFF`` (all
+    channels). The field capture for this profile instead carried DB5 ``0x02``,
+    its number of outputs, not the requested output. That observed value is
+    accepted for compatibility; every other DB5 value is still rejected. The
+    stored row always uses the output the operator selected, never DB5.
     """
     return frozenset({channel, UTE_ALL_CHANNELS, profile.ute_number_of_channels})
 

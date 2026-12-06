@@ -57,6 +57,12 @@
         "dimmer_4bs": "4BS-dimmer (bijv. Eltako)"
       }
     },
+    "ute_output": {
+      "options": {
+        "0": "Uitgang 1",
+        "1": "Uitgang 2"
+      }
+    },
     "pairing_failure_action": {
       "options": {
         "retry": "Opnieuw proberen",
@@ -259,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Een Ubiwizz-module koppelen via haar UTE-verzoek",
-        "description": "Voer de exacte EURID van de module in en selecteer uitgang 1 of 2. Home Assistant activeert daarna een tijdelijk begrensde ontvanger voordat u de lokale PRESS-reeks start; hij antwoordt alleen op een overeenkomend UTE-verzoek van die module. Het EEP wordt uit het ontvangen telegram gehaald, niet geraden.",
+        "description": "Voer de exacte EURID van de module in en kies Uitgang 1 of Uitgang 2. Als deze module al aan deze gateway is gekoppeld, verbreekt een geslaagde nieuwe koppeling die koppeling: voer per uitgang slechts één geactiveerde cyclus en één PRESS-reeks uit. Home Assistant activeert een tijdbegrensde listener, antwoordt alleen op een passend UTE-verzoek en vereist vóór het opslaan een D2-statusantwoord van de gekozen uitgang. Het EEP komt uit het ontvangen telegram en wordt niet geraden.",
         "data": {
           "name": "Naam",
           "qr_code": "Module-EURID of inbedrijfstellingslabel",
@@ -268,16 +274,23 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale koppeling nu starten",
-        "description": "De ontvanger is actief. Bevestig onmiddellijk en start daarna de lokale PRESS-reeks. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode knipperen en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden ingedrukt houden (fabrieksreset). Home Assistant verzendt geen UTE-telegram totdat het het overeenkomende bidirectionele verzoek van precies deze module ontvangt.",
+        "description": "Met de bevestiging wordt de listener geactiveerd. Voer direct daarna precies één lokale PRESS-reeks voor de gekozen uitgang uit. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset). Een geslaagd antwoord wisselt de koppeling: als de module al aan deze gateway was gekoppeld, wordt de koppeling verbroken. Home Assistant controleert de uitgang daarna met begrensde alleen-lezen D2-statusverzoeken en slaat pas na het antwoord op. Blijft de module stil, herhaal PRESS dan niet onmiddellijk; lees eerst de adviezen voor opnieuw proberen.",
         "data": {
-          "ute_ready": "De UTE-ontvanger is actief; ik start nu de lokale PRESS-reeks"
+          "ute_ready": "Activeer de UTE-ontvanger; ik start de lokale PRESS-reeks direct daarna"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Bestaande schakelaar via lokale koppeling omzetten",
-        "description": "Bestaande schakelaar: {name}. Na het overeenkomende UTE-verzoek van de module en het bevestigde antwoord wordt deze regel omgezet naar het door de module opgegeven radioprofiel en verzendt hij gerichte D2-opdrachten met de Base ID van de gateway. Naam, entiteit, apparaat en zone blijven behouden. Deze omzetting kan niet via de interface worden teruggedraaid; herstel daarvoor een Home Assistant-back-up. De ontvanger is nog niet actief. Bevestig en start daarna onmiddellijk de lokale PRESS-reeks. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode knipperen en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden ingedrukt houden (fabrieksreset).",
+        "description": "Bestaande schakelaar: {name}. De listener is nog niet geactiveerd. Voer na toestemming precies één lokale PRESS-reeks voor de gekozen uitgang uit. Een geslaagd antwoord wisselt de koppeling: een module die al aan deze gateway was gekoppeld, wordt losgekoppeld. Alleen een daarna ontvangen passend D2-statusantwoord bewijst de besturing en zet deze rij om naar het door de module gemelde radioprofiel, met gerichte D2-opdrachten vanaf de Base ID van de gateway. Naam, entiteit, apparaat en zone blijven behouden; zonder dat antwoord blijft de rij strikt ongewijzigd. Deze omzetting kan niet in de interface worden teruggedraaid; herstel daarvoor een Home Assistant-back-up. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset).",
         "data": {
           "ute_ready": "Ik stem in met het omzetten van deze schakelaar; activeer de ontvanger en ik start nu de lokale PRESS-reeks"
+        }
+      },
+      "ute_discover_retry_confirm": {
+        "title": "Koppeling van bestaande Ubiwizz-schakelaar opnieuw proberen",
+        "description": "Bestaande, door UTE bewezen schakelaar: {name}. De listener is nog niet geactiveerd. Een nieuw geslaagd UTE-antwoord wisselt de koppeling: omdat deze module al aan deze gateway gekoppeld kan zijn, kan de koppeling worden verbroken. Geef alleen toestemming als u precies één geactiveerde cyclus en één PRESS-reeks op de gekozen uitgang wilt uitvoeren. Home Assistant gebruikt daarna begrensde alleen-lezen D2-statusverzoeken; de bestaande rij wordt alleen na een passend antwoord opgeslagen en blijft anders strikt ongewijzigd. Naam, entiteit, apparaat en zone blijven behouden.",
+        "data": {
+          "ute_ready": "Ik begrijp het wisselen van de koppeling en geef toestemming voor één nieuwe poging op deze schakelaar"
         }
       },
       "radio_probe": {
@@ -318,6 +331,7 @@
       "waiting_for_device": "Druk nu op de knop van het apparaat. Er wordt tot 60 seconden gewacht op een onbekende EnOcean-zender.",
       "pairing_actuator": "Koppeling bezig, tot {timeout} seconden. Commando's worden herhaaldelijk verzonden; houd de module in de koppelmodus.",
       "waiting_for_ute_request": "Er wordt tot {timeout} seconden gewacht op het exacte UTE-verzoek van de module. Home Assistant antwoordt alleen op een overeenkomend verzoek binnen de protocoltermijn.",
+      "verifying_ute_association": "Het UTE-antwoord is geaccepteerd. De gekozen uitgang wordt maximaal ongeveer {timeout} seconden gecontroleerd met alleen-lezen D2-statusverzoeken; de module kan stil blijven totdat hij de koppelmodus verlaat. Zonder zijn antwoord wordt niets opgeslagen.",
       "waiting_for_radio_probe": "Er wordt tot {timeout} seconden gewacht op één volledig telegram van de geselecteerde module. Deze diagnose verzendt geen radiocommando."
     },
     "error": {
@@ -328,7 +342,7 @@
       "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
       "invalid_qr_code": "De waarde is noch een ondersteunde EnOcean Alliance-inbedrijfstellings-QR-inhoud, noch een ID in het formaat AA:BB:CC:DD.",
       "invalid_ute_target": "Voer de exacte vier-byte EURID van de module in als AA:BB:CC:DD of een ondersteund inbedrijfstellingslabel.",
-      "ute_not_ready": "Bevestig dat de ontvanger actief is voordat u de lokale PRESS-reeks start.",
+      "ute_not_ready": "Bevestig dat u de lokale PRESS-reeks start zodra de ontvanger actief is.",
       "invalid_exact_integer": "De waarde moet een exact geheel getal binnen de getoonde grenzen zijn.",
       "invalid_number": "De waarde moet een eindig getal binnen de getoonde grenzen zijn.",
       "invalid_temperature_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
@@ -367,6 +381,7 @@
       "ute_discovery_queue_rejected": "Het UTE-antwoord is niet in de wachtrij van de dongle opgenomen. Er is geen apparaat opgeslagen.",
       "ute_discovery_base_id_unavailable": "De Base-ID van de dongle is niet beschikbaar, dus het overeenkomende verzoek is niet beantwoord en er is geen apparaat opgeslagen.",
       "ute_discovery_transport_rejected": "Het overeenkomende UTE-verzoek is ontvangen en een antwoord is geschreven, maar ESP3 heeft het transportresultaat geweigerd. Er is geen apparaat opgeslagen.",
+      "ute_discovery_unconfirmed": "Het UTE-antwoord is geaccepteerd, maar de module heeft niet geantwoord op de begrensde D2-statuscontroles van de gekozen uitgang. Er is niets geschreven en een bestaande rij blijft ongewijzigd. De module kan de koppeling hebben gewisseld of was mogelijk nog in lokale koppelmodus. Controleer zijn fysieke toestand en probeer daarna slechts één keer opnieuw met één geactiveerde cyclus en één PRESS-reeks; herhaal de reeks niet in een lus.",
       "ute_discovery_collision": "Deze uitgangsidentiteit en dit kanaal bestaan al. Er is geen apparaat opgeslagen.",
       "ute_discovery_failed": "De UTE-koppeling kon niet veilig worden voltooid. Er is geen apparaat opgeslagen.",
       "ute_discovery_no_request": "Er is vóór het verlopen van het luistervenster geen overeenkomend UTE-verzoek ontvangen. Er is geen radioantwoord verzonden en geen apparaat opgeslagen.",
