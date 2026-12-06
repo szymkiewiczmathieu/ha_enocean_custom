@@ -17,8 +17,10 @@ import pytest
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.enocean_custom as integration
@@ -322,6 +324,91 @@ async def test_options_flow_style_write_adds_a_device_without_a_reload(
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is config_entries.ConfigEntryState.NOT_LOADED
+
+
+async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
+    hass: HomeAssistant, fake_dongle, setup_calls
+) -> None:
+    """A legacy RPS row keeps its real registry objects through UTE conversion."""
+    from custom_components.enocean_custom.const import SIGNAL_RECEIVE_MESSAGE
+    from custom_components.enocean_custom.enocean_library.protocol.constants import (
+        RORG,
+    )
+    from tests.test_ute_commissioning import ute_request
+
+    existing = {**_row(SENDER, 0, "Existing relay"), "switch_type": "RPS"}
+    entry = await _load(hass, [existing], minor_version=3)
+    entity_registry = er.async_get(hass)
+    device_registry = dr.async_get(hass)
+    entity_id = entity_registry.async_get_entity_id("switch", DOMAIN, "93266483-0")
+    assert entity_id == "switch.existing_relay"
+    before = entity_registry.async_get(entity_id)
+    device = device_registry.async_get(before.device_id)
+    area = ar.async_get(hass).async_create("Test area")
+    device_registry.async_update_device(device.id, area_id=area.id)
+    subentry_id = before.config_subentry_id
+
+    def send(packet, response_callback=None, written_callback=None):
+        entry.runtime_data.sent.append(packet)
+        if written_callback is not None:
+            hass.loop.call_soon_threadsafe(written_callback)
+        if response_callback is not None:
+            hass.loop.call_soon_threadsafe(response_callback, True)
+        return True
+
+    entry.runtime_data.send = send
+    result = await hass.config_entries.options.async_init(entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "ute_discover"}
+    )
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {"name": "Ignored replacement", "qr_code": "05:8F:22:33", "channel": 0},
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "ute_discover_convert_confirm"
+    assert result["description_placeholders"] == {"name": "Existing relay"}
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"ute_ready": True}
+    )
+    assert result["type"] is FlowResultType.SHOW_PROGRESS
+    flow_id = result["flow_id"]
+    async_dispatcher_send(hass, SIGNAL_RECEIVE_MESSAGE, ute_request(sender=SENDER))
+    await hass.async_block_till_done()
+    for _attempt in range(3):
+        result = await hass.config_entries.options.async_configure(flow_id)
+        await hass.async_block_till_done()
+        if result["type"] is not FlowResultType.SHOW_PROGRESS_DONE:
+            break
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    after = entity_registry.async_get(entity_id)
+    assert after.unique_id == before.unique_id == "93266483-0"
+    assert after.device_id == before.device_id
+    assert after.config_subentry_id == subentry_id
+    assert device_registry.async_get(after.device_id).area_id == area.id
+    assert entity_registry.async_get("switch.existing_relay_2") is None
+    rows = entry.options[CONF_UI_DEVICES]
+    assert len(rows) == 1
+    assert rows[0]["name"] == "Existing relay"
+    assert rows[0]["switch_type"] == "default"
+    assert rows[0]["radio_metadata"]["evidence"] == "exact"
+
+    entry.runtime_data.sent.clear()
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+    )
+    command = entry.runtime_data.sent[0]
+    assert command.data == [
+        RORG.VLD,
+        0x01,
+        0,
+        100,
+        *entry.runtime_data.base_id,
+        0,
+    ]
+    assert command.optional == [3, *SENDER, 0xFF, 0]
+    assert setup_calls == [entry.entry_id]
 
 
 async def test_teach_in_buttons_use_the_real_entity_services_on_the_same_device(

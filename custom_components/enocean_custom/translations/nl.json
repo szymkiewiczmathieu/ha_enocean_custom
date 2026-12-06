@@ -273,6 +273,13 @@
           "ute_ready": "De UTE-ontvanger is actief; ik start nu de lokale PRESS-reeks"
         }
       },
+      "ute_discover_convert_confirm": {
+        "title": "Bestaande schakelaar via lokale koppeling omzetten",
+        "description": "Bestaande schakelaar: {name}. Na het overeenkomende UTE-verzoek van de module en het bevestigde antwoord wordt deze regel omgezet naar het door de module opgegeven radioprofiel en verzendt hij gerichte D2-opdrachten met de Base ID van de gateway. Naam, entiteit, apparaat en zone blijven behouden. Deze omzetting kan niet via de interface worden teruggedraaid; herstel daarvoor een Home Assistant-back-up. De ontvanger is nog niet actief. Bevestig en start daarna onmiddellijk de lokale PRESS-reeks. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode knipperen en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden ingedrukt houden (fabrieksreset).",
+        "data": {
+          "ute_ready": "Ik stem in met het omzetten van deze schakelaar; activeer de ontvanger en ik start nu de lokale PRESS-reeks"
+        }
+      },
       "radio_probe": {
         "title": "Passieve radiotest van een module",
         "description": "Voer de exacte EURID in. Deze test luistert naar één volledig telegram van die module, maar verzendt nooit radio, maakt geen apparaat aan en wijzigt geen configuratie.",

@@ -493,6 +493,8 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._pairing_response_token: object | None = None
         self._pairing_unsubscribe = None
         self._ute_discovery_name: str | None = None
+        self._ute_discovery_existing_name: str | None = None
+        self._ute_discovery_converting = False
         self._ute_discovery_eep: str | None = None
         self._ute_discovery_channel: int | None = None
         self._ute_discovery_target_id: list[int] | None = None
@@ -807,6 +809,11 @@ class EnOceanOptionsFlow(OptionsFlow):
             return self.async_abort(reason="ute_discovery_collision")
 
         self._ute_discovery_name = user_input[CONF_NAME]
+        conversion = self._ute_discovery_convertible_row(target_id, channel)
+        self._ute_discovery_existing_name = (
+            conversion["name"] if conversion is not None else None
+        )
+        self._ute_discovery_converting = conversion is not None
         self._ute_discovery_eep = None
         self._ute_discovery_channel = channel
         self._ute_discovery_target_id = target_id
@@ -821,6 +828,10 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._ute_discovery_task = None
         self._ute_discovery_generation += 1
 
+        if conversion is not None:
+            # Converting an existing entity is a separate, explicit consent gate.
+            # Do not even arm the listener before the operator acknowledges it.
+            return await self.async_step_ute_discover_convert_confirm()
         manager = get_learn_manager(self.hass)
         if not manager.start_ute(
             timeout=UTE_DISCOVERY_LISTEN_TIMEOUT,
@@ -829,6 +840,29 @@ class EnOceanOptionsFlow(OptionsFlow):
         ):
             return self.async_abort(reason="learn_in_progress")
         return await self.async_step_ute_discover_confirm()
+
+    async def async_step_ute_discover_convert_confirm(self, user_input=None):
+        """Explain and require consent before converting one unproven switch row."""
+        if self._ute_discovery_existing_name is None:
+            return self.async_abort(reason="ute_discovery_collision")
+        if user_input is None or user_input.get(_CONF_UTE_READY) is not True:
+            return self.async_show_form(
+                step_id="ute_discover_convert_confirm",
+                data_schema=_ute_discovery_confirm_schema(),
+                description_placeholders={"name": self._ute_discovery_existing_name},
+                errors=(
+                    {} if user_input is None else {_CONF_UTE_READY: "ute_not_ready"}
+                ),
+            )
+        manager = get_learn_manager(self.hass)
+        if not manager.start_ute(
+            timeout=UTE_DISCOVERY_LISTEN_TIMEOUT,
+            owner=_FLOW_OWNER,
+            packet_callback=self._ute_request_received,
+        ):
+            return self.async_abort(reason="learn_in_progress")
+        self._ute_discovery_ready = True
+        return await self.async_step_ute_discover_progress()
 
     async def async_step_ute_discover_confirm(self, user_input=None):
         """Confirm the listener is armed, then ask the operator to start PRESS."""
@@ -2113,10 +2147,40 @@ class EnOceanOptionsFlow(OptionsFlow):
 
         return self.async_create_entry(title="", data=updated_options)
 
+    def _ute_discovery_convertible_row(
+        self, target_id: list[int], channel: int
+    ) -> dict[str, Any] | None:
+        """Return the unique switch row UTE may prove without radio/product proof.
+
+        ``profile_unknown`` means that an observed RPS/1BS sender has not declared
+        an EEP; like absent metadata it carries no radio or product proof. Manual
+        and profile-unknown rows are therefore convertible. Exact and assisted
+        rows, ambiguous identities, other platforms and YAML senders are not.
+        """
+        if combine_hex(target_id) in get_known_ids(self.hass):
+            return None
+        matches = [
+            row
+            for row in valid_ui_devices(stored_ui_rows(self.config_entry.options))
+            if row["id"] == target_id and row.get("channel") == channel
+        ]
+        if len(matches) != 1 or matches[0]["platform"] != "switch":
+            return None
+        metadata = matches[0].get(CONF_RADIO_METADATA)
+        if not metadata:
+            return matches[0]
+        if metadata.get("product_id") or metadata.get("product_reference"):
+            return None
+        if metadata.get("evidence") in ("manual", "profile_unknown"):
+            return matches[0]
+        return None
+
     def _ute_discovery_identity_is_occupied(
         self, target_id: list[int], channel: int
     ) -> bool:
-        """Reject a duplicate except the one manual row UTE may prove in place."""
+        """Reject every collision except one convertible, unproven switch row."""
+        if combine_hex(target_id) in get_known_ids(self.hass):
+            return True
         matches = [
             row
             for row in valid_ui_devices(stored_ui_rows(self.config_entry.options))
@@ -2124,19 +2188,17 @@ class EnOceanOptionsFlow(OptionsFlow):
         ]
         if not matches:
             return False
-        if len(matches) != 1:
-            return True
-        metadata = matches[0].get(CONF_RADIO_METADATA)
-        return not isinstance(metadata, dict) or metadata.get("evidence") != "manual"
+        return self._ute_discovery_convertible_row(target_id, channel) is None
 
     def _options_with_ute_discovery_device(
         self, device: dict[str, Any]
     ) -> dict[str, Any] | None:
-        """Add radio-proven UTE device or promote its manual placeholder in place.
+        """Add a new UTE device or replace its one unproven switch row in place.
 
-        A manual pre-existing row represents an operator assertion, not radio proof.
-        Replacing that exact identity avoids a duplicate entity while retaining its
-        entity registry identity and upgrades its metadata only after UTE evidence.
+        The proven row deliberately replaces legacy switch-specific fields:
+        ``switch_type`` becomes ``default`` and a historical actuator profile is
+        dropped because UTE proves an EEP, not a product. Only the existing name
+        survives; sender/channel keep the unique ID and registry identity.
         """
         unique_id = _unique_id_for(device)
         raw_devices = list(stored_ui_rows(self.config_entry.options))
@@ -2148,14 +2210,18 @@ class EnOceanOptionsFlow(OptionsFlow):
             and _unique_id_for(valid[0]) == unique_id
         ]
         if not matching:
+            if self._ute_discovery_converting:
+                return None
             return self._options_with_added_device(device)
-        if len(matching) != 1:
+        if len(matching) != 1 or not self._ute_discovery_converting:
             return None
 
         index = matching[0]
         existing = valid_ui_devices([raw_devices[index]])[0]
-        metadata = existing.get(CONF_RADIO_METADATA)
-        if not isinstance(metadata, dict) or metadata.get("evidence") != "manual":
+        if (
+            self._ute_discovery_convertible_row(device["id"], device["channel"])
+            != existing
+        ):
             return None
 
         # The name already exists in HA and must survive the proof upgrade.

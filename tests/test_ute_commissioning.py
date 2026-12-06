@@ -54,6 +54,7 @@ except ModuleNotFoundError:  # pragma: no cover
 TARGET_ID = [0x04, 0xB3, 0x82, 0xDA]
 OTHER_ID = [0x04, 0xB3, 0x82, 0xDB]
 BASE_ID = [0xA1, 0xB2, 0xC3, 0xD4]
+TARGET_LABEL = ":".join(f"{byte:02X}" for byte in TARGET_ID)
 
 
 class FakeDongle:
@@ -167,10 +168,15 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def arm(self, flow, *, channel=0):
         result = await flow.async_step_ute_discover(
-            {"name": "Dressing", "qr_code": "04:B3:82:DA", "channel": channel}
+            {"name": "Dressing", "qr_code": TARGET_LABEL, "channel": channel}
         )
-        self.assertEqual(result["step_id"], "ute_discover_confirm")
-        result = await flow.async_step_ute_discover_confirm({"ute_ready": True})
+        if result["step_id"] == "ute_discover_convert_confirm":
+            result = await flow.async_step_ute_discover_convert_confirm(
+                {"ute_ready": True}
+            )
+        else:
+            self.assertEqual(result["step_id"], "ute_discover_confirm")
+            result = await flow.async_step_ute_discover_confirm({"ute_ready": True})
         self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
         # Hand control to the loop: the progress task is now blocked on the
         # listener, exactly where it waits when the physical PRESS happens.
@@ -302,7 +308,7 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
             {
                 "id": TARGET_ID,
                 "platform": "switch",
-                "name": "Dressing",
+                "name": "Existing relay",
                 "channel": 0,
                 "switch_type": "default",
                 "radio_metadata": {
@@ -323,9 +329,253 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
         rows = result["data"][CONF_UI_DEVICES]
         self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["name"], "Dressing")
+        self.assertEqual(rows[0]["name"], "Existing relay")
         self.assertEqual(rows[0]["radio_metadata"]["eep"], "D2-01-12")
         self.assertEqual(rows[0]["radio_metadata"]["evidence"], "exact")
+
+    async def test_unproven_rps_row_requires_consent_then_converts_in_place(self):
+        existing = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Existing relay",
+                "channel": 0,
+                "switch_type": "RPS",
+                "actuator_profile": "ubiwizz_ubid1507c",
+            }
+        )
+        flow, dongle = self.new_flow(devices=[existing])
+        result = await flow.async_step_ute_discover(
+            {"name": "Replacement name", "qr_code": TARGET_LABEL, "channel": 0}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_convert_confirm")
+        self.assertEqual(result["description_placeholders"], {"name": "Existing relay"})
+        self.assertFalse(
+            get_learn_manager(self.hass).is_active,
+            "conversion consent precedes arming",
+        )
+        self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [existing])
+        result = await flow.async_step_ute_discover_convert_confirm({"ute_ready": True})
+        self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
+        self.module_sends(ute_request())
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["name"], "Existing relay")
+        self.assertEqual(rows[0]["switch_type"], "default")
+        self.assertIsNone(rows[0]["actuator_profile"])
+        self.assertEqual(rows[0]["radio_metadata"]["eep_source"], "radio_declared")
+        self.assertEqual(rows[0]["radio_metadata"]["evidence"], "exact")
+        self.assertEqual(
+            options_flow._unique_id_for(rows[0]), options_flow._unique_id_for(existing)
+        )
+        self.assertEqual(dongle.sent[0].data[-5:-1], BASE_ID)
+        from custom_components.enocean_custom import switch as switch_platform
+
+        entity = switch_platform._switch_entities(rows)[0]
+        entity.hass = self.hass
+        with patch.object(switch_platform, "get_gateway", return_value=dongle):
+            frames = entity._d2_frames(True)
+        self.assertEqual(
+            frames,
+            (
+                (
+                    [RORG.VLD, 0x01, 0, 100, *BASE_ID, 0x00],
+                    [3, *TARGET_ID, 0xFF, 0],
+                ),
+            ),
+        )
+
+    async def test_profile_unknown_is_convertible_but_radio_or_product_proof_is_not(
+        self,
+    ):
+        for evidence, convertible in (
+            ("profile_unknown", True),
+            ("exact", False),
+            ("assisted", False),
+        ):
+            with self.subTest(evidence=evidence):
+                metadata = {
+                    "sender_id": TARGET_ID,
+                    "evidence": evidence,
+                    "support": "unknown"
+                    if evidence == "profile_unknown"
+                    else "supported",
+                }
+                if evidence != "profile_unknown":
+                    metadata.update({"eep": "D2-01-12", "eep_source": "radio_declared"})
+                existing = UI_DEVICE_SCHEMA(
+                    {
+                        "id": TARGET_ID,
+                        "platform": "switch",
+                        "name": "Existing relay",
+                        "channel": 0,
+                        "switch_type": "RPS",
+                        "radio_metadata": metadata,
+                    }
+                )
+                flow, _dongle = self.new_flow(devices=[existing])
+                result = await flow.async_step_ute_discover(
+                    {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+                )
+                self.assertEqual(
+                    result["type"],
+                    FlowResultType.FORM if convertible else FlowResultType.ABORT,
+                )
+                if convertible:
+                    self.assertEqual(result["step_id"], "ute_discover_convert_confirm")
+                else:
+                    self.assertEqual(result["reason"], "ute_discovery_collision")
+
+    async def test_empty_metadata_is_also_unproven(self):
+        existing = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Existing relay",
+                "channel": 0,
+                "switch_type": "RPS",
+                "radio_metadata": {},
+            }
+        )
+        flow, _dongle = self.new_flow(devices=[existing])
+        self.assertEqual(flow._ute_discovery_convertible_row(TARGET_ID, 0), existing)
+
+    async def test_row_appearing_after_new_device_consent_is_not_converted(self):
+        flow, dongle = self.new_flow()
+        await self.arm(flow)
+        existing = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Appeared later",
+                "channel": 0,
+                "switch_type": "RPS",
+            }
+        )
+        self.hass.config_entries.async_update_entry(
+            flow.config_entry, options={CONF_UI_DEVICES: [existing]}
+        )
+        self.module_sends(ute_request())
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.ABORT)
+        self.assertEqual(result["reason"], "ute_discovery_collision")
+        self.assertEqual(dongle.sent, [])
+        self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [existing])
+
+    async def test_multiple_identity_matches_and_other_platform_are_refused(self):
+        base = {
+            "id": TARGET_ID,
+            "platform": "switch",
+            "name": "Existing relay",
+            "channel": 0,
+            "switch_type": "RPS",
+        }
+        other_platform = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "light",
+                "name": "Other type",
+                "channel": 0,
+                "sender_id": BASE_ID,
+            }
+        )
+        for devices in (
+            [UI_DEVICE_SCHEMA(base), UI_DEVICE_SCHEMA(base)],
+            [UI_DEVICE_SCHEMA(base), other_platform],
+        ):
+            with self.subTest(count=len(devices)):
+                flow, _dongle = self.new_flow(devices=devices)
+                result = await flow.async_step_ute_discover(
+                    {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+                )
+                self.assertEqual(result["type"], FlowResultType.ABORT)
+                self.assertEqual(result["reason"], "ute_discovery_collision")
+                self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], devices)
+
+    async def test_only_the_selected_output_of_a_two_output_module_is_converted(self):
+        rows = [
+            UI_DEVICE_SCHEMA(
+                {
+                    "id": TARGET_ID,
+                    "platform": "switch",
+                    "name": f"Existing output {channel + 1}",
+                    "channel": channel,
+                    "switch_type": "RPS",
+                }
+            )
+            for channel in (0, 1)
+        ]
+        flow, _dongle = self.new_flow(devices=rows)
+        result = await flow.async_step_ute_discover(
+            {"name": "Other", "qr_code": TARGET_LABEL, "channel": 1}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_convert_confirm")
+        await flow.async_step_ute_discover_convert_confirm({"ute_ready": True})
+        self.module_sends(ute_request(channels=1))
+        result = await self.finish(flow)
+        converted = result["data"][CONF_UI_DEVICES]
+        self.assertEqual(converted[0], rows[0])
+        self.assertEqual(converted[1]["name"], "Existing output 2")
+        self.assertEqual(converted[1]["switch_type"], "default")
+        self.assertEqual(converted[1]["radio_metadata"]["evidence"], "exact")
+
+    async def test_sender_still_declared_in_yaml_is_refused(self):
+        from custom_components.enocean_custom.learn import register_known_id
+
+        flow, dongle = self.new_flow()
+        # Known YAML IDs survive entry reloads, unlike the transient import list.
+        register_known_id(self.hass, TARGET_ID)
+        result = await flow.async_step_ute_discover(
+            {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+        )
+        self.assertEqual(result["type"], FlowResultType.ABORT)
+        self.assertEqual(result["reason"], "ute_discovery_collision")
+        self.assertFalse(get_learn_manager(self.hass).is_active)
+        self.assertEqual(dongle.sent, [])
+
+    async def test_failed_conversion_leaves_options_and_entry_strictly_unchanged(self):
+        existing = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Existing relay",
+                "channel": 0,
+                "switch_type": "RPS",
+            }
+        )
+        for reject_request in (False, True):
+            with self.subTest(reject_request=reject_request):
+                flow, dongle = self.new_flow(devices=[existing])
+                await flow.async_step_ute_discover(
+                    {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+                )
+                with patch.object(
+                    self.hass.config_entries,
+                    "async_update_entry",
+                    wraps=self.hass.config_entries.async_update_entry,
+                ) as update_entry:
+                    await flow.async_step_ute_discover_convert_confirm(
+                        {"ute_ready": True}
+                    )
+                    if reject_request:
+                        dongle.transport_accepted = False
+                        self.module_sends(ute_request())
+                    else:
+                        get_learn_manager(self.hass).stop()
+                    result = await self.finish(flow)
+                self.assertEqual(result["type"], FlowResultType.ABORT)
+                self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [existing])
+                update_entry.assert_not_called()
+
+    async def test_normal_confirmation_has_no_conversion_name(self):
+        flow, _dongle = self.new_flow()
+        result = await flow.async_step_ute_discover(
+            {"name": "New relay", "qr_code": TARGET_LABEL, "channel": 0}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_confirm")
+        self.assertFalse(result.get("description_placeholders"))
 
     async def test_radio_declared_d2_01_08_is_echoed_not_replaced(self):
         flow, dongle = self.new_flow()
@@ -409,7 +659,7 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_radio_probe_is_passive_and_classifies_target_ute(self):
         flow, dongle = self.new_flow()
-        result = await flow.async_step_radio_probe({"qr_code": "04:B3:82:DA"})
+        result = await flow.async_step_radio_probe({"qr_code": TARGET_LABEL})
         self.assertEqual(result["step_id"], "radio_probe_confirm")
         result = await flow.async_step_radio_probe_confirm({"ute_ready": True})
         self.assertEqual(result["type"], FlowResultType.SHOW_PROGRESS)
@@ -423,7 +673,7 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_radio_probe_ignores_another_sender(self):
         flow, dongle = self.new_flow()
-        await flow.async_step_radio_probe({"qr_code": "04:B3:82:DA"})
+        await flow.async_step_radio_probe({"qr_code": TARGET_LABEL})
         await flow.async_step_radio_probe_confirm({"ute_ready": True})
         self.module_sends(ute_request(sender=OTHER_ID))
         self.assertIsNone(flow._radio_probe_result)

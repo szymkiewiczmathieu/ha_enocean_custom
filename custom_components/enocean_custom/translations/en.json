@@ -273,6 +273,13 @@
           "ute_ready": "The UTE listener is armed; I will now start the local PRESS sequence"
         }
       },
+      "ute_discover_convert_confirm": {
+        "title": "Convert the existing switch through local association",
+        "description": "Existing switch: {name}. After the module's matching UTE request and confirmed response, this row will be converted to the radio profile declared by the module and will send directed D2 commands from the gateway Base ID. Its name, entity, device and area will be preserved. This conversion cannot be undone in the interface; restore a Home Assistant backup to revert. The listener is not armed yet. Confirm, then immediately start the local PRESS sequence. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset).",
+        "data": {
+          "ute_ready": "I consent to converting this switch; arm the listener and I will now start the local PRESS sequence"
+        }
+      },
       "radio_probe": {
         "title": "Passive module radio test",
         "description": "Enter the exact EURID. This test listens for one complete telegram from that module, but never sends radio, creates a device, or changes configuration.",

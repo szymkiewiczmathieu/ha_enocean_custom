@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.16.4 - 2026-12-06
+
+### Fixes
+
+- **Ubiwizz UTE association can convert an existing switch row in place.**
+  After a dongle replacement, a UBID1507C relay that already exists as a
+  switch row has to be associated again, and the guided association refused
+  it as a collision: the only way out was to delete the row and recreate it,
+  losing the device, its entities and the automations bound to them. The
+  association now accepts exactly one existing switch row for the selected
+  EURID and output when that row carries no radio or product proof: a legacy
+  `RPS` row without radio metadata, a manual placeholder, or a
+  `profile_unknown` row.
+  - A dedicated confirmation names the existing row and explains the
+    conversion. The listener is not armed before that consent.
+  - Nothing is written before the complete exchange: the matching UTE
+    request, its single directed response, the dongle write and the ESP3
+    `OK`. A timeout, a refused request, a cancellation or a transport error
+    leaves the configuration unchanged.
+  - On success the row becomes a `default` D2 switch with the EEP declared by
+    the module, commanded from the gateway Base ID. Its name, entity ID,
+    unique ID, device, area and config subentry are preserved and no `_2`
+    entity is created. On a two-output module only the selected output
+    changes.
+  - The legacy `switch_type`, actuator profile and other row-specific fields
+    are replaced by the proven row. The conversion cannot be undone from the
+    interface: take a Home Assistant backup first and restore it to roll
+    back.
+  - Rows with exact or assisted evidence, several rows for the same identity,
+    a row of another platform and senders still declared in YAML are still
+    refused.
+
+### Documentation
+
+- **The existing-row conversion is documented** in the README and in
+  `docs/ubiwizz-installation.md`; the confirmation is available in English,
+  French, German and Dutch. The README now states the 180-second association
+  window introduced in 2.16.3.
+
 ## 2.16.3 - 2026-12-06
 
 ### Fixes

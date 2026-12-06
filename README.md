@@ -9,7 +9,7 @@ and compatible). It provides configuration-entry and YAML setup, guided device
 learning, diagnostics, native rocker triggers, automation blueprints and
 bounded actuator control without cloud services or telemetry.
 
-**Current release:** [v2.16.3](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
+**Current release:** [v2.16.4](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
 
 ![EnOcean admin panel: gateway health, device cards and signal gauges](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
 
@@ -142,7 +142,7 @@ existing row keeps the sender ID it already has.
   manual EEP values remain operator assertions.
 - **UTE association is request-driven and bounded.** For UBID1507C, enter the
   exact label EURID and the output in the guided flow. Home Assistant arms a
-  60-second listener and sends nothing. Then run the documented local
+  180-second listener and sends nothing. Then run the documented local
   association sequence (three short `PRESS` presses for output 1, plus one more
   for output 2): the module transmits its UTE teach-in request (`D4`, CMD0).
   Only a matching request (exact EURID, bidirectional with response expected,
@@ -466,6 +466,18 @@ is an operator choice and is never inferred from a telegram, QR code, EURID or
 switch type. Rows created before 2.10.0 with `switch_type: RPS`, which the
 switch platform used to treat as UBID1507C at runtime, were migrated once to
 carry the profile explicitly so their behaviour is unchanged.
+
+If a switch row for the selected EURID and output already exists without radio
+or product proof (including a legacy `RPS` row), the guided UTE association can
+convert it **in place** after explicit consent. The confirmation names the row;
+no listener is armed before that consent. Only after the complete UTE exchange
+is confirmed does the row become a `default` D2 switch using the gateway Base
+ID. Its name, entity ID, unique ID, device, area and subentry are preserved, and
+the other output of a two-channel module is untouched. Legacy `switch_type`,
+actuator-profile and other row-specific fields are replaced by the proven row.
+Conversion cannot be undone in the interface: take a Home Assistant backup
+first and restore it to roll back. Exact/assisted rows, ambiguous duplicates,
+other platforms and senders still managed in YAML remain refused.
 
 ```yaml
 switch:

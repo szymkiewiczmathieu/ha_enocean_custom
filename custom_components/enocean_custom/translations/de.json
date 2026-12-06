@@ -273,6 +273,13 @@
           "ute_ready": "Der UTE-Empfänger ist scharf; ich starte jetzt die lokale PRESS-Sequenz"
         }
       },
+      "ute_discover_convert_confirm": {
+        "title": "Vorhandenen Schalter durch lokale Zuordnung umwandeln",
+        "description": "Vorhandener Schalter: {name}. Nach der passenden UTE-Anfrage des Moduls und der bestätigten Antwort wird diese Zeile auf das vom Modul deklarierte Funkprofil umgestellt und sendet gerichtete D2-Befehle mit der Base ID des Gateways. Name, Entität, Gerät und Bereich bleiben erhalten. Diese Umwandlung kann nicht über die Oberfläche rückgängig gemacht werden; stellen Sie dafür ein Home-Assistant-Backup wieder her. Der Empfänger ist noch nicht scharf. Bestätigen Sie und starten Sie dann sofort die lokale PRESS-Sequenz. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, auf das rote Blinken warten, dann einen weiteren kurzen Tastendruck. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden gedrückt halten (Werksreset).",
+        "data": {
+          "ute_ready": "Ich stimme der Umwandlung dieses Schalters zu; Empfänger scharf schalten, dann starte ich die lokale PRESS-Sequenz"
+        }
+      },
       "radio_probe": {
         "title": "Passiver Funktest eines Moduls",
         "description": "Geben Sie die exakte EURID ein. Dieser Test lauscht auf ein vollständiges Telegramm dieses Moduls, sendet aber nie Funk, erstellt kein Gerät und ändert keine Konfiguration.",

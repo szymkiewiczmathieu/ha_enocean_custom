@@ -82,7 +82,28 @@ Assistant answers only when every check passes:
 | DB5 (channel) | the selected output, `0xFF` (all channels), or `0x02` (the documented field capture)  |
 | Freshness     | parsed less than 500 ms before the check                                              |
 | Base ID       | resolved on the dongle                                                                |
-| Identity      | the `(EURID, output)` row does not exist yet, or is a manual placeholder to promote  |
+| Identity      | no matching row, or exactly one switch row without radio/product proof; no YAML sender                    |
+
+If the selected `(EURID, output)` already exists as one UI switch row with no
+`radio_metadata`, with manual evidence, or with `profile_unknown`, the flow
+offers an in-place conversion instead of a collision. The confirmation names
+that row and must be accepted **before** the listener is armed. A row with exact
+or assisted evidence, multiple matching rows, another platform at that identity,
+or a sender still declared in YAML remains refused.
+
+After the full UTE transport proof, the existing row is replaced rather than
+deleted and recreated: its name, entity ID, unique ID, registry device, area and
+config subentry are preserved, and no `_2` entity is created. On a two-output
+module only the selected output's row changes. `switch_type` becomes `default`,
+so subsequent commands are directed D2 frames sent from the gateway Base ID.
+The old actuator profile and other legacy row-specific fields are not retained:
+UTE proves the module-declared EEP, not the product identity. The entered
+replacement name is ignored in favour of the existing name. A timeout, refused
+request, cancellation or transport error leaves every option unchanged.
+
+**The conversion is not reversible from the interface.** Take a Home Assistant
+backup before association; restoring that backup is the rollback path. Do not
+delete the row to recreate it.
 
 Any other telegram is ignored silently; the received DB5 value is logged at
 debug level. A matching request that is already too old aborts the flow with

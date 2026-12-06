@@ -273,6 +273,13 @@
           "ute_ready": "L’écoute UTE est armée ; je démarre maintenant la séquence PRESS locale"
         }
       },
+      "ute_discover_convert_confirm": {
+        "title": "Convertir le switch existant par association locale",
+        "description": "Switch existant : {name}. Après la requête UTE correspondante du module et la confirmation de la réponse, cette ligne sera convertie vers le profil radio déclaré par le module et enverra des commandes D2 ciblées avec le Base ID de la passerelle. Son nom, son entité, son appareil et sa zone seront conservés. Cette conversion n’est pas réversible depuis l’interface ; restaurer une sauvegarde Home Assistant pour revenir en arrière. L’écoute n’est pas encore armée. Confirmez, puis lancez immédiatement la séquence PRESS locale. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine).",
+        "data": {
+          "ute_ready": "Je consens à convertir ce switch ; armez l’écoute et je vais maintenant lancer la séquence PRESS locale"
+        }
+      },
       "radio_probe": {
         "title": "Test radio passif d'un module",
         "description": "Saisissez l'EURID exact. Ce test écoute un télégramme complet de ce module, mais n'émet jamais de radio, ne crée aucun appareil et ne modifie pas la configuration.",
