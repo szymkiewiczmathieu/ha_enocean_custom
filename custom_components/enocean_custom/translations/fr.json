@@ -268,7 +268,7 @@
       },
       "ute_discover_confirm": {
         "title": "Démarrer maintenant l’association locale",
-        "description": "L’écoute est armée. Lancez maintenant la séquence PRESS documentée, puis confirmez immédiatement. Home Assistant n’envoie aucun télégramme UTE avant d’avoir reçu la requête bidirectionnelle correspondante de ce module précis.",
+        "description": "L’écoute est armée. Confirmez immédiatement, puis lancez la séquence PRESS locale. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Home Assistant n’envoie aucun télégramme UTE avant d’avoir reçu la requête bidirectionnelle correspondante de ce module précis.",
         "data": {
           "ute_ready": "L’écoute UTE est armée ; je démarre maintenant la séquence PRESS locale"
         }

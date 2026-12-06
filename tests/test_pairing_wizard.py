@@ -609,6 +609,31 @@ class PairingWizardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["type"], FlowResultType.ABORT)
         self.assertEqual(entry.options[CONF_UI_DEVICES][0]["name"], "Other flow")
 
+    async def test_empty_failure_submit_reopens_form_without_writing_options(self):
+        for existing in (False, True):
+            with self.subTest(existing=existing):
+                row = self._row() if existing else None
+                entry = self._entry([row] if row is not None else [])
+                before = dict(entry.options)
+                flow = self._flow(entry)
+                if row is not None:
+                    await flow.async_step_commission_existing(
+                        {"device": options_flow._unique_id_for(row)}
+                    )
+                else:
+                    flow, entry = await self._new_relay()
+                    before = dict(entry.options)
+                with patch.object(
+                    self.hass.config_entries,
+                    "async_update_entry",
+                    wraps=self.hass.config_entries.async_update_entry,
+                ) as update:
+                    result = await flow.async_step_pair_actuator_failure({})
+                self.assertEqual(result["type"], FlowResultType.FORM)
+                self.assertEqual(result["step_id"], "pair_actuator_failure")
+                self.assertEqual(entry.options, before)
+                update.assert_not_called()
+
     async def test_timeout_actions_new_and_existing(self):
         for existing in (False, True):
             for action in ("retry", "keep", "delete"):

@@ -57,16 +57,18 @@ status is received.
 
 ### UTE association from the module's request
 
-The UBID1507C manual describes the local physical sequence: make three short
-`PRESS` presses to enter association mode; for output 2, make one further short
-press before operating the compatible transmitter. Verify the actual module
-revision and LED behavior in the manual.
+The UBID1507C manual describes the local physical sequence. For **output 1**,
+make exactly three short `PRESS` presses. For **output 2**, make three short
+presses, wait for the red LED to flash, then make one additional short press.
+Never make four rapid presses, and never hold `PRESS` for eight seconds: that is
+the factory-reset procedure. Verify the actual module revision and LED behavior
+in the manual.
 
 For Home Assistant association, select **Associate a Ubiwizz module from its
 UTE request**, enter the module EURID from its label (a typed `AA:BB:CC:DD` ID
 or supported 30S/1P label), and choose relay output `0` or `1`. The output
 choice selects the stored row only; it is never written into a UTE telegram.
-Submitting the form arms a listener bounded to 60 seconds and sends no radio.
+Submitting the form arms a listener bounded to 180 seconds and sends no radio.
 Confirm the second form, then start the local PRESS sequence.
 
 The module transmits its UTE teach-in request (RORG `D4`, CMD0). Home
@@ -75,7 +77,7 @@ Assistant answers only when every check passes:
 | Check         | Accepted                                                                              |
 | ------------- | ------------------------------------------------------------------------------------- |
 | Sender        | exactly the entered EURID                                                             |
-| Request       | teach-in (not delete), bidirectional, response expected                               |
+| Request       | teach-in or not-specific (never delete), bidirectional, response expected                 |
 | Profile       | `D2-01-08` or `D2-01-12`, manufacturer `0x046`                                        |
 | DB5 (channel) | the selected output, `0xFF` (all channels), or `0x02` (the documented field capture)  |
 | Freshness     | parsed less than 500 ms before the check                                              |

@@ -142,10 +142,13 @@ PAIRING_TIMEOUT = 120.0
 PAIRING_RELAY_INTERVAL = 4.0
 PAIRING_DIMMER_INTERVAL = 5.0
 PAIRING_DIMMER_ATTEMPTS = 3
+# Explicit listening window for the operator to perform the local PRESS sequence.
+# The separate protocol deadline below still bounds the response transport.
+UTE_DISCOVERY_LISTEN_TIMEOUT = 180
 # Upper bound, in seconds, on the wait for the dongle to confirm the physical
 # write and the ESP3 result of the one directed UTE response. It starts once
 # the matching module request has been answered, not when the listener is
-# armed: the listening window itself is bounded by LEARN_TIMEOUT_DEFAULT.
+# armed: the listening window itself is bounded by UTE_DISCOVERY_LISTEN_TIMEOUT.
 UTE_DISCOVERY_TIMEOUT = 30.0
 
 
@@ -820,7 +823,7 @@ class EnOceanOptionsFlow(OptionsFlow):
 
         manager = get_learn_manager(self.hass)
         if not manager.start_ute(
-            timeout=LEARN_TIMEOUT_DEFAULT,
+            timeout=UTE_DISCOVERY_LISTEN_TIMEOUT,
             owner=_FLOW_OWNER,
             packet_callback=self._ute_request_received,
         ):
@@ -868,7 +871,7 @@ class EnOceanOptionsFlow(OptionsFlow):
                 step_id="ute_discover_progress",
                 progress_action="waiting_for_ute_request",
                 progress_task=task,
-                description_placeholders={"timeout": str(LEARN_TIMEOUT_DEFAULT)},
+                description_placeholders={"timeout": str(UTE_DISCOVERY_LISTEN_TIMEOUT)},
             )
         return self.async_show_progress_done(next_step_id="ute_discover_result")
 
@@ -914,7 +917,8 @@ class EnOceanOptionsFlow(OptionsFlow):
             or target_id is None
             or channel is None
             or list(packet.sender) != target_id
-            or packet.request_type != UTETeachInPacket.TEACH_IN
+            or packet.request_type
+            not in (UTETeachInPacket.TEACH_IN, UTETeachInPacket.NOT_SPECIFIC)
             or packet.delete
             or not packet.bidirectional
             or not packet.response_expected
@@ -1898,7 +1902,12 @@ class EnOceanOptionsFlow(OptionsFlow):
                 data_schema=_pairing_failure_schema(),
             )
 
-        action = user_input[_CONF_FAILURE_ACTION]
+        action = user_input.get(_CONF_FAILURE_ACTION) if user_input else None
+        if action not in (_FAILURE_RETRY, _FAILURE_KEEP, _FAILURE_DELETE):
+            return self.async_show_form(
+                step_id="pair_actuator_failure",
+                data_schema=_pairing_failure_schema(),
+            )
         if action == _FAILURE_RETRY:
             self._reset_pairing_run()
             return await self.async_step_pair_actuator_instructions()

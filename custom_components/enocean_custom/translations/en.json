@@ -268,7 +268,7 @@
       },
       "ute_discover_confirm": {
         "title": "Start local association now",
-        "description": "The listener is armed. Start the documented local PRESS sequence now, then confirm immediately. Home Assistant sends no UTE telegram until it receives the matching bidirectional request from this exact module.",
+        "description": "The listener is armed. Confirm immediately, then start the local PRESS sequence. Output 1: exactly three short presses. Output 2: three short presses, wait for the red LED to flash, then one additional short press. Never make four rapid presses and never hold PRESS for eight seconds (factory reset). Home Assistant sends no UTE telegram until it receives the matching bidirectional request from this exact module.",
         "data": {
           "ute_ready": "The UTE listener is armed; I will now start the local PRESS sequence"
         }

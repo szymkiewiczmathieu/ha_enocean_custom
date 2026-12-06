@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.16.3 - 2026-12-06
+
+### Fixes
+
+- **Ubiwizz UTE association accepts the "not specific" request.** EEP UTE
+  defines three request types: teach-in, teach-in deletion, and "teach-in or
+  deletion of teach-in, not specified". Some UBID1507C modules send the third
+  one, which the explicitly armed association session ignored: the module was
+  never answered and the association timed out although its request had been
+  received. The session now answers both the teach-in and the not-specific
+  request. Deletion requests, reserved request types, unidirectional requests,
+  requests that expect no response, and requests whose sender, manufacturer or
+  channel does not match are still ignored. Exactly one directed response is
+  sent, the protocol deadline is unchanged, and there is still no automatic
+  teach-in outside an armed session.
+- **The association listening window is 180 seconds** (it was 60), which
+  leaves time to reach the module and perform the PRESS sequence. It stays
+  bounded and separate from the deadline that confirms the response transport.
+- **The guided pairing failure screen no longer returns a server error.**
+  Submitting it without a valid choice, for instance when resuming a flow
+  after its timeout, shows the form again instead of failing with an HTTP 500.
+  Nothing is written on that path; Retry, Keep and Delete behave as before.
+
+### Documentation
+
+- **UBID1507C PRESS sequence spelled out** in the association screen (English,
+  French, German, Dutch) and in `docs/ubiwizz-installation.md`. Output 1:
+  exactly three short presses. Output 2: three short presses, wait for the red
+  LED to flash, then one additional short press. Never four rapid presses, and
+  never an eight-second hold, which is the factory reset.
+
 ## 2.16.2 - 2026-11-11
 
 ### Specification conformance

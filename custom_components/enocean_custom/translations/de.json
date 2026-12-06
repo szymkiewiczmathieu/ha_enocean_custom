@@ -268,7 +268,7 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale Zuordnung jetzt starten",
-        "description": "Der Empfänger ist scharf. Starten Sie jetzt die dokumentierte lokale PRESS-Sequenz und bestätigen Sie sofort. Home Assistant sendet kein UTE-Telegramm, bis es die passende bidirektionale Anfrage genau dieses Moduls empfängt.",
+        "description": "Der Empfänger ist scharf. Bestätigen Sie sofort und starten Sie dann die lokale PRESS-Sequenz. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, auf das rote Blinken warten, dann einen weiteren kurzen Tastendruck. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden gedrückt halten (Werksreset). Home Assistant sendet kein UTE-Telegramm, bis es die passende bidirektionale Anfrage genau dieses Moduls empfängt.",
         "data": {
           "ute_ready": "Der UTE-Empfänger ist scharf; ich starte jetzt die lokale PRESS-Sequenz"
         }

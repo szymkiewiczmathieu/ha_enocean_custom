@@ -268,7 +268,7 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale koppeling nu starten",
-        "description": "De ontvanger is actief. Start nu de gedocumenteerde lokale PRESS-reeks en bevestig onmiddellijk. Home Assistant verzendt geen UTE-telegram totdat het het overeenkomende bidirectionele verzoek van precies deze module ontvangt.",
+        "description": "De ontvanger is actief. Bevestig onmiddellijk en start daarna de lokale PRESS-reeks. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode knipperen en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden ingedrukt houden (fabrieksreset). Home Assistant verzendt geen UTE-telegram totdat het het overeenkomende bidirectionele verzoek van precies deze module ontvangt.",
         "data": {
           "ute_ready": "De UTE-ontvanger is actief; ik start nu de lokale PRESS-reeks"
         }

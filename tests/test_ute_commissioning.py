@@ -100,6 +100,7 @@ def ute_request(
     manufacturer=0x046,
     channels=0,
     flags=0x80,
+    request_type=0,
     age_ms=0,
 ):
     """Build one inbound bidirectional UTE CMD0 as transmitted by an actuator."""
@@ -107,7 +108,7 @@ def ute_request(
         PACKET.RADIO_ERP1,
         data=[
             RORG.UTE,
-            flags,
+            flags | (request_type << 4),
             channels,
             manufacturer & 0xFF,
             (manufacturer >> 8) & 0x07,
@@ -203,6 +204,38 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
         row = result["data"][CONF_UI_DEVICES][0]
         self.assertEqual(row["radio_metadata"]["eep"], "D2-01-12")
         self.assertEqual(row["radio_metadata"]["evidence"], "exact")
+
+    async def test_teach_in_and_not_specific_requests_each_get_one_targeted_answer(
+        self,
+    ):
+        for request_type in (
+            UTETeachInPacket.TEACH_IN,
+            UTETeachInPacket.NOT_SPECIFIC,
+        ):
+            with self.subTest(request_type=request_type):
+                flow, dongle = self.new_flow()
+                await self.arm(flow)
+                request = ute_request(request_type=request_type)
+                self.assertEqual(request.request_type, request_type)
+                self.module_sends(request)
+                self.module_sends(request)
+                self.assertEqual(len(dongle.sent), 1)
+                self.assertEqual(dongle.sent[0].data[1], 0x91)
+                self.assertEqual(dongle.sent[0].optional, [3, *TARGET_ID, 0xFF, 0])
+                result = await self.finish(flow)
+                self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+                self.hass.config_entries.async_update_entry(
+                    flow.config_entry, options={CONF_UI_DEVICES: []}
+                )
+
+    async def test_association_listener_is_explicitly_bounded_to_180_seconds(self):
+        flow, _dongle = self.new_flow()
+        manager = get_learn_manager(self.hass)
+        with patch.object(manager, "start_ute", wraps=manager.start_ute) as start:
+            await self.arm(flow)
+        self.assertEqual(options_flow.UTE_DISCOVERY_LISTEN_TIMEOUT, 180)
+        self.assertEqual(start.call_args.kwargs["timeout"], 180)
+        self.assertTrue(manager.is_active)
 
     async def test_asynchronous_dongle_callbacks_do_not_end_as_no_request(self):
         """Regression: the closed listener wakes the waiter before the callbacks.
@@ -353,7 +386,10 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
     ):
         for packet in (
             ute_request(sender=OTHER_ID),
-            ute_request(flags=0xA0),
+            ute_request(request_type=UTETeachInPacket.DELETE),
+            ute_request(request_type=3),
+            ute_request(flags=0x00),
+            ute_request(flags=0x40),
             ute_request(manufacturer=0x047),
             ute_request(channels=1),
         ):
