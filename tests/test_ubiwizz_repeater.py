@@ -53,7 +53,9 @@ class UbiwizzRepeaterPolicyTests(unittest.TestCase):
             with self.subTest(profile=profile, level=level):
                 self.assertIsNone(parse_ubiwizz_repeater_request(profile, level))
 
-    def test_diagnostics_never_claim_a_live_state_or_radio_command(self) -> None:
+    def test_diagnostics_never_claim_a_live_state_or_hide_the_explicit_action(
+        self,
+    ) -> None:
         self.assertEqual(
             ubiwizz_repeater_diagnostics(),
             {
@@ -61,7 +63,7 @@ class UbiwizzRepeaterPolicyTests(unittest.TestCase):
                 "documented_default": "not_documented",
                 "requested_levels": [1, 2],
                 "runtime_state": "unknown",
-                "radio_command": "not_implemented",
+                "radio_command": "ubiwizz_set_repeater",
             },
         )
 

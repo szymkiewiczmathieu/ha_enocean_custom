@@ -1,15 +1,15 @@
 """Ubiwizz repeater diagnostic boundary.
 
-The supplied UBID1507C manual and product page document a two-channel
-D2-01-12 actuator and local association steps. They do not define a remote
-repeater read/write protocol, a default state, or a packet sequence. The
-existing diagnostic selector is therefore kept only as a bounded operator note:
-it sends no radio and makes no state/model claim.
+The options-flow diagnostic remains a bounded, radio-silent operator note. It
+reads no repeater state, creates no entity, persists no request, and transmits
+nothing. The separately documented ``enocean_custom.ubiwizz_set_repeater``
+entity action encodes the manufacturer-0x046 MSC write in ``d2_01.py`` and is
+the only module-repeater write path; it runs solely on an explicit action call.
 
 The module repeater must not be confused with the USB300 gateway's ESP3
 CO_WR_REPEATER command: that command configures the gateway, not a remote
-Ubiwizz device. Remote repeater writes remain blocked until a Ubiwizz-specific
-command and read-back are captured and validated.
+Ubiwizz device. Neither path claims a module read-back: field hop/RSSI evidence
+is required after a module write.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ UBIWIZZ_REPEATER_CANDIDATE_EEPS: Final = ("D2-01-01", "D2-01-12")
 UBIWIZZ_REPEATER_LEVELS: Final = (1, 2)
 UBIWIZZ_REPEATER_DOCUMENTED_DEFAULT: Final = "not_documented"
 UBIWIZZ_REPEATER_RUNTIME_STATE: Final = "unknown"
-UBIWIZZ_REPEATER_RADIO_COMMAND: Final = "not_implemented"
+UBIWIZZ_REPEATER_RADIO_COMMAND: Final = "ubiwizz_set_repeater"
 
 
 @dataclass(frozen=True, slots=True)

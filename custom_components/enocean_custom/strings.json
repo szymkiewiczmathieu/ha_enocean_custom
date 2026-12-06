@@ -316,8 +316,8 @@
         }
       },
       "ubiwizz_repeater_blocked": {
-        "title": "Ubiwizz repeater radio command unavailable",
-        "description": "Requested profile: {eep}; requested level: {level}. The supplied Ubiwizz sources do not document a remote repeater default or a supported read-back, so the current state remains unknown. No radio command was encoded or sent, no PRESS procedure is prescribed, and no options or entity were changed. Collect an exact model/revision, vendor procedure, transmit/response capture and a persistent read-back before adding a command."
+        "title": "Ubiwizz repeater diagnostic complete",
+        "description": "Requested profile: {eep}; requested level: {level}. This diagnostic remains radio-silent and cannot read the current module state. No packet was sent and no option or entity changed. To write the documented MSC command explicitly, use the enocean_custom.ubiwizz_set_repeater action on a proven Ubiwizz switch, then verify repeater hops and RSSI; ESP3 OK is not activation proof."
       },
       "delete_confirm": {
         "title": "Remove device?",
@@ -752,6 +752,16 @@
       "name": "Inject a simulated telegram",
       "description": "Admin only and disabled by default. Inject a marked preset into the real receive chain without radio transmission or persistence."
     },
+    "ubiwizz_set_repeater": {
+      "name": "Set Ubiwizz module repeater",
+      "description": "Send one directed MSC repeater command to a proven Ubiwizz module. ESP3 OK is transport evidence only, not a read-back; verify repeater hops and RSSI in the field.",
+      "fields": {
+        "level": {
+          "name": "Repeater level",
+          "description": "0 disables the module repeater; 1 or 2 enables that many repeater hops. No radio is sent until this action is explicitly called."
+        }
+      }
+    },
     "send_teach_in": {
       "name": "Send dimmer teach-in",
       "description": "Send an A5-38-08 4BS teach-in telegram using the selected light entity's sender ID."
@@ -796,6 +806,9 @@
     },
     "simulation_disabled": {
       "message": "Simulated telegrams are disabled. Enable Configure → Simulated telegrams first. This action is restricted to administrators and never transmits radio."
+    },
+    "ubiwizz_repeater_target_unsupported": {
+      "message": "{name} is not a proven Ubiwizz module (explicit UBID1507C profile or UTE manufacturer 0x046). No repeater command was sent."
     },
     "repeater_write_rejected": {
       "message": "The dongle refused the repeater setting; it is unchanged. Check that the dongle is connected and that its firmware supports CO_WR_REPEATER."

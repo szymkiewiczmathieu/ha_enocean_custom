@@ -66,6 +66,25 @@ simulate:
           unit_of_measurement: "%"
           mode: box
 
+ubiwizz_set_repeater:
+  name: Set Ubiwizz module repeater
+  description: Send one directed MSC repeater command to a proven Ubiwizz module. ESP3 OK is transport evidence only, not a read-back; verify repeater hops and RSSI in the field.
+  target:
+    entity:
+      domain: switch
+      integration: enocean_custom
+  fields:
+    level:
+      name: Repeater level
+      description: 0 disables the module repeater; 1 or 2 enables that many repeater hops. No radio is sent until this action is explicitly called.
+      required: true
+      selector:
+        select:
+          options:
+            - "0"
+            - "1"
+            - "2"
+
 send_teach_in:
   name: Send dimmer teach-in
   description: Send an A5-38-08 4BS teach-in telegram using the selected light entity's sender ID.

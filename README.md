@@ -509,11 +509,18 @@ safety checks.
 
 ### Repeater safety boundary
 
-The **Ubiwizz repeater diagnostic** in the options flow is deliberately
-read-only: it sends no radio, observes no state, and persists nothing. The
-integration exposes no remote repeater write service because supplied Ubiwizz
-documentation does not define a module-specific protocol or read-back. Do not
-confuse the module repeater with the USB gateway's `CO_WR_REPEATER` command.
+The **Ubiwizz repeater diagnostic** in the options flow remains deliberately
+read-only: it sends no radio, observes no state, and persists nothing. A
+separate, explicit entity action, `enocean_custom.ubiwizz_set_repeater`, now
+sends the documented manufacturer-`0x046` MSC command to a proven Ubiwizz
+module (level `0`, `1` or `2`). It never runs at start-up, on a schedule, or
+from the diagnostic flow. An ESP3 `OK` acknowledges only dongle transport; it
+is **not** a repeater read-back. Verify the module's effect through the
+**Repeater hops** diagnostics and the RSSI of weak devices. Firmware behavior
+and persistence after a power cut must be tested on one module before any
+automation. See the [Ubiwizz installation guide](docs/ubiwizz-installation.md#repeater-boundary)
+for the frame, sources and field procedure. Do not confuse the module repeater
+with the USB gateway's `CO_WR_REPEATER` command.
 
 The **dongle's own repeater** is a different thing and is exposed as the
 `select` entity **Repeater** on the gateway device (off, level 1, level 2). It

@@ -316,8 +316,8 @@
         }
       },
       "ubiwizz_repeater_blocked": {
-        "title": "Commande radio du répéteur Ubiwizz indisponible",
-        "description": "Profil demandé : {eep} ; niveau demandé : {level}. Les sources Ubiwizz fournies ne documentent ni valeur par défaut de répéteur distant ni lecture de retour prise en charge ; l'état actuel reste donc inconnu. Aucune commande radio n'a été encodée ou émise, aucune procédure PRESS n'est prescrite et aucune option ou entité n'a été modifiée. Réunissez modèle/révision exacts, procédure constructeur, capture émission/réponse et lecture persistante avant d'ajouter une commande."
+        "title": "Diagnostic du répéteur Ubiwizz terminé",
+        "description": "Profil demandé : {eep} ; niveau demandé : {level}. Ce diagnostic reste silencieux en radio et ne peut pas lire l'état actuel du module. Aucun paquet n'a été émis et aucune option ou entité n'a été modifiée. Pour écrire explicitement la commande MSC documentée, utilisez l'action enocean_custom.ubiwizz_set_repeater sur un switch Ubiwizz identifié, puis vérifiez les sauts de répéteur et le RSSI ; ESP3 OK ne prouve pas l'activation."
       },
       "delete_confirm": {
         "title": "Supprimer l'équipement ?",
@@ -752,6 +752,16 @@
       "name": "Injecter un télégramme simulé",
       "description": "Réservé aux administrateurs et désactivé par défaut. Injecte un préréglage marqué dans la chaîne de réception réelle, sans émission radio ni persistance."
     },
+    "ubiwizz_set_repeater": {
+      "name": "Configurer le répéteur du module Ubiwizz",
+      "description": "Envoie une commande MSC adressée à un module Ubiwizz identifié. L'accusé ESP3 OK prouve uniquement le transport, pas l'activation : vérifiez sur place les sauts de répéteur et le RSSI.",
+      "fields": {
+        "level": {
+          "name": "Niveau de répéteur",
+          "description": "0 désactive le répéteur du module ; 1 ou 2 active ce nombre de sauts. Aucune radio n'est émise avant un appel explicite à cette action."
+        }
+      }
+    },
     "send_teach_in": {
       "name": "Envoyer l'apprentissage du variateur",
       "description": "Envoie un télégramme d'apprentissage 4BS A5-38-08 avec l'ID émetteur de l'entité light sélectionnée."
@@ -796,6 +806,9 @@
     },
     "simulation_disabled": {
       "message": "Les télégrammes simulés sont désactivés. Activez d'abord Configurer → Télégrammes simulés. Cette action est réservée aux administrateurs et n'émet jamais de radio."
+    },
+    "ubiwizz_repeater_target_unsupported": {
+      "message": "{name} n'est pas un module Ubiwizz identifié (profil UBID1507C explicite ou fabricant UTE 0x046). Aucune commande répéteur n'a été envoyée."
     },
     "repeater_write_rejected": {
       "message": "Le dongle a refusé le réglage du répéteur ; il est inchangé. Vérifiez que le dongle est connecté et que son firmware prend en charge CO_WR_REPEATER."

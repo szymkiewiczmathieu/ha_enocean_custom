@@ -217,6 +217,37 @@ def d2_01_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
     return targets
 
 
+def build_ubiwizz_repeater_command(
+    sender_id: list[int], destination: list[int], level: int
+) -> ESP3Packet:
+    """Return the directed Ubiwizz MSC repeater write from the Jeedom reference.
+
+    ``jeedom/plugin-openenocean``'s ``repeater()`` function encodes D2-01
+    actuator repeater writes as ``D1 00 46 08 mode level <sender> 00``:
+    manufacturer ``0x046`` is Ubiwizz, ``mode`` is zero only for off, and the
+    level is 0, 1 or 2. The ERP1 optional data addresses the module itself.
+    ESP3 acceptance is only transport evidence; no repeater read-back exists.
+    """
+    if isinstance(level, bool) or not isinstance(level, int):
+        raise TypeError("Ubiwizz repeater level must be an integer")
+    if level not in (0, 1, 2):
+        raise ValueError("Ubiwizz repeater level must be 0, 1 or 2")
+    return ESP3Packet(
+        PACKET.RADIO_ERP1,
+        data=[
+            RORG.MSC,
+            0x00,
+            0x46,
+            0x08,
+            0x00 if level == 0 else 0x01,
+            level,
+            *sender_id,
+            0x00,
+        ],
+        optional=build_radio_optional(destination),
+    )
+
+
 def build_status_query(
     sender_id: list[int], destination: list[int], channel: int
 ) -> ESP3Packet:
@@ -396,6 +427,36 @@ class D201QueryRunner:
             report.skipped_no_base_id,
         )
         return report
+
+    async def async_ubiwizz_repeater_set(self, target: D201Target, level: int) -> str:
+        """Send exactly one explicit MSC write and report only ESP3 acceptance.
+
+        The shared runner lock serializes this write with D2 queries and pilot-
+        wire commands. ``expect_response=False`` is deliberate: an ESP3 OK says
+        the dongle accepted the frame, not that the module changed its repeater.
+        """
+        async with self._lock:
+            sender_id = get_gateway_base_id(self.gateway)
+            if sender_id is None:
+                return "no_base_id"
+            packet = build_ubiwizz_repeater_command(
+                sender_id, list(target.dev_id), level
+            )
+            outcome = await self._async_send_and_wait(
+                target,
+                RORG.MSC,
+                packet,
+                expect_response=False,
+            )
+        if outcome == "answered":
+            LOGGER.info(
+                "Ubiwizz repeater level %d command for %s accepted by the dongle; "
+                "module activation requires hop/RSSI field verification",
+                level,
+                target.name,
+            )
+            return "accepted"
+        return outcome
 
     async def async_pilot_wire_set(self, target: D201Target, mode: int) -> str:
         """Run exactly CMD 0x8 → ESP3 result → CMD 0x9 → CMD 0xA.
