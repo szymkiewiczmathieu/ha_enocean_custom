@@ -28,7 +28,7 @@
       "D2-01-12"
     ],
     "documented_default": "not_documented",
-    "radio_command": "not_implemented",
+    "radio_command": "ubiwizz_set_repeater",
     "requested_levels": [
       1,
       2

@@ -176,15 +176,93 @@ module that speaks an unexpected protocol before retrying the association.
 
 ## Repeater boundary
 
-The options-flow **Ubiwizz repeater diagnostic** is intentionally no-radio. It
-accepts only documented candidate labels and levels for an operator note; it
-reads no repeater state, creates no entity, persists no request, and transmits
-no ERP1 or ESP3 packet.
+The options-flow **Ubiwizz repeater diagnostic** remains intentionally
+no-radio. It accepts only documented candidate labels and levels for an
+operator note; it reads no repeater state, creates no entity, persists no
+request, and transmits no ERP1 or ESP3 packet. `CO_WR_REPEATER` configures the
+USB gateway, not a Ubiwizz module.
 
-The integration exposes no `repeater_set_level` service. Remote repeater writes
-remain blocked because the supplied Ubiwizz documentation does not define a
-module-specific protocol, default state, read-back, or persistence behavior.
-`CO_WR_REPEATER` configures the USB gateway, not a Ubiwizz module.
+### Evidence and exact command
+
+Four independent implementation inputs now document a separate, explicit
+module-repeater write:
+
+1. The official Decelect/Ubiwizz [UBID1507C technical
+   sheet][ubiwizz-repeater-sheet] states: **« Ce module répond à la fonction
+   répéteur de signal. »**
+2. The [Jeedom community repeater thread][jeedom-repeater-thread] reports that
+   Jeedom and DolphinView can configure D2-01 NodOn/Avidsen actuators by radio
+   after association. It distinguishes persistent radio configuration from
+   volatile local-button configuration, while also reporting firmware-dependent
+   results. Treat persistence and even support as **unproven for each installed
+   UBID1507C firmware until the field test below passes**.
+3. The open-source `repeater()` implementation in Jeedom's openenocean lineage
+   ([available NextDom source][openenocean-repeater-source]) defines the D2-01
+   variant used here: RORG `0xD1` (MSC, Manufacturer Specific Command), header
+   `00 46 08`, then mode and level. The complete ERP1 data is:
+
+   ```text
+   D1 00 46 08 mode level <gateway Base ID, 4 bytes> 00
+   off:     mode=00 level=00
+   level 1: mode=01 level=01
+   level 2: mode=01 level=02
+   optional data: 03 <module EURID, 4 bytes> FF 00
+   ```
+
+   This is a directed `RADIO_ERP1` telegram to the module. The source also has a
+   `D1 46 00 08` variant for other profiles; this integration deliberately uses
+   only the `D1 00 46 08` variant specified for the Ubiwizz D2-01 case.
+4. `device_catalog.py` fixes `manufacturer_id=0x046` for
+   `UBIWIZZ_LIGHT_D2_01_08`, based on the operator-supplied DolphinView capture.
+   The `0x46` in the open-source frame therefore exactly matches the Ubiwizz
+   manufacturer ID; it is not a guessed value.
+
+### Explicit Home Assistant action
+
+Select a switch entity belonging to an explicit UBID1507C profile or to a UTE row
+captured with manufacturer `0x046`. A bare D2 EEP is not accepted as product
+proof. Replace the example entity with the actual module entity, then call:
+
+```yaml
+action: enocean_custom.ubiwizz_set_repeater
+target:
+  entity_id: switch.degagement_etage_central
+data:
+  level: 1
+```
+
+Levels are `0` (off), `1` and `2`. Each call sends exactly one MSC command,
+serialized with the other D2-01 commands. Nothing is sent at start-up, by the
+options flow, or by an integration-created automation. The action is scriptable
+so an operator may later choose to reapply it after an outage, but **do not add
+such an automation before power-cycle persistence has been measured**.
+
+There is no module-state read-back. ESP3 `OK` only proves that the dongle
+accepted the serial command; it does not prove radio reception, activation, or
+persistence. The integration therefore creates no repeater-state entity and
+changes no switch state after this action.
+
+### One-module field validation
+
+1. Use only the central **Dégagement étage** module first. Keep the dongle's own
+   repeater off so it cannot confound the result, and record the current
+   **Repeater hops / Sauts de répéteur** and RSSI history for **Sol en Verre**
+   (baseline about `-91 dBm`), **Chambre Manon** (`-91 dBm`) and **Escalier**
+   (`-86 dBm`).
+2. Call the action once with `level: 1` on that module. Do not press PRESS and do
+   not repeat the command merely because ESP3 returned `OK`.
+3. Generate fresh telegrams from the three weak devices. Success requires their
+   hop diagnostics to become `1` and their new packets to arrive through the
+   module; compare RSSI with the baseline rather than treating one improved
+   sample as proof. If hops stay `0`, record the firmware as unconfirmed and do
+   not deploy the action elsewhere.
+4. Test `level: 0` once and verify that new weak-device telegrams return to hop
+   `0`. This is the rollback. Level `2` should be tried only after level `1` and
+   rollback are understood, because it adds radio traffic.
+5. Only after activation and rollback pass, perform a controlled power cut of
+   the same module and repeat the hop/RSSI observations. This establishes whether
+   that firmware retains the radio-written setting. Only then consider an
+   explicit reactivation automation; never describe the setting as read back.
 
 ## Incoming devices
 
@@ -243,19 +321,26 @@ sensor:
 4. Keep NodOn `D2-01-0A` at channel `0` and out of the Ubiwizz guided flow.
 5. For relay control, treat ESP3 `OK` as dongle transport evidence only. Validate
    the physical result and power-cycle behavior separately on safe hardware.
-6. Keep local association, repeater diagnostics, and mains work outside routine
-   Home Assistant deployment. Remote Ubiwizz repeater writes are unsupported.
+6. Keep local association and mains work outside routine Home Assistant
+   deployment. Use the Ubiwizz repeater action only through the explicit
+   one-module procedure above; the diagnostic itself stays radio-silent.
 
 ## References
 
 - [Ubiwizz UBID1507C manual][ubiwizz-manual]
 - [Ubiwizz UBID1507C product page][ubiwizz-product]
+- [Official Decelect UBID1507C technical sheet: signal-repeater capability][ubiwizz-repeater-sheet]
+- [Jeedom community: actuator repeater configuration and firmware reports][jeedom-repeater-thread]
+- [Open-source openenocean `repeater()` frame construction][openenocean-repeater-source]
 - [EnOcean Serial Protocol 3 specification][esp3-spec], ERP1 framing and optional data
 - [EnOcean Equipment Profiles specification][eep-spec], F6-10-00, D5-00-01, and D2-01
 - [Home Assistant EnOcean documentation][ha-enocean]
 
 [ubiwizz-manual]: https://ubiwizz.com/index.php?controller=attachment&id_attachment=927
 [ubiwizz-product]: https://ubiwizz.com/l-offre-produits-ubiwizz/11905-micromodule-radio-enocean-2-canaux-2x5a.html
+[ubiwizz-repeater-sheet]: https://media.adeo.com/marketplace/MKP/84684574/7a62424d1dc3e96133afe243d5b17104.pdf
+[jeedom-repeater-thread]: https://community.jeedom.com/t/mode-repeater-enocean/25158
+[openenocean-repeater-source]: https://github.com/NextDom/plugin-enocean/blob/master/resources/openenoceand/enocean/learn.py
 [esp3-spec]: https://www.enocean.com/wp-content/uploads/Knowledge-Base/EnOceanSerialProtocol3-1.pdf
 [eep-spec]: https://www.enocean-alliance.org/wp-content/uploads/2017/05/EnOcean_Equipment_Profiles_EEP_v2.6.7_public.pdf
 [ha-enocean]: https://www.home-assistant.io/integrations/enocean/

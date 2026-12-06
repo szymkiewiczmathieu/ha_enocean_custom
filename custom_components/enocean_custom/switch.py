@@ -20,12 +20,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .const import DOMAIN, EVENT_NO_FEEDBACK, LOGGER
-from .d2_01 import CONF_D2_01_FEEDBACK_CHECK
+from .const import DOMAIN, EVENT_NO_FEEDBACK, LOGGER, SERVICE_UBIWIZZ_SET_REPEATER
+from .d2_01 import (
+    CONF_D2_01_FEEDBACK_CHECK,
+    D201Target,
+    get_d2_01_runner,
+)
 from .device_rows import (
     add_entities_for_group,
     async_connect_subentry_setup,
@@ -41,7 +46,11 @@ from .identity import device_names_by_sender, row_names_the_device, switch_uniqu
 from .learn import register_known_id
 from .runtime import get_gateway
 from .schema import ENOCEAN_ID, exact_finite_int
-from .ubiwizz import UBIWIZZ_ACTUATOR_PROFILES, valid_ubiwizz_actuator_channel
+from .ubiwizz import (
+    UBIWIZZ_ACTUATOR_PROFILES,
+    UBIWIZZ_UBID1507C_PROFILE,
+    valid_ubiwizz_actuator_channel,
+)
 from .yaml_import import track_yaml_device
 
 # Every state change is pushed by the serial worker; nothing here polls.
@@ -144,6 +153,24 @@ async def async_setup_platform(
             )
         ]
     )
+    _async_register_ubiwizz_repeater_service()
+
+
+def _async_register_ubiwizz_repeater_service() -> None:
+    """Publish the explicit, entity-scoped Ubiwizz repeater write action."""
+    try:
+        platform = entity_platform.async_get_current_platform()
+    except RuntimeError:
+        # Direct unit/smoke calls have no active EntityPlatform. Real platform
+        # setup does; this guard matches the existing light teach-in action.
+        return
+    platform.async_register_entity_service(
+        SERVICE_UBIWIZZ_SET_REPEATER,
+        {
+            vol.Required("level"): vol.All(vol.Coerce(int), vol.In((0, 1, 2))),
+        },
+        "async_set_ubiwizz_repeater",
+    )
 
 
 def _switch_entities(
@@ -195,6 +222,7 @@ async def async_setup_entry(
     for subentry_id, rows in rows_by_subentry(entry):
         add_entities_for_group(async_add_entities, build(rows), subentry_id)
     async_connect_subentry_setup(hass, entry, async_add_entities, build)
+    _async_register_ubiwizz_repeater_service()
 
 
 class EnOceanSwitch(EnOceanEntity, SwitchEntity):
@@ -259,6 +287,48 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
             # as instead; that one already has its own diagnostic sensor.
             attributes["sender_id"] = to_hex_string(self.dev_id)
         return attributes
+
+    async def async_set_ubiwizz_repeater(self, level: int) -> None:
+        """Send one repeater write only after an explicit service call.
+
+        Both the explicit UBID1507C installation profile and a UTE row whose
+        captured manufacturer is exactly ``0x046`` are accepted. A bare D2 EEP
+        is not product proof and never enables this command. No entity state is
+        changed and no read-back is inferred from the ESP3 acknowledgement.
+        """
+        radio = self._radio_metadata
+        is_ubiwizz = self._actuator_profile == UBIWIZZ_UBID1507C_PROFILE or (
+            radio.get("manufacturer_id") == 0x046 and radio.get("eep") == "D2-01-08"
+        )
+        if not is_ubiwizz:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="ubiwizz_repeater_target_unsupported",
+                translation_placeholders={"name": self.dev_name},
+            )
+        gateway = get_gateway(self.hass)
+        if gateway is None or not isinstance(gateway.entry_id, str):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_rejected",
+                translation_placeholders={"name": self.dev_name},
+            )
+        target = D201Target(
+            tuple(self.dev_id), self.channel, self.dev_name, radio.get("eep")
+        )
+        outcome = await get_d2_01_runner(
+            self.hass, gateway.entry_id, gateway
+        ).async_ubiwizz_repeater_set(target, level)
+        if outcome == "accepted":
+            return
+        translation_key = (
+            "base_id_unavailable" if outcome == "no_base_id" else "command_rejected"
+        )
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key=translation_key,
+            translation_placeholders={"name": self.dev_name},
+        )
 
     @override
     def turn_on(self, **kwargs: Any) -> None:

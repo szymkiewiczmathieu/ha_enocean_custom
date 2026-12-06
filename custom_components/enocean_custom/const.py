@@ -49,6 +49,7 @@ ISSUE_SMOKE_PROFILE_MISSING = "smoke_profile_missing"
 SERVICE_LEARN = "learn"
 SERVICE_SEND_TEACH_IN = "send_teach_in"
 SERVICE_SIMULATE = "simulate"
+SERVICE_UBIWIZZ_SET_REPEATER = "ubiwizz_set_repeater"
 
 SIGNAL_DONGLE_STATUS = f"{DOMAIN}.dongle_status"
 SIGNAL_RECEIVE_MESSAGE = f"{DOMAIN}.receive_message"

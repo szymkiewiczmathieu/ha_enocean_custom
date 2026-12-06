@@ -316,8 +316,8 @@
         }
       },
       "ubiwizz_repeater_blocked": {
-        "title": "Ubiwizz-Repeater-Funkbefehl nicht verfügbar",
-        "description": "Gewünschtes Profil: {eep}; gewünschte Stufe: {level}. Die vorliegenden Ubiwizz-Quellen dokumentieren weder eine Fern-Repeater-Voreinstellung noch ein unterstütztes Zurücklesen, daher bleibt der aktuelle Zustand unbekannt. Es wurde kein Funkbefehl kodiert oder gesendet, kein PRESS-Vorgang vorgeschrieben und keine Option oder Entität geändert. Sammeln Sie ein exaktes Modell/eine Revision, das Herstellerverfahren, eine Sende-/Antwortaufzeichnung und ein dauerhaftes Zurücklesen, bevor ein Befehl hinzugefügt wird."
+        "title": "Ubiwizz-Repeater-Diagnose abgeschlossen",
+        "description": "Gewünschtes Profil: {eep}; gewünschte Stufe: {level}. Dieses Diagnosefenster hat weder Funk kodiert oder gesendet noch eine Option oder Entität geändert; der aktuelle Repeater-Zustand bleibt unbekannt. Verwenden Sie die Aktion enocean_custom.ubiwizz_set_repeater nur ausdrücklich für ein nachgewiesenes Ubiwizz-Modul. ESP3 OK belegt keinen aktivierten Zustand: Prüfen Sie die Sensoren Repeater-Hops, den RSSI schwacher Geräte und die Wirkung nach einer Unterbrechung der Modulversorgung."
       },
       "delete_confirm": {
         "title": "Gerät entfernen?",
@@ -752,6 +752,16 @@
       "name": "Simuliertes Telegramm einspeisen",
       "description": "Nur für Administratoren und standardmäßig deaktiviert. Speist eine markierte Vorgabe ohne Funkübertragung oder Speicherung in die echte Empfangskette ein."
     },
+    "ubiwizz_set_repeater": {
+      "name": "Ubiwizz-Repeaterstufe einstellen",
+      "description": "Sendet einen adressierten MSC 0xD1-Schreibbefehl an ein nachgewiesenes Ubiwizz-Modul (Hersteller 0x046): 0 aus, 1 ein Hop, 2 zwei Hops. Nur auf ausdrücklichen Aufruf; kein Rücklesen und keine automatische Funkübertragung. ESP3 OK belegt nur den Dongle-Transport, nicht die Aktivierung des Moduls. Prüfen Sie die Repeater-Hops und den RSSI, bevor Sie eine Automation nach einer Versorgungsunterbrechung einrichten.",
+      "fields": {
+        "level": {
+          "name": "Repeaterstufe",
+          "description": "0 = aus, 1 = ein Repeater-Hop, 2 = zwei Repeater-Hops."
+        }
+      }
+    },
     "send_teach_in": {
       "name": "Dimmer-Einlernen senden",
       "description": "Sendet ein A5-38-08-4BS-Einlerntelegramm mit der Sender-ID der ausgewählten Licht-Entität."
@@ -784,6 +794,9 @@
     },
     "teach_in_target_unavailable": {
       "message": "Die Zielentität zum Einlernen für {name} ist nicht mehr registriert. Laden Sie die Integration neu und versuchen Sie es erneut."
+    },
+    "ubiwizz_repeater_target_unsupported": {
+      "message": "{name} ist kein nachgewiesenes Ubiwizz-Modul für den Repeater-Schreibbefehl. Konfigurieren Sie das ausdrückliche UBID1507C-Profil oder verwenden Sie eine UTE-Erfassung mit Hersteller 0x046 und EEP D2-01-08. Es wurde nichts gesendet."
     },
     "rocker_teach_in_not_supported": {
       "message": "{name} verwendet das Profil {profile}, das kein Taster-Einlerntelegramm (RPS) hat. Verwenden Sie stattdessen die Aktor-Einlernaktion."

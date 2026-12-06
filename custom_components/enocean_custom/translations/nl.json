@@ -316,8 +316,8 @@
         }
       },
       "ubiwizz_repeater_blocked": {
-        "title": "Ubiwizz-repeater-radiocommando niet beschikbaar",
-        "description": "Gevraagd profiel: {eep}; gevraagd niveau: {level}. De aangeleverde Ubiwizz-bronnen documenteren geen externe repeaterstandaard en geen ondersteund teruglezen, dus de huidige status blijft onbekend. Er is geen radiocommando gecodeerd of verzonden, geen PRESS-procedure voorgeschreven en geen optie of entiteit gewijzigd. Verzamel een exact model/revisie, de leveranciersprocedure, een zend-/antwoordopname en een blijvend teruglezen voordat een commando wordt toegevoegd."
+        "title": "Ubiwizz-repeaterdiagnose voltooid",
+        "description": "Gevraagd profiel: {eep}; gevraagd niveau: {level}. Dit diagnosescherm heeft geen radio gecodeerd of verzonden en geen optie of entiteit gewijzigd; de huidige repeaterstatus blijft onbekend. Gebruik de actie enocean_custom.ubiwizz_set_repeater alleen expliciet voor een bewezen Ubiwizz-module. ESP3 OK bewijst geen geactiveerde status: controleer de sensoren Repeaterhops, de RSSI van zwakke apparaten en het effect na een stroomonderbreking van de module."
       },
       "delete_confirm": {
         "title": "Apparaat verwijderen?",
@@ -752,6 +752,16 @@
       "name": "Gesimuleerd telegram injecteren",
       "description": "Alleen voor beheerders en standaard uitgeschakeld. Injecteert een gemarkeerde voorinstelling in de echte ontvangstketen, zonder radioverzending of opslag."
     },
+    "ubiwizz_set_repeater": {
+      "name": "Ubiwizz-repeaterniveau instellen",
+      "description": "Verzendt één geadresseerd MSC 0xD1-schrijfcommando naar een bewezen Ubiwizz-module (fabrikant 0x046): 0 uit, 1 één hop, 2 twee hops. Alleen bij een expliciete aanroep; geen teruglezing en geen automatische radio. ESP3 OK bewijst alleen het transport door de dongle, geen activering van de module. Controleer de repeaterhops en RSSI voordat u een automatisering na een stroomonderbreking opzet.",
+      "fields": {
+        "level": {
+          "name": "Repeaterniveau",
+          "description": "0 = uit, 1 = één repeaterhop, 2 = twee repeaterhops."
+        }
+      }
+    },
     "send_teach_in": {
       "name": "Dimmer-inleren verzenden",
       "description": "Verzendt een A5-38-08 4BS-inleertelegram met de zender-ID van de geselecteerde lichtentiteit."
@@ -784,6 +794,9 @@
     },
     "teach_in_target_unavailable": {
       "message": "De doelentiteit voor inleren van {name} is niet meer geregistreerd. Herlaad de integratie en probeer het opnieuw."
+    },
+    "ubiwizz_repeater_target_unsupported": {
+      "message": "{name} is geen bewezen Ubiwizz-module voor het repeater-schrijfcommando. Configureer het expliciete UBID1507C-profiel of gebruik een UTE-vastlegging met fabrikant 0x046 en EEP D2-01-08. Er is niets verzonden."
     },
     "rocker_teach_in_not_supported": {
       "message": "{name} gebruikt het profiel {profile}, dat geen drukknop-inleertelegram (RPS) heeft. Gebruik in plaats daarvan de actor-inleeractie."

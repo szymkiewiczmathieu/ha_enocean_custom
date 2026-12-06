@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.16.6 - 2026-12-06
+
+### Added
+
+- **Explicit Ubiwizz module-repeater configuration.** The new
+  `enocean_custom.ubiwizz_set_repeater` entity action sends exactly one directed
+  MSC (`D1 00 46 08`) command for level `0`, `1` or `2`, using the gateway Base
+  ID and the manufacturer `0x046` established by the Ubiwizz catalog and UTE
+  capture. Only an explicit UBID1507C profile or a UTE row with that exact
+  manufacturer is eligible; a bare D2 EEP never authorizes the write.
+- The write shares the D2-01 runner lock and ESP3 acknowledgement transport, is
+  never automatic, and has French and English action descriptions. ESP3 `OK`
+  is reported only as transport acceptance: no repeater state or read-back is
+  invented.
+
+### Documentation and tests
+
+- The README and Ubiwizz guide cite the official Decelect repeater-capability
+  sheet, the Jeedom/DolphinView field reports, the open-source `repeater()`
+  frame and the catalog's manufacturer evidence. They include a one-module
+  Dégagement étage procedure, hop/RSSI verification on Sol en Verre, Chambre
+  Manon and Escalier, level-0 rollback and a separate power-cycle persistence
+  gate. The options-flow diagnostic remains radio-silent.
+- Byte-for-byte vectors cover levels 0/1/2, directed optional data, invalid
+  levels, UTE/profile eligibility, explicit transport failures, serialization
+  and the absence of state/read-back claims.
+
 ## 2.16.5 - 2026-12-06
 
 ### Fixes
