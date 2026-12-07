@@ -193,6 +193,11 @@ def d2_01_0c_pilot_wire_unique_id(dev_id: list[int], channel: int) -> str:
     return f"{combine_hex(dev_id)}-{channel}-d2-01-0c-pilot-wire"
 
 
+def ubiwizz_repeater_unique_id(dev_id: list[int], channel: int) -> str:
+    """Return one module-repeater select identity per switch row (2.16.7)."""
+    return f"{combine_hex(dev_id)}-{channel}-ubiwizz-repeater"
+
+
 def d2_01_refresh_unique_id(dev_id: list[int], channel: int) -> str:
     """Return the identity of a D2-01 channel's "refresh state" button (2.11.0).
 
@@ -351,6 +356,18 @@ def additive_ui_device_entity_identities(
                 d2_01_0c_pilot_wire_unique_id(device["id"], device["channel"]),
             )
         )
+    if device.get("platform") == "switch":
+        from .ubiwizz import ubiwizz_repeater_eligible
+
+        if ubiwizz_repeater_eligible(
+            device.get("actuator_profile"), device.get("radio_metadata")
+        ):
+            identities.append(
+                (
+                    "select",
+                    ubiwizz_repeater_unique_id(device["id"], device["channel"]),
+                )
+            )
     return tuple(identities)
 
 

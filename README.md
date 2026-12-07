@@ -510,15 +510,22 @@ safety checks.
 ### Repeater safety boundary
 
 The **Ubiwizz repeater diagnostic** in the options flow remains deliberately
-read-only: it sends no radio, observes no state, and persists nothing. A
-separate, explicit entity action, `enocean_custom.ubiwizz_set_repeater`, now
-sends the documented manufacturer-`0x046` MSC command to a proven Ubiwizz
-module (level `0`, `1` or `2`). It never runs at start-up, on a schedule, or
-from the diagnostic flow. An ESP3 `OK` acknowledges only dongle transport; it
-is **not** a repeater read-back. Verify the module's effect through the
-**Repeater hops** diagnostics and the RSSI of weak devices. Firmware behavior
-and persistence after a power cut must be tested on one module before any
-automation. See the [Ubiwizz installation guide](docs/ubiwizz-installation.md#repeater-boundary)
+read-only: it sends no radio, observes no state, and persists nothing. Every
+eligible Ubiwizz switch row instead has a **Repeater** configuration `select`
+on the module's device page (off, level 1, level 2). Choosing an option sends
+one documented manufacturer-`0x046` MSC command. The entity action
+`enocean_custom.ubiwizz_set_repeater` uses the same transport and remains
+available for scripts and a possible operator-created reactivation automation.
+Neither path runs at start-up, on a schedule, or from the diagnostic flow.
+
+There is no module read-back. The select starts **unknown** after every Home
+Assistant restart and is never restored; after an accepted write it displays
+only the last level requested in the current session, not a proven module
+state. An ESP3 `OK` acknowledges only dongle transport. Verify the module's
+effect through the **Repeater hops** diagnostics and the RSSI of weak devices.
+Firmware behavior and persistence after a power cut must be tested on one
+module before any automation. See the
+[Ubiwizz installation guide](docs/ubiwizz-installation.md#repeater-boundary)
 for the frame, sources and field procedure. Do not confuse the module repeater
 with the USB gateway's `CO_WR_REPEATER` command.
 

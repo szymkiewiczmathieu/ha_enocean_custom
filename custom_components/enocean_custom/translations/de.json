@@ -545,6 +545,14 @@
           "level_2": "Stufe 2 (zwei Sprünge)"
         }
       },
+      "ubiwizz_repeater": {
+        "name": "Repeater",
+        "state": {
+          "off": "Aus",
+          "level_1": "Stufe 1 (ein Sprung)",
+          "level_2": "Stufe 2 (zwei Sprünge)"
+        }
+      },
       "d2_01_0c_pilot_wire": {
         "name": "Pilotdraht-Modus",
         "state": {
@@ -796,7 +804,7 @@
       "message": "Die Zielentität zum Einlernen für {name} ist nicht mehr registriert. Laden Sie die Integration neu und versuchen Sie es erneut."
     },
     "ubiwizz_repeater_target_unsupported": {
-      "message": "{name} ist kein nachgewiesenes Ubiwizz-Modul für den Repeater-Schreibbefehl. Konfigurieren Sie das ausdrückliche UBID1507C-Profil oder verwenden Sie eine UTE-Erfassung mit Hersteller 0x046 und EEP D2-01-08. Es wurde nichts gesendet."
+      "message": "{name} ist kein nachgewiesenes Ubiwizz-Modul für den Repeater-Schreibbefehl. Konfigurieren Sie das ausdrückliche UBID1507C-Profil oder verwenden Sie eine UTE-Erfassung mit Hersteller 0x046 und EEP D2-01-08 oder D2-01-12. Es wurde nichts gesendet."
     },
     "rocker_teach_in_not_supported": {
       "message": "{name} verwendet das Profil {profile}, das kein Taster-Einlerntelegramm (RPS) hat. Verwenden Sie stattdessen die Aktor-Einlernaktion."

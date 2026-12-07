@@ -545,6 +545,14 @@
           "level_2": "Niveau 2 (twee hops)"
         }
       },
+      "ubiwizz_repeater": {
+        "name": "Repeater",
+        "state": {
+          "off": "Uit",
+          "level_1": "Niveau 1 (één hop)",
+          "level_2": "Niveau 2 (twee hops)"
+        }
+      },
       "d2_01_0c_pilot_wire": {
         "name": "Pilotdraadmodus",
         "state": {

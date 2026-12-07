@@ -545,6 +545,14 @@
           "level_2": "Niveau 2 (deux sauts)"
         }
       },
+      "ubiwizz_repeater": {
+        "name": "Répéteur",
+        "state": {
+          "off": "Désactivé",
+          "level_1": "Niveau 1 (un saut)",
+          "level_2": "Niveau 2 (deux sauts)"
+        }
+      },
       "d2_01_0c_pilot_wire": {
         "name": "Mode fil pilote",
         "state": {

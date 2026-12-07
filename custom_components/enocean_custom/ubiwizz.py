@@ -82,6 +82,24 @@ def ubiwizz_actuator_profile(value: object) -> UbiwizzActuatorProfile | None:
     return UBIWIZZ_ACTUATOR_PROFILES.get(value)
 
 
+def ubiwizz_repeater_eligible(
+    actuator_profile: object, radio_metadata: Mapping[str, object] | None
+) -> bool:
+    """Return whether a switch row may expose the module-repeater control.
+
+    The explicit installation profile is sufficient. Otherwise UTE must have
+    captured the exact Ubiwizz manufacturer and a D2-01 EEP; a bare EEP never
+    proves the product. This predicate only creates the explicit UI control:
+    it never transmits or infers the module's current setting.
+    """
+    if actuator_profile == UBIWIZZ_UBID1507C_PROFILE:
+        return True
+    if radio_metadata is None or radio_metadata.get("manufacturer_id") != 0x046:
+        return False
+    eep = radio_metadata.get("eep")
+    return isinstance(eep, str) and len(eep) == 8 and eep.startswith("D2-01-")
+
+
 def valid_ubiwizz_actuator_channel(profile_id: object, channel: object) -> bool:
     """Return whether one exact channel belongs to an explicit profile."""
     profile = ubiwizz_actuator_profile(profile_id)
