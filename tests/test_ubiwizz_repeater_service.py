@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
-from custom_components.enocean_custom import d2_01, switch
+from custom_components.enocean_custom import d2_01, select, switch
 from custom_components.enocean_custom.const import (
     DOMAIN,
     SERVICE_UBIWIZZ_SET_REPEATER,
@@ -136,6 +136,31 @@ class UbiwizzRepeaterServiceTests(unittest.IsolatedAsyncioTestCase):
             all(packet.optional[1:5] == SENDER for packet in self.dongle.sent)
         )
 
+    async def test_production_ute_d2_01_12_is_accepted(self) -> None:
+        entity = self._entity(ute=True)
+        entity.set_radio_metadata({"eep": "D2-01-12", "manufacturer_id": 0x046})
+
+        await entity.async_set_ubiwizz_repeater(1)
+
+        self.assertEqual(len(self.dongle.sent), 1)
+        self.assertEqual(self.dongle.sent[0].data[5], 1)
+
+    async def test_wrong_manufacturer_or_non_d2_01_eep_is_rejected(self) -> None:
+        for metadata in (
+            {"eep": "D2-01-12", "manufacturer_id": 0x001},
+            {"eep": "A5-02-05", "manufacturer_id": 0x046},
+        ):
+            with self.subTest(metadata=metadata):
+                entity = self._entity(ute=True)
+                entity.set_radio_metadata(metadata)
+                with self.assertRaises(HomeAssistantError) as raised:
+                    await entity.async_set_ubiwizz_repeater(1)
+                self.assertEqual(
+                    raised.exception.translation_key,
+                    "ubiwizz_repeater_target_unsupported",
+                )
+        self.assertEqual(self.dongle.sent, [])
+
     async def test_non_ubiwizz_eep_alone_is_refused_without_radio(self) -> None:
         entity = self._entity(profile=False)
         with self.assertRaises(HomeAssistantError) as raised:
@@ -183,6 +208,105 @@ class UbiwizzRepeaterServiceTests(unittest.IsolatedAsyncioTestCase):
         for level in (-1, 3, "invalid"):
             with self.assertRaises(switch.vol.Invalid):
                 validator({"level": level})
+
+
+class UbiwizzRepeaterSelectTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self) -> None:
+        self._config_dir = TemporaryDirectory()
+        self.hass = HomeAssistant(self._config_dir.name)
+        self.dongle = FakeDongle(self.hass)
+        entry = SimpleNamespace(runtime_data=self.dongle)
+        self.hass.config_entries = SimpleNamespace(
+            async_entries=lambda domain: [entry] if domain == DOMAIN else []
+        )
+
+    async def asyncTearDown(self) -> None:
+        await self.hass.async_stop(force=True)
+        self._config_dir.cleanup()
+
+    @staticmethod
+    def _row(*, profile=None, eep="D2-01-12", manufacturer=0x046, channel=0):
+        return {
+            "id": list(SENDER),
+            "platform": "switch",
+            "name": "Dégagement étage",
+            "channel": channel,
+            "switch_type": "default",
+            "actuator_profile": profile,
+            "radio_metadata": {"eep": eep, "manufacturer_id": manufacturer},
+        }
+
+    def _entity(self, **kwargs):
+        entity = select._ubiwizz_repeater_selects([self._row(**kwargs)])[0]
+        entity.hass = self.hass
+        entity.async_write_ha_state = lambda: None
+        return entity
+
+    def test_select_is_created_only_for_eligible_switch_rows(self) -> None:
+        rows = [
+            self._row(),
+            self._row(eep="D2-01-08", channel=1),
+            self._row(profile="ubiwizz_ubid1507c", manufacturer=None, eep=None),
+            self._row(eep="D2-01-01"),
+            self._row(manufacturer=0x001),
+            self._row(eep="A5-02-05"),
+            {**self._row(), "platform": "sensor"},
+        ]
+
+        entities = select._ubiwizz_repeater_selects(rows)
+
+        self.assertEqual(len(entities), 4)
+        self.assertEqual(
+            [entity.unique_id for entity in entities],
+            [
+                "93266483-0-ubiwizz-repeater",
+                "93266483-1-ubiwizz-repeater",
+                "93266483-0-ubiwizz-repeater",
+                "93266483-0-ubiwizz-repeater",
+            ],
+        )
+        self.assertEqual(self.dongle.sent, [])
+
+    def test_select_starts_unknown_and_is_not_restored(self) -> None:
+        from homeassistant.helpers.restore_state import RestoreEntity
+
+        entity = self._entity()
+        self.assertIsNone(entity.current_option)
+        self.assertEqual(entity.options, ["off", "level_1", "level_2"])
+        self.assertIsNone(entity.device_class)
+        self.assertNotIsInstance(entity, RestoreEntity)
+
+    async def test_options_map_to_levels_and_only_success_updates_session(self) -> None:
+        entity = self._entity()
+        for option, level in (("off", 0), ("level_1", 1), ("level_2", 2)):
+            with self.subTest(option=option):
+                await entity.async_select_option(option)
+                self.assertEqual(entity.current_option, option)
+                self.assertEqual(self.dongle.sent[-1].data[5], level)
+        self.assertEqual(len(self.dongle.sent), 3)
+
+        # A fresh entity after reload/restart is unknown, not the old request.
+        self.assertIsNone(self._entity().current_option)
+        with self.assertRaises(ValueError):
+            await entity.async_select_option("level_3")
+        self.assertEqual(len(self.dongle.sent), 3)
+
+    async def test_transport_errors_are_translated_and_keep_unknown(self) -> None:
+        entity = self._entity()
+        self.dongle.base_id = None
+        with self.assertRaises(HomeAssistantError) as missing:
+            await entity.async_select_option("level_1")
+        self.assertEqual(missing.exception.translation_key, "base_id_unavailable")
+        self.assertIsNone(entity.current_option)
+        self.assertEqual(self.dongle.sent, [])
+
+        self.dongle.base_id = list(BASE_ID)
+        self.dongle.accept = False
+        with self.assertRaises(HomeAssistantError) as refused:
+            await entity.async_select_option("level_2")
+        self.assertEqual(refused.exception.translation_key, "command_rejected")
+        self.assertIsNone(entity.current_option)
+        self.assertEqual(len(self.dongle.sent), 1)
 
 
 if __name__ == "__main__":

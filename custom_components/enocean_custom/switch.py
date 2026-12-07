@@ -298,7 +298,8 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
         """
         radio = self._radio_metadata
         is_ubiwizz = self._actuator_profile == UBIWIZZ_UBID1507C_PROFILE or (
-            radio.get("manufacturer_id") == 0x046 and radio.get("eep") == "D2-01-08"
+            radio.get("manufacturer_id") == 0x046
+            and radio.get("eep") in ("D2-01-08", "D2-01-12")
         )
         if not is_ubiwizz:
             raise HomeAssistantError(

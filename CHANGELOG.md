@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.16.7 - 2026-12-07
+
+### Fixes
+
+- **Ubiwizz modules converted by UTE as `D2-01-12` are eligible for the
+  repeater action.** The manufacturer-`0x046` guard previously accepted only
+  `D2-01-08` and rejected the production Dégagement, SDB2, children's bedroom
+  and Dressing modules. The explicit UBID1507C profile remains eligible; a
+  bare EEP or another manufacturer never authorizes the write.
+
+### Added
+
+- **One Repeater configuration select per eligible Ubiwizz switch row.** Off,
+  level 1 and level 2 use the same directed MSC runner and translated failures
+  as `enocean_custom.ubiwizz_set_repeater`, which remains available for scripts
+  and automation. No radio is sent during setup or start-up.
+- The select honestly starts unknown and never restores a previous value:
+  after an accepted command it displays only the last level requested in the
+  current Home Assistant session, never a proven module state or read-back.
+  French, English, German and Dutch entity translations are included.
+
+### Documentation and tests
+
+- The README and Ubiwizz guide make the device-page select the normal UI,
+  retain the action for automation, and explain the unknown/session-only state
+  and the power-cycle persistence gate.
+- Regression tests cover the real `0x046` + `D2-01-12` combination, rejection
+  of other manufacturers and non-D2-01 EEPs, per-row select eligibility,
+  option/level mapping, unknown state without restoration, translated transport
+  errors and the absence of automatic radio writes.
+
 ## 2.16.6 - 2026-12-06
 
 ### Added

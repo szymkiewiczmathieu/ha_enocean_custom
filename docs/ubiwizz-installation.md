@@ -217,11 +217,29 @@ module-repeater write:
    The `0x46` in the open-source frame therefore exactly matches the Ubiwizz
    manufacturer ID; it is not a guessed value.
 
-### Explicit Home Assistant action
+### Device-page select and explicit Home Assistant action
 
-Select a switch entity belonging to an explicit UBID1507C profile or to a UTE row
-captured with manufacturer `0x046`. A bare D2 EEP is not accepted as product
-proof. Replace the example entity with the actual module entity, then call:
+Every eligible switch row exposes a **Repeater** configuration select on the
+same device page: an explicit UBID1507C profile, or a UTE row captured with
+manufacturer `0x046` and a `D2-01-xx` EEP. A bare D2 EEP is not accepted as
+product proof. Choose **Off**, **Level 1** or **Level 2**; this is the normal
+interface for the one-module field procedure below.
+
+Each choice sends exactly one MSC command, serialized with the other D2-01
+commands. Nothing is sent while entities are set up, at start-up, by the options
+flow, or by an integration-created automation. There is no module-state
+read-back. ESP3 `OK` only proves that the dongle accepted the serial command;
+it does not prove radio reception, activation, or persistence. The select
+therefore starts **unknown** after every restart and is never restored. After
+an accepted write, its option is only the **last level requested in this Home
+Assistant session**, not a proven state of the module. It changes no switch
+state.
+
+The entity action `enocean_custom.ubiwizz_set_repeater` remains available for
+scripts and automation. It accepts an explicit UBID1507C profile or a UTE row
+captured with manufacturer `0x046` and EEP `D2-01-08` or `D2-01-12` (including
+the production modules converted as `D2-01-12`). Replace the example entity
+with the actual module entity, then call:
 
 ```yaml
 action: enocean_custom.ubiwizz_set_repeater
@@ -231,16 +249,10 @@ data:
   level: 1
 ```
 
-Levels are `0` (off), `1` and `2`. Each call sends exactly one MSC command,
-serialized with the other D2-01 commands. Nothing is sent at start-up, by the
-options flow, or by an integration-created automation. The action is scriptable
-so an operator may later choose to reapply it after an outage, but **do not add
-such an automation before power-cycle persistence has been measured**.
-
-There is no module-state read-back. ESP3 `OK` only proves that the dongle
-accepted the serial command; it does not prove radio reception, activation, or
-persistence. The integration therefore creates no repeater-state entity and
-changes no switch state after this action.
+Levels are `0` (off), `1` and `2`. The action uses the same transport and
+translated failures as the select. It is scriptable so an operator may later
+choose to reapply a level after an outage, but **do not add such an automation
+before power-cycle persistence has been measured**.
 
 ### One-module field validation
 
@@ -249,8 +261,8 @@ changes no switch state after this action.
    **Repeater hops / Sauts de répéteur** and RSSI history for **Sol en Verre**
    (baseline about `-91 dBm`), **Chambre Manon** (`-91 dBm`) and **Escalier**
    (`-86 dBm`).
-2. Call the action once with `level: 1` on that module. Do not press PRESS and do
-   not repeat the command merely because ESP3 returned `OK`.
+2. Choose **Level 1** in that module's **Repeater** select once. Do not press
+   PRESS and do not repeat the command merely because ESP3 returned `OK`.
 3. Generate fresh telegrams from the three weak devices. Success requires their
    hop diagnostics to become `1` and their new packets to arrive through the
    module; compare RSSI with the baseline rather than treating one improved
