@@ -2,10 +2,18 @@
 
 const assert = require("node:assert/strict");
 
-// The production file registers a custom element. Pure helpers are tested in
-// Node with only these two browser globals; no DOM implementation is needed.
-global.HTMLElement = class {};
-global.customElements = { define() {} };
+// The production file registers a custom element. Pure helpers and the stream
+// contract are tested in Node with only these browser globals; no DOM
+// implementation is needed.
+let Panel;
+global.HTMLElement = class {
+  attachShadow() {}
+};
+global.customElements = {
+  define(_name, constructor) {
+    Panel = constructor;
+  },
+};
 
 const logic = require("../custom_components/enocean_custom/www/enocean-custom-panel.js");
 const NOW = Date.parse("2026-11-05T12:00:00.000Z");
@@ -161,4 +169,53 @@ assert.equal(logic.filterEntries(entries, "attic", "all", NOW).length, 1);
 assert.equal(logic.filterEntries(entries, "a5-02", "all", NOW).length, 1);
 assert.equal(logic.filterEntries(entries, "missing", "all", NOW).length, 0);
 
-console.log("PANEL_LOGIC_OK");
+async function testTelegramStreamUsesConnectionApi() {
+  const panel = new Panel();
+  panel._render = () => {};
+
+  let receiveTelegram;
+  let subscription;
+  let subscriptionOptions;
+  let unsubscribeCalls = 0;
+  const telegram = { sender: "••:••:••:••", simulated: true };
+  const hass = {
+    async callWS() {},
+    connection: {
+      async subscribeMessage(callback, message, options) {
+        receiveTelegram = callback;
+        subscription = message;
+        subscriptionOptions = options;
+        return async () => {
+          unsubscribeCalls += 1;
+        };
+      },
+    },
+  };
+  assert.equal(hass.subscribeMessage, undefined);
+
+  panel.hass = hass;
+  await panel._startStream();
+  assert.equal(panel._error, "");
+  assert.equal(panel._streamActive, true);
+  assert.deepEqual(subscription, {
+    type: "enocean_custom/telegram_stream/subscribe",
+    anonymize: true,
+  });
+  assert.deepEqual(subscriptionOptions, { resubscribe: true });
+  assert.equal(typeof panel._streamUnsubscribe, "function");
+
+  receiveTelegram(telegram);
+  assert.deepEqual(panel._telegrams, [telegram]);
+
+  panel._stopStream();
+  assert.equal(unsubscribeCalls, 1);
+  assert.equal(panel._streamActive, false);
+  assert.equal(panel._streamUnsubscribe, null);
+
+  console.log("PANEL_LOGIC_OK");
+}
+
+testTelegramStreamUsesConnectionApi().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

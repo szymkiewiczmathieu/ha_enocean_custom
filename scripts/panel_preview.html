@@ -186,23 +186,25 @@
         await new Promise((resolve) => setTimeout(resolve, 30));
         return snapshot(message.anonymize !== false);
       },
-      async subscribeMessage(callback, message) {
-        if (message.type !== "enocean_custom/telegram_stream/subscribe") throw new Error("Unexpected stream command");
-        demoStreamActive = true;
-        const timers = [];
-        let stopped = false;
-        demoTelegrams.forEach((record, index) => {
-          timers.push(setTimeout(() => {
-            if (stopped) return;
-            demoTelegramCount += 1;
-            callback(telegramView(record, message.anonymize !== false));
-          }, 120 + index * 430));
-        });
-        return async () => {
-          stopped = true;
-          demoStreamActive = false;
-          timers.forEach(clearTimeout);
-        };
+      connection: {
+        async subscribeMessage(callback, message) {
+          if (message.type !== "enocean_custom/telegram_stream/subscribe") throw new Error("Unexpected stream command");
+          demoStreamActive = true;
+          const timers = [];
+          let stopped = false;
+          demoTelegrams.forEach((record, index) => {
+            timers.push(setTimeout(() => {
+              if (stopped) return;
+              demoTelegramCount += 1;
+              callback(telegramView(record, message.anonymize !== false));
+            }, 120 + index * 430));
+          });
+          return async () => {
+            stopped = true;
+            demoStreamActive = false;
+            timers.forEach(clearTimeout);
+          };
+        },
       },
       async callService(domain, service, data) {
         serviceCalls.push({ domain, service, data });

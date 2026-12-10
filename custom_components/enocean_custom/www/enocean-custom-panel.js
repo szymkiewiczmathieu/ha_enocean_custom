@@ -390,7 +390,7 @@ class EnOceanCustomPanel extends HTMLElement {
     this._streamStarting = true;
     this._render();
     try {
-      this._streamUnsubscribe = await this._hass.subscribeMessage(
+      this._streamUnsubscribe = await this._hass.connection.subscribeMessage(
         (event) => {
           this._telegrams.push(event);
           if (this._telegrams.length > MAX_TELEGRAMS) {
