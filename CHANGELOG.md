@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.16.8 - 2026-12-10
+
+### Fixes
+
+- **The admin panel's Start stream action uses Home Assistant's connection
+  WebSocket API.** It now calls `hass.connection.subscribeMessage` instead of
+  the unavailable `hass.subscribeMessage`, fixing
+  [#13](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/13).
+  Telegram reception, anonymization, automatic resubscription and explicit
+  unsubscription are unchanged. Radio reception and device control are not
+  affected by this panel-only fix.
+
+### Tests
+
+- A Node regression test reproduces the real Home Assistant `hass` contract
+  without a direct `subscribeMessage` method. It verifies a simulated telegram,
+  the subscription options and the returned unsubscribe callback. The
+  browser-preview stub now exposes the same connection API.
+
 ## 2.16.7 - 2026-12-07
 
 ### Fixes
