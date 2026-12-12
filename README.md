@@ -16,6 +16,7 @@ bounded actuator control without cloud services or telemetry.
 ## Contents
 
 - [Install](#install)
+- [Quick start: add a sensor or switch](#quick-start-add-a-sensor-or-switch)
 - [Configure devices](#configure-devices)
 - [How data is updated](#how-data-is-updated)
 - [Actions](#actions)
@@ -59,6 +60,30 @@ against the same serial device. If the port changes, use **Reconfigure** on the
 existing entry rather than creating a second entry. Minimum Home Assistant
 release: 2026.7.3 (declared in `hacs.json`); the test matrix also validates
 2026.10.x.
+
+## Quick start: add a sensor or switch
+
+New to EnOcean? The simplest and most reliable way to add a battery-powered
+button, contact or temperature sensor is the **manual add** on the integration
+page — no radio listening window required:
+
+1. Open **Settings → Devices & services → EnOcean Custom** and click **+ Add device**.
+2. Paste the device's 4-byte EnOcean ID in `AA:BB:CC:DD` format (printed on the
+   product label or its commissioning QR code).
+3. Choose **Binary sensor** (door contact, rocker, smoke detector) or **Switch**,
+   and give it a name.
+4. Pick the matching device class on the next screen. Leave the optional **EEP**
+   field empty unless you know the exact profile, or pick a **Product** recipe if
+   yours is listed.
+5. Save, then press the physical button or open/close the contact once and check
+   that the new entity updates.
+
+Use **Configure → Add a device** only for **radio learning**: Home Assistant
+opens a 60-second listening window that captures the first **unknown** sender
+transmitting while the window is open. A sender already added manually (or
+present in YAML) is deliberately ignored by radio learning — open the existing
+device and choose **Reconfigure** instead, or delete its subentry first if you
+really want to learn it from scratch.
 
 ## Configure devices
 
@@ -614,6 +639,8 @@ because their subentry still exists. Delete them again from the device page.
   Press its **Refresh state** button, or enable **Configure → D2-01 actuators** to ask every D2-01 actuator once after each start-up. If the button leaves it `unknown`, the actuator did not answer within 300 ms: check pairing, range (signal strength sensor) and that the row's channel matches the actuator's output.
 - **"Add device" says the ID is already configured**
   That sender already has a subentry (one per EnOcean ID). Open that device to reconfigure it, or use **Configure → Add a device** to add another channel/row to the same sender.
+- **"Configure → Add a device" says "A teach-in window is already in progress"**
+  Only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` service. Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
 - **A device deleted under 2.10.x came back after upgrading again**
   Its subentry still existed; subentries win over the `ui_devices` mirror on upgrade. Delete the device from its page once more.
 - **After the upgrade a device shows no entities**
