@@ -424,5 +424,31 @@ class RealTreeTests(unittest.TestCase):
         self.assertIn(f"version is {self.manifest['version']}, expected 0.0.0", err)
 
 
+class ReleaseMetadataTests(unittest.TestCase):
+    """Bind the manifest version to the changelog and README release marker."""
+
+    def test_manifest_version_matches_changelog_and_readme(self):
+        import re
+
+        manifest = json.loads(
+            (ROOT / "custom_components" / "enocean_custom" / "manifest.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        version = manifest["version"]
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIsNotNone(
+            re.search(
+                rf"^## {re.escape(version)} - \d{{4}}-\d{{2}}-\d{{2}}$",
+                changelog,
+                flags=re.MULTILINE,
+            ),
+            f"CHANGELOG.md has no dated section for {version}",
+        )
+        self.assertIn(f"**Current release:** [v{version}](CHANGELOG.md)", readme)
+
+
 if __name__ == "__main__":
     unittest.main()
