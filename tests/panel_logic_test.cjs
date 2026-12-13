@@ -212,10 +212,103 @@ async function testTelegramStreamUsesConnectionApi() {
   assert.equal(panel._streamActive, false);
   assert.equal(panel._streamUnsubscribe, null);
 
-  console.log("PANEL_LOGIC_OK");
 }
 
-testTelegramStreamUsesConnectionApi().catch((error) => {
+// Issue #14: "Open commissioning" and "Adopt" used to call the
+// enocean_custom.learn action, opening an invisible 60-second learn window
+// that made the options flow abort with "already in progress".
+assert.equal(logic.INTEGRATION_PAGE, "/config/integrations/integration/enocean_custom");
+assert.equal(logic.adoptableSender("05:8F:22:33"), "05:8F:22:33");
+for (const rejected of [
+  "••:••:••:••", "", null, undefined, 0x058f2233, "058F2233", "05:8F:22",
+  "05:8F:22:33:44", "05:8f:22:33", "05:8F:22:3G", " 05:8F:22:33", "05:8F:22:33\n",
+  "05-8F-22-33", "<img src=x onerror=alert(1)>", ["05:8F:22:33"],
+]) {
+  assert.equal(logic.adoptableSender(rejected), null, String(rejected));
+}
+assert.equal(logic.panelMessage(new Error("  Refused  "), "fallback"), "Refused");
+assert.equal(logic.panelMessage({}, "fallback"), "fallback");
+assert.equal(logic.panelMessage(null, "fallback"), "fallback");
+assert.equal(logic.panelMessage({ message: { html: "<b>" } }, "fallback"), "fallback");
+assert.equal(logic.panelMessage({ message: "x".repeat(5000) }, "fallback").length, 300);
+
+function harness({ callWS } = {}) {
+  const calls = { ws: [], service: [], navigation: [], events: [], renders: 0 };
+  global.window = {
+    history: { pushState: (_state, _title, url) => calls.navigation.push(url) },
+    dispatchEvent: (event) => calls.events.push(event.type),
+  };
+  const panel = new Panel();
+  panel._render = () => {
+    calls.renders += 1;
+  };
+  panel.hass = {
+    async callWS(message) {
+      calls.ws.push(message);
+      return callWS ? callWS(message) : { prefilled: true };
+    },
+    async callService(...args) {
+      calls.service.push(args);
+    },
+    connection: {},
+  };
+  const click = (dataset) => panel._onClick({ target: { closest: () => ({ dataset }) } });
+  return { panel, calls, click };
+}
+
+async function testOpenCommissioningOnlyNavigates() {
+  const { calls, click } = harness();
+  await click({ action: "commissioning" });
+  assert.deepEqual(calls.service, []);
+  assert.deepEqual(calls.ws, []);
+  assert.deepEqual(calls.navigation, [logic.INTEGRATION_PAGE]);
+  assert.deepEqual(calls.events, ["location-changed"]);
+}
+
+async function testAdoptPrefillsTheObservedSenderWithoutLearning() {
+  const { panel, calls, click } = harness();
+  await click({ action: "adopt", sender: "01:02:03:04" });
+  assert.deepEqual(calls.service, []);
+  assert.deepEqual(calls.ws, [{ type: "enocean_custom/adopt", sender: "01:02:03:04" }]);
+  assert.deepEqual(calls.navigation, [logic.INTEGRATION_PAGE]);
+  assert.equal(panel._error, "");
+  assert.equal(panel._notice, "");
+}
+
+async function testAdoptWithMaskedOrForgedSenderStaysLocal() {
+  for (const sender of [undefined, "••:••:••:••", "01:02:03:04; DROP", "<svg onload=1>"]) {
+    const { panel, calls, click } = harness();
+    await click({ action: "adopt", sender });
+    assert.deepEqual(calls.service, []);
+    assert.deepEqual(calls.ws, []);
+    assert.deepEqual(calls.navigation, []);
+    assert.match(panel._notice, /Show IDs/);
+    assert.equal(panel._error, "");
+    assert.equal(calls.renders, 1);
+  }
+}
+
+async function testAdoptRefusalIsShownAndDoesNotNavigate() {
+  const { panel, calls, click } = harness({
+    callWS() {
+      throw { code: "sender_already_configured", message: "This transmitter is already configured" };
+    },
+  });
+  await click({ action: "adopt", sender: "01:02:03:04" });
+  assert.deepEqual(calls.navigation, []);
+  assert.deepEqual(calls.service, []);
+  assert.equal(panel._error, "This transmitter is already configured");
+  assert.equal(panel._adopting, false);
+}
+
+(async () => {
+  await testTelegramStreamUsesConnectionApi();
+  await testOpenCommissioningOnlyNavigates();
+  await testAdoptPrefillsTheObservedSenderWithoutLearning();
+  await testAdoptWithMaskedOrForgedSenderStaysLocal();
+  await testAdoptRefusalIsShownAndDoesNotNavigate();
+  console.log("PANEL_LOGIC_OK");
+})().catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -21,6 +23,22 @@ _REPEATER_RORGS = frozenset((int(RORG.RPS), int(RORG.BS1), int(RORG.BS4)))
 # ERP1 radio data is at most 21 bytes (RORG, payload, sender, status); anything
 # longer is not a telegram this integration decodes and is not retained.
 MAX_PAYLOAD_BYTES = 24
+# An adoption request made from the admin panel pre-fills the manual add form
+# for this long. It is a convenience default only: it sends no radio, opens no
+# learn window and is never persisted.
+ADOPTION_TTL_SECONDS = 600.0
+_SENDER_TEXT = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){3}")
+
+
+def parse_sender_text(value: Any) -> int | None:
+    """Return the sender of an exact ``AA:BB:CC:DD`` string, else None.
+
+    ``fullmatch`` on purpose: no surrounding whitespace, no trailing newline,
+    no other separator and no 6-byte EURID is accepted or truncated.
+    """
+    if not isinstance(value, str) or _SENDER_TEXT.fullmatch(value) is None:
+        return None
+    return int(value.replace(":", ""), 16)
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +129,7 @@ class DeviceInbox:
         """Accept a live callable so UI/YAML changes take effect immediately."""
         self._configured_ids = configured_ids
         self._entries: OrderedDict[int, InboxEntry] = OrderedDict()
+        self._adoption: tuple[int, float] | None = None
 
     def observe(self, observation: PacketObservation) -> None:
         """Update one observation on Home Assistant's event-loop thread."""
@@ -163,11 +182,46 @@ class DeviceInbox:
         """Return the sole privacy-safe diagnostic view."""
         return len(self._entries)
 
+    def request_adoption(self, sender_id: int) -> str | None:
+        """Remember one observed, unconfigured sender for the manual add form.
+
+        Returns None on success, otherwise the refusal reason. Only a sender
+        this gateway actually heard can be requested, so the pre-fill can
+        never carry an arbitrary caller-chosen value into a flow.
+        """
+        if sender_id not in self._entries:
+            return "sender_not_observed"
+        if sender_id in self._configured_ids():
+            return "sender_already_configured"
+        self._adoption = (sender_id, time.monotonic() + ADOPTION_TTL_SECONDS)
+        return None
+
+    def pending_adoption(self) -> int | None:
+        """Return the requested sender while it is fresh and still unconfigured."""
+        if self._adoption is None:
+            return None
+        sender_id, expires_at = self._adoption
+        if time.monotonic() >= expires_at or sender_id in self._configured_ids():
+            self._adoption = None
+            return None
+        return sender_id
+
     def clear(self) -> None:
         """Drop every sender observation on unload/reload."""
         self._entries.clear()
+        self._adoption = None
 
 
 def get_device_inbox(hass) -> DeviceInbox | None:
     """Return the entry-owned inbox when the integration is loaded."""
     return get_inbox(hass)
+
+
+def pending_adoption_code(hass) -> str | None:
+    """Return the panel-requested sender as ``AA:BB:CC:DD`` for a form default."""
+    inbox = get_inbox(hass)
+    pending = getattr(inbox, "pending_adoption", None)
+    sender_id = pending() if callable(pending) else None
+    if sender_id is None:
+        return None
+    return ":".join(f"{byte:02X}" for byte in sender_id.to_bytes(4, "big"))

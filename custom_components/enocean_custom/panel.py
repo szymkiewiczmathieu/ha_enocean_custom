@@ -32,7 +32,7 @@ from .enocean_library.protocol.constants import RORG
 from .enocean_library.protocol.d2 import parse_d2_01_actuator_status
 from .enocean_library.utils import combine_hex, to_hex_string
 from .identity import ui_device_entity_identities
-from .inbox import packet_observation
+from .inbox import packet_observation, parse_sender_text
 from .runtime import get_gateway
 
 PANEL_URL_PATH: Final = "enocean_custom"
@@ -40,9 +40,17 @@ PANEL_COMPONENT: Final = "enocean-custom-panel"
 PANEL_JS_URL: Final = "/api/enocean_custom/panel.js"
 PANEL_COMMAND: Final = "enocean_custom/panel"
 PANEL_STREAM_COMMAND: Final = "enocean_custom/telegram_stream/subscribe"
+PANEL_ADOPT_COMMAND: Final = "enocean_custom/adopt"
 MASKED_ID: Final = "••:••:••:••"
 MAX_TELEGRAMS: Final = 100
+ADOPTION_URL: Final = "/config/integrations/integration/enocean_custom"
 _DATA_PANEL_REGISTERED: Final = "enocean_custom_panel_registered"
+# Fixed texts only: a refusal never echoes the submitted value back.
+_ADOPT_REFUSALS: Final = {
+    "invalid_sender": "The sender must be a four-byte ID formatted AA:BB:CC:DD",
+    "sender_not_observed": "This transmitter is no longer in the passive inbox",
+    "sender_already_configured": "This transmitter is already configured",
+}
 
 
 def _format_sender(sender: int, anonymize: bool) -> str:
@@ -309,7 +317,7 @@ def build_panel_snapshot(
             "size": len(monitor.snapshot()) if monitor else 0,
         },
         "simulation_allowed": entry.options.get(CONF_ALLOW_SIMULATION) is True,
-        "adoption_url": "/config/integrations/integration/enocean_custom",
+        "adoption_url": ADOPTION_URL,
     }
 
 
@@ -393,6 +401,55 @@ def ws_telegram_subscribe(
                 "anonymize": anonymize,
                 "telegrams": monitor.snapshot(anonymize=anonymize),
             },
+        )
+    )
+
+
+def _sender_text(value: Any) -> str:
+    """Accept exactly one four-byte ``AA:BB:CC:DD`` sender, nothing looser."""
+    if parse_sender_text(value) is None:
+        raise vol.Invalid("sender must be a four-byte ID formatted AA:BB:CC:DD")
+    return value
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): PANEL_ADOPT_COMMAND,
+        vol.Required("sender"): _sender_text,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_adopt(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
+    """Pre-fill the manual add form with one observed, unconfigured sender.
+
+    Radio-silent and non-persistent: no learn window is opened and nothing is
+    paired. The sender is re-validated here even though the command schema
+    already checked it, so the handler is safe when called directly.
+    """
+    context = _loaded_panel_context(hass)
+    if context is None:
+        connection.send_message(
+            websocket_api.error_message(
+                msg["id"], "gateway_not_loaded", "The EnOcean gateway is not loaded"
+            )
+        )
+        return
+    _entry, gateway = context
+    sender = parse_sender_text(msg.get("sender"))
+    inbox = gateway.inbox
+    if sender is None or inbox is None:
+        refusal: str | None = "invalid_sender"
+    else:
+        refusal = inbox.request_adoption(sender)
+    if refusal is not None:
+        connection.send_message(
+            websocket_api.error_message(msg["id"], refusal, _ADOPT_REFUSALS[refusal])
+        )
+        return
+    connection.send_message(
+        websocket_api.result_message(
+            msg["id"], {"adoption_url": ADOPTION_URL, "prefilled": True}
         )
     )
 
@@ -483,4 +540,5 @@ async def async_setup_panel(hass: HomeAssistant) -> None:
     )
     websocket_api.async_register_command(hass, ws_panel_snapshot)
     websocket_api.async_register_command(hass, ws_telegram_subscribe)
+    websocket_api.async_register_command(hass, ws_adopt)
     hass.data[_DATA_PANEL_REGISTERED] = True

@@ -56,6 +56,7 @@ from .device_rows import (
 )
 from .enocean_library.utils import combine_hex, to_hex_string
 from .entity import get_gateway_base_id
+from .inbox import pending_adoption_code
 from .learn import get_learn_manager
 from .runtime import get_gateway
 from .schema import used_sender_ids
@@ -159,7 +160,13 @@ class EnOceanDeviceSubentryFlow(ConfigSubentryFlow):
     ) -> SubentryFlowResult:
         """Identify the device by its commissioning label or typed ID and name it."""
         if user_input is None:
-            return self.async_show_form(step_id="user", data_schema=_user_schema(None))
+            # A transmitter picked with the admin panel's Adopt button arrives
+            # as an editable default; it is parsed again on submit like any
+            # typed ID.
+            return self.async_show_form(
+                step_id="user",
+                data_schema=_user_schema(None, code=pending_adoption_code(self.hass)),
+            )
         name = str(user_input.get(CONF_NAME) or "").strip()
         code = user_input.get(CONF_QR_CODE)
         platform = user_input.get(CONF_PLATFORM)

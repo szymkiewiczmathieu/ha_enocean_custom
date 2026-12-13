@@ -28,6 +28,29 @@ class PanelSourceTests(unittest.TestCase):
         self.assertNotIn("https://", asset_source)
         self.assertIn("attachShadow", source)
 
+    def test_panel_never_builds_markup_or_code_from_strings(self):
+        source = PANEL_JS.read_text(encoding="utf-8")
+        for sink in (
+            "insertAdjacentHTML",
+            "document.write",
+            "DOMParser",
+            "createContextualFragment",
+            "srcdoc",
+            "eval(",
+            "new Function",
+            'setAttribute("on',
+            "javascript:",
+        ):
+            with self.subTest(sink=sink):
+                self.assertNotIn(sink, source)
+
+    def test_panel_never_starts_radio_learning(self):
+        # Issue #14: navigation and Adopt opened a hidden 60-second learn
+        # window through the learn action. The panel has no service call left.
+        source = PANEL_JS.read_text(encoding="utf-8")
+        self.assertNotIn("callService", source)
+        self.assertNotIn('"learn"', source)
+
 
 @unittest.skipUnless(NODE, "Node.js not installed")
 class PanelJavaScriptTests(unittest.TestCase):

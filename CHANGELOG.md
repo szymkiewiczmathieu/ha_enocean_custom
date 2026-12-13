@@ -1,5 +1,48 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- **The admin panel no longer blocks radio learning.** **Open commissioning**
+  and every **Adopt** button called the `enocean_custom.learn` action before
+  opening the integration page. That started an invisible, non-cancellable
+  60-second learn window, so **Configure → Add a device** was then always
+  refused with "A teach-in window is already in progress", and clicking again
+  restarted the window
+  ([#14](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/14)).
+  **Open commissioning** is now navigation only and the panel makes no service
+  call at all. Radio learning is started only from **Configure → Add a
+  device**, where Home Assistant shows its progress.
+- **Adopt now adopts the transmitter you clicked.** With IDs revealed, it opens
+  the integration page with that sender ID pre-filled in the **+ Add device**
+  form and in **Configure → Add via QR code** for ten minutes. The pre-fill is
+  an editable default: it is radio-silent, never persisted, parsed again on
+  submit and dropped once the ID is configured. While IDs are masked the panel
+  explains that **Show IDs** is needed instead of doing something else.
+
+### Security
+
+- The new admin-only `enocean_custom/adopt` websocket command accepts only an
+  exact four-byte `AA:BB:CC:DD` ID (full match: no whitespace, newline, other
+  separator or 6-byte EURID) that is currently in the passive inbox and not
+  configured. Refusals are fixed texts that never echo the submitted value.
+- The panel sends a sender to the backend only when it matches the same strict
+  format, and shows backend errors as plain text bounded to 300 characters.
+  Regression tests now also forbid `insertAdjacentHTML`, `document.write`,
+  `DOMParser`, `eval`, inline event-handler attributes and any service call in
+  the panel source. The audit found no HTML injection: every dynamic value was
+  already rendered with `textContent`.
+
+### Tests
+
+- Node tests drive the real click handler: Open commissioning must navigate
+  without any service or websocket call, Adopt must send the exact sender and
+  navigate, a masked or forged sender must stay local, and a backend refusal
+  must not navigate. Python tests cover the command schema against malformed
+  input, admin enforcement, expiry, and the pre-filled forms through the real
+  Home Assistant flow manager with radio learning still available afterwards.
+
 ## 2.16.8 - 2026-12-10
 
 ### Fixes

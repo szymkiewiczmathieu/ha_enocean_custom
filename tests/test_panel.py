@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType, SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
@@ -23,7 +23,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 
-from custom_components.enocean_custom import panel
+from custom_components.enocean_custom import inbox as inbox_module
+from custom_components.enocean_custom import options_flow, panel, subentry_flow
 from custom_components.enocean_custom.const import DOMAIN, SIGNAL_RECEIVE_MESSAGE
 from custom_components.enocean_custom.dongle import GatewayInfo, RepeaterState
 from custom_components.enocean_custom.eep_catalog import generic_profile
@@ -32,7 +33,14 @@ from custom_components.enocean_custom.enocean_library.protocol.d2 import (
     parse_d2_01_actuator_status,
 )
 from custom_components.enocean_custom.identity import cover_unique_id
-from custom_components.enocean_custom.inbox import DeviceInbox, PacketObservation
+from custom_components.enocean_custom.inbox import (
+    ADOPTION_TTL_SECONDS,
+    DeviceInbox,
+    PacketObservation,
+    parse_sender_text,
+    pending_adoption_code,
+)
+from custom_components.enocean_custom.learn import get_learn_manager
 from custom_components.enocean_custom.schema import CONF_UI_DEVICES, UI_DEVICE_SCHEMA
 
 SENDER = 0x058F2233
@@ -49,6 +57,73 @@ def _packet(simulated=False):
         status=0x30,
         simulated=simulated,
     )
+
+
+MALFORMED_SENDERS = (
+    "",
+    "01:02:03",
+    "01:02:03:04:05",
+    "00:00:01:02:03:04",
+    "01020304",
+    "01-02-03-04",
+    "0x01:02:03:04",
+    "01:02:03:0G",
+    " 01:02:03:04",
+    "01:02:03:04 ",
+    "01:02:03:04\n",
+    "01:02:03:04\x00",
+    "１:02:03:04",
+    "••:••:••:••",
+    "<script>alert(1)</script>",
+    "../../config/secrets.yaml",
+    None,
+    0x01020304,
+    [1, 2, 3, 4],
+    {"sender": "01:02:03:04"},
+)
+
+
+class SenderTextTests(unittest.TestCase):
+    def test_only_an_exact_four_byte_colon_hex_id_is_accepted(self):
+        self.assertEqual(parse_sender_text("01:02:03:04"), 0x01020304)
+        self.assertEqual(parse_sender_text("ff:8F:ca:00"), 0xFF8FCA00)
+        for value in MALFORMED_SENDERS:
+            with self.subTest(value=value):
+                self.assertIsNone(parse_sender_text(value))
+
+    def test_adoption_is_bounded_to_observed_unconfigured_senders_and_expires(self):
+        configured = {SENDER}
+        inbox = DeviceInbox(lambda: configured)
+        self.assertEqual(inbox.request_adoption(0x01020304), "sender_not_observed")
+        inbox.observe(PacketObservation(SENDER, RORG.RPS, -61, 0, None))
+        inbox.observe(PacketObservation(0x01020304, RORG.RPS, -70, 0, None))
+        self.assertEqual(inbox.request_adoption(SENDER), "sender_already_configured")
+        self.assertIsNone(inbox.pending_adoption())
+
+        with patch.object(inbox_module.time, "monotonic", return_value=1000.0):
+            self.assertIsNone(inbox.request_adoption(0x01020304))
+            self.assertEqual(inbox.pending_adoption(), 0x01020304)
+        with patch.object(
+            inbox_module.time,
+            "monotonic",
+            return_value=1000.0 + ADOPTION_TTL_SECONDS - 1,
+        ):
+            self.assertEqual(inbox.pending_adoption(), 0x01020304)
+        with patch.object(
+            inbox_module.time, "monotonic", return_value=1000.0 + ADOPTION_TTL_SECONDS
+        ):
+            self.assertIsNone(inbox.pending_adoption())
+        # Expiry is final, not a clock comparison repeated on every read.
+        self.assertIsNone(inbox.pending_adoption())
+
+        self.assertIsNone(inbox.request_adoption(0x01020304))
+        configured.add(0x01020304)  # The device was added meanwhile.
+        self.assertIsNone(inbox.pending_adoption())
+
+        configured.discard(0x01020304)
+        self.assertIsNone(inbox.request_adoption(0x01020304))
+        inbox.clear()
+        self.assertIsNone(inbox.pending_adoption())
 
 
 class MonitorTests(unittest.TestCase):
@@ -294,6 +369,122 @@ class PanelFixture(unittest.IsolatedAsyncioTestCase):
                 {"id": 9, "type": "enocean_custom/panel"},
             )
 
+    def _connection(self, *, admin=True):
+        return SimpleNamespace(
+            user=SimpleNamespace(is_admin=admin),
+            send_message=Mock(),
+            subscriptions={},
+        )
+
+    def _adopt(self, connection, sender, message_id=21):
+        panel.ws_adopt(
+            self.hass,
+            connection,
+            {"id": message_id, "type": "enocean_custom/adopt", "sender": sender},
+        )
+        return connection.send_message.call_args.args[0]
+
+    async def test_adopt_command_schema_rejects_every_malformed_sender(self):
+        schema = panel.ws_adopt._ws_schema
+        valid = schema(
+            {"id": 1, "type": "enocean_custom/adopt", "sender": "01:02:03:04"}
+        )
+        self.assertEqual(valid["sender"], "01:02:03:04")
+        with self.assertRaises(panel.vol.Invalid):
+            schema({"id": 1, "type": "enocean_custom/adopt"})
+        for value in MALFORMED_SENDERS:
+            with self.subTest(value=value), self.assertRaises(panel.vol.Invalid):
+                schema({"id": 1, "type": "enocean_custom/adopt", "sender": value})
+
+    async def test_adopt_prefills_the_manual_form_without_a_learn_window(self):
+        # Issue #14: Adopt must not open (or depend on) a teach-in window.
+        connection = self._connection()
+        result = self._adopt(connection, "01:02:03:04")
+        self.assertTrue(result["success"])
+        self.assertEqual(
+            result["result"],
+            {
+                "adoption_url": "/config/integrations/integration/enocean_custom",
+                "prefilled": True,
+            },
+        )
+        self.assertEqual(pending_adoption_code(self.hass), "01:02:03:04")
+        manager = get_learn_manager(self.hass)
+        self.assertFalse(manager.is_active)
+        self.assertIsNone(manager.owner)
+
+        flow = subentry_flow.EnOceanDeviceSubentryFlow()
+        flow.hass = self.hass
+        form = await flow.async_step_user()
+        defaults = {
+            str(key): key.default()
+            for key in form["data_schema"].schema
+            if callable(key.default)
+        }
+        self.assertEqual(defaults["qr_code"], "01:02:03:04")
+        self.assertNotIn("name", defaults)
+
+        options = options_flow.EnOceanOptionsFlow()
+        options.hass = self.hass
+        options.handler = self.entry.entry_id
+        form = await options.async_step_qr_code()
+        (key,) = form["data_schema"].schema
+        self.assertEqual(key.default(), "01:02:03:04")
+        self.assertFalse(manager.is_active)
+        options.async_remove()
+
+    async def test_manual_forms_have_no_default_without_an_adoption(self):
+        self.assertIsNone(pending_adoption_code(self.hass))
+        flow = subentry_flow.EnOceanDeviceSubentryFlow()
+        flow.hass = self.hass
+        form = await flow.async_step_user()
+        for key in form["data_schema"].schema:
+            if str(key) == "qr_code":
+                self.assertFalse(callable(key.default))
+        self.assertIsNone(pending_adoption_code(SimpleNamespace()))
+
+    async def test_adopt_refuses_unobserved_configured_and_forged_senders(self):
+        connection = self._connection()
+        for sender, code in (
+            ("0A:0B:0C:0D", "sender_not_observed"),
+            ("05:8F:22:33", "sender_already_configured"),
+            ("<img src=x onerror=alert(1)>", "invalid_sender"),
+            ("01:02:03:04\n", "invalid_sender"),
+            (None, "invalid_sender"),
+        ):
+            with self.subTest(sender=sender):
+                result = self._adopt(connection, sender)
+                self.assertFalse(result["success"])
+                self.assertEqual(result["error"]["code"], code)
+                # A refusal is a fixed text: the submitted value is not echoed.
+                self.assertNotIn("<", result["error"]["message"])
+                self.assertNotIn(str(sender), result["error"]["message"])
+                self.assertIsNone(pending_adoption_code(self.hass))
+
+    async def test_adopt_requires_admin_and_a_loaded_gateway(self):
+        with self.assertRaises(Unauthorized):
+            self._adopt(self._connection(admin=False), "01:02:03:04")
+        self.assertIsNone(pending_adoption_code(self.hass))
+
+        self.entry.runtime_data = None
+        result = self._adopt(self._connection(), "01:02:03:04")
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error"]["code"], "gateway_not_loaded")
+
+    async def test_snapshot_never_exposes_paths_or_unmasked_ids_by_default(self):
+        self.gateway.diagnostics = lambda: {
+            "thread_alive": False,
+            "last_error": "could not open port [REDACTED]",
+        }
+        payload = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=True
+        )
+        text = repr(payload)
+        for secret in ("/dev/test-panel", "05:8F:22:33", "01:02:03:04", "FF:87:CA:00"):
+            with self.subTest(secret=secret):
+                self.assertNotIn(secret, text)
+        self.assertNotIn("0F0E0D0C", text.replace("chip_version", ""))
+
     async def test_registration_and_loader_accept_dependencies(self):
         manifest = await loader.async_get_integration(self.hass, DOMAIN)
         dependencies = set(manifest.manifest["dependencies"])
@@ -323,7 +514,11 @@ class PanelFixture(unittest.IsolatedAsyncioTestCase):
             register.call_args.kwargs["webcomponent_name"],
             "enocean-custom-panel",
         )
-        self.assertGreaterEqual(register_ws.call_count, 2)
+        registered = {call.args[1] for call in register_ws.call_args_list}
+        self.assertEqual(
+            registered,
+            {panel.ws_panel_snapshot, panel.ws_telegram_subscribe, panel.ws_adopt},
+        )
         http.async_register_static_paths.assert_awaited_once()
         # A versioned module URL makes browsers and the mobile app reload the
         # panel after an update instead of serving a stale cached script.

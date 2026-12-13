@@ -323,9 +323,16 @@ views are deliberately local and read-mostly:
   IDs and Base ID are masked by default; *IDs visible* changes only the current
   admin session and is never saved.
 
-**Open commissioning** starts the existing `enocean_custom.learn` action and
-opens the integration page so the captured device can be adopted through the
-existing flow. There is no new pairing protocol and no automatic UTE answer.
+**Open commissioning** only opens the integration page; it never starts a
+radio learning window. **Adopt** on an observed transmitter opens the same page
+with that transmitter's ID pre-filled in the **+ Add device** form (also in
+**Configure → Add via QR code**) for ten minutes: select **Show IDs** first,
+because the panel cannot pass on an ID it is masking. Adopt is radio-silent,
+nothing is saved until you submit the form, and only an ID the gateway has
+actually heard and that is not configured yet is accepted. Radio learning stays
+an explicit choice under **Configure → Add a device**, where Home Assistant
+shows the 60-second window while it runs. There is no new pairing protocol and
+no automatic UTE answer.
 All panel data uses admin-decorated websocket commands; the static JavaScript
 URL serves only the panel shell. The frontend requires no build step or remote
 asset.
@@ -640,7 +647,10 @@ because their subentry still exists. Delete them again from the device page.
 - **"Add device" says the ID is already configured**
   That sender already has a subentry (one per EnOcean ID). Open that device to reconfigure it, or use **Configure → Add a device** to add another channel/row to the same sender.
 - **"Configure → Add a device" says "A teach-in window is already in progress"**
-  Only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` service. Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
+  Up to 2.16.8 the admin panel caused this itself: **Open commissioning** and every **Adopt** button silently started a hidden 60-second learning window, so the dialog you opened next was always refused, and clicking again restarted the window ([#14](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/14)). Update the integration and reload the browser tab (or restart the mobile app) so the new panel script is loaded; the panel no longer starts any learning window. On an older version, do not go through the panel: open **Settings → Devices & services → EnOcean Custom** directly, wait one minute, then choose **Configure → Add a device**.
+  Otherwise, only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` action (check your automations and scripts for it). Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
+- **The panel's Adopt button says sender IDs are masked, or the Add device form is not pre-filled**
+  Select **Show IDs** in the panel, then **Adopt** again: masked IDs never leave the backend, so there is nothing to pre-fill until you reveal them. The pre-fill lasts ten minutes and applies to **+ Add device** and **Configure → Add via QR code**; it disappears once that ID is configured. "This transmitter is no longer in the passive inbox" means the integration was reloaded or the observation was evicted: wait for the device to transmit again, or type its ID by hand.
 - **A device deleted under 2.10.x came back after upgrading again**
   Its subentry still existed; subentries win over the `ui_devices` mirror on upgrade. Delete the device from its page once more.
 - **After the upgrade a device shows no entities**

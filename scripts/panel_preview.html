@@ -72,6 +72,7 @@
     const startedAt = Date.now();
     const demoErrors = [];
     const serviceCalls = [];
+    const adoptCalls = [];
     const navigationRequests = [];
     const nativePushState = window.history.pushState.bind(window.history);
     window.history.pushState = (state, title, url) => {
@@ -182,6 +183,10 @@
 
     const fakeHass = {
       async callWS(message) {
+        if (message.type === "enocean_custom/adopt") {
+          adoptCalls.push(message.sender);
+          return { adoption_url: "/config/integrations/integration/enocean_custom", prefilled: true };
+        }
         if (message.type !== "enocean_custom/panel") throw new Error("Unexpected websocket command");
         await new Promise((resolve) => setTimeout(resolve, 30));
         return snapshot(message.anonymize !== false);
@@ -329,6 +334,7 @@
         healthMetrics: [...root.querySelectorAll(".metric")].map((element) => element.textContent),
         errors: demoErrors,
         serviceCalls,
+        adoptCalls,
         text: wrap.textContent,
       };
     }

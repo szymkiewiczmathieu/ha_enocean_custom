@@ -100,7 +100,7 @@ from .identity import (
     teach_in_button_identities,
     ui_device_entity_identities,
 )
-from .inbox import get_device_inbox
+from .inbox import get_device_inbox, pending_adoption_code
 from .learn import get_known_ids, get_learn_manager
 from .light import CONF_SENDER_ID
 from .runtime import get_gateway
@@ -200,11 +200,13 @@ _finite_float = finite_float
 _parse_commissioning_code = parse_commissioning_code
 
 
-def _qr_code_schema() -> vol.Schema:
+def _qr_code_schema(default: str | None = None) -> vol.Schema:
     """Return the websocket-serializable commissioning-code form schema."""
     return vol.Schema(
         {
-            vol.Required(_CONF_QR_CODE): selector.TextSelector(
+            vol.Required(
+                _CONF_QR_CODE, **({"default": default} if default else {})
+            ): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             )
         }
@@ -2128,7 +2130,8 @@ class EnOceanOptionsFlow(OptionsFlow):
             errors[_CONF_QR_CODE] = "invalid_qr_code"
         return self.async_show_form(
             step_id="qr_code",
-            data_schema=_qr_code_schema(),
+            # Editable default from the admin panel's Adopt button, if any.
+            data_schema=_qr_code_schema(pending_adoption_code(self.hass)),
             errors=errors,
         )
 

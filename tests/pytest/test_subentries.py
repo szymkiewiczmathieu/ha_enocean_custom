@@ -11,6 +11,7 @@ call -- no reload.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -24,6 +25,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 import custom_components.enocean_custom as integration
+from custom_components.enocean_custom import panel
 from custom_components.enocean_custom.const import DOMAIN, SUBENTRY_TYPE_DEVICE
 from custom_components.enocean_custom.device_rows import (
     device_subentries,
@@ -31,6 +33,8 @@ from custom_components.enocean_custom.device_rows import (
     subentries_by_sender,
     subentry_rows,
 )
+from custom_components.enocean_custom.inbox import PacketObservation
+from custom_components.enocean_custom.learn import get_learn_manager
 from custom_components.enocean_custom.schema import CONF_UI_DEVICES
 
 SENDER = [0x05, 0x8F, 0x22, 0x33]
@@ -556,3 +560,69 @@ async def test_radio_devices_link_to_the_gateway_without_deprecated_via_device(
     for device in radio:
         assert device.via_device_id == gateway[0].id, device.name
     assert "deprecated `via_device`" not in caplog.text
+
+
+async def test_panel_adoption_prefills_add_device_without_a_learn_window(
+    hass: HomeAssistant, fake_dongle
+) -> None:
+    """Issue #14: Adopt lands on a pre-filled manual form; learning stays free."""
+    entry = await _load(hass, [_row(SENDER, 0, "Stairs")], minor_version=3)
+    inbox = entry.runtime_data.inbox
+    unknown = int.from_bytes(bytes(OTHER), "big")
+    inbox.observe(PacketObservation(unknown, 0xF6, -70, 0, None))
+
+    sent: list[dict] = []
+    connection = SimpleNamespace(
+        user=SimpleNamespace(is_admin=True), send_message=sent.append
+    )
+    panel.ws_adopt(
+        hass,
+        connection,
+        {"id": 1, "type": panel.PANEL_ADOPT_COMMAND, "sender": "05:8F:22:34"},
+    )
+    assert sent[-1]["success"] is True
+    assert get_learn_manager(hass).is_active is False
+
+    result = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_TYPE_DEVICE),
+        context={"source": config_entries.SOURCE_USER},
+    )
+    assert result["type"] is FlowResultType.FORM
+    defaults = {
+        str(key): key.default()
+        for key in result["data_schema"].schema
+        if callable(key.default)
+    }
+    assert defaults["qr_code"] == "05:8F:22:34"
+
+    # Radio learning is still available: nothing holds the single learn window.
+    options = await hass.config_entries.options.async_init(entry.entry_id)
+    learning = await hass.config_entries.options.async_configure(
+        options["flow_id"], {"next_step_id": "learn"}
+    )
+    assert learning["type"] is FlowResultType.SHOW_PROGRESS
+    assert learning["progress_action"] == "waiting_for_device"
+    hass.config_entries.options.async_abort(options["flow_id"])
+    await hass.async_block_till_done()
+    assert get_learn_manager(hass).is_active is False
+
+    # Once the device exists the default is gone: it never suggests a duplicate.
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {"name": "Kitchen", "qr_code": "05:8F:22:34", "platform": "binary_sensor"},
+    )
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"device_class": "window"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert inbox.pending_adoption() is None
+    again = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, SUBENTRY_TYPE_DEVICE),
+        context={"source": config_entries.SOURCE_USER},
+    )
+    assert all(
+        not callable(key.default)
+        for key in again["data_schema"].schema
+        if str(key) == "qr_code"
+    )

@@ -27,7 +27,14 @@ WebSocket commands. It loads no remote asset and adds no radio write or service.
   Details is a compact ghost control with a 44-pixel target; the signal gauge
   and exact value are the primary footer information.
 - Devices can be searched and filtered client-side. Nearby cards are sorted by
-  descending RSSI and adoption opens the existing explicit commissioning flow.
+  descending RSSI. **Adopt** sends the revealed sender ID to the admin-only
+  `enocean_custom/adopt` websocket command and opens the integration page: the
+  **+ Add device** form (and **Configure → Add via QR code**) is then pre-filled
+  with that ID for ten minutes. The command accepts only an exact `AA:BB:CC:DD`
+  ID that is currently in the passive inbox and not yet configured; it sends no
+  radio, persists nothing and never opens a learn window. While IDs are masked
+  the panel does not know them, so Adopt asks for **Show IDs** first.
+  **Open commissioning** is navigation only.
 - The telegram stream is off until Start is clicked. It holds at most 100
   in-memory lines and offers outlined Stop and neutral Clear controls. RPS,
   1BS, 4BS and VLD have separate non-status hues; SIMULATED uses a unique

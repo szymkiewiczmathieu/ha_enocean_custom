@@ -9,6 +9,10 @@ const SILENCE_CRITICAL_MS = 24 * 60 * 60 * 1000;
 const CLOCK_TICK_MS = 1000;
 const ACTIVITY_SAMPLE_LIMIT = 120;
 const ACTIVITY_MINUTES = 30;
+const INTEGRATION_PAGE = "/config/integrations/integration/enocean_custom";
+const ADOPT_COMMAND = "enocean_custom/adopt";
+const MAX_MESSAGE_LENGTH = 300;
+const SENDER_ID = /^[0-9A-F]{2}(?::[0-9A-F]{2}){3}$/;
 
 const PLATFORM_META = {
   light: { label: "Lights" },
@@ -63,6 +67,21 @@ function icon(name, className = "icon") {
   path.setAttribute("fill-rule", "evenodd");
   svg.append(path);
   return svg;
+}
+
+// A revealed sender is exactly four colon-separated hex bytes. The masked
+// placeholder, an empty value or anything else is never sent to the backend.
+function adoptableSender(value) {
+  return typeof value === "string" && SENDER_ID.test(value) ? value : null;
+}
+
+// Backend and websocket errors are shown as bounded plain text.
+function panelMessage(error, fallback) {
+  const message = error && typeof error.message === "string" ? error.message.trim() : "";
+  if (!message) return fallback;
+  return message.length > MAX_MESSAGE_LENGTH
+    ? `${message.slice(0, MAX_MESSAGE_LENGTH - 1)}…`
+    : message;
 }
 
 function parsedTime(value) {
@@ -329,6 +348,8 @@ class EnOceanCustomPanel extends HTMLElement {
     this._streamUnsubscribe = null;
     this._loading = false;
     this._error = "";
+    this._notice = "";
+    this._adopting = false;
     this._query = "";
     this._filter = "all";
     this._activitySamples = [];
@@ -378,7 +399,7 @@ class EnOceanCustomPanel extends HTMLElement {
       );
       this._error = "";
     } catch (error) {
-      this._error = error.message || "Unable to read the EnOcean gateway.";
+      this._error = panelMessage(error, "Unable to read the EnOcean gateway.");
     } finally {
       this._loading = false;
       this._render();
@@ -407,7 +428,7 @@ class EnOceanCustomPanel extends HTMLElement {
       this._streamActive = true;
       this._error = "";
     } catch (error) {
-      this._error = error.message || "Unable to start the telegram stream.";
+      this._error = panelMessage(error, "Unable to start the telegram stream.");
       this._streamActive = false;
     } finally {
       this._streamStarting = false;
@@ -425,14 +446,37 @@ class EnOceanCustomPanel extends HTMLElement {
     }
   }
 
-  async _openCommissioning() {
-    try {
-      await this._hass.callService("enocean_custom", "learn", {});
-      window.history.pushState(null, "", "/config/integrations/integration/enocean_custom");
-      window.dispatchEvent(new Event("location-changed"));
-    } catch (error) {
-      this._error = error.message || "Unable to open commissioning.";
+  // Navigation only. Radio learning is started from the integration page
+  // (Configure → Add a device), where Home Assistant shows its progress and
+  // lets the user cancel it. This panel never opens a learn window.
+  _openCommissioning() {
+    window.history.pushState(null, "", INTEGRATION_PAGE);
+    window.dispatchEvent(new Event("location-changed"));
+  }
+
+  // Ask the backend to pre-fill the manual add form with one observed
+  // transmitter, then open the integration page. Radio-silent.
+  async _adopt(sender) {
+    const target = adoptableSender(sender);
+    if (!target) {
+      this._error = "";
+      this._notice = "Sender IDs are masked. Select Show IDs, then Adopt again to pre-fill this transmitter's ID in the Add device form.";
       this._render();
+      return;
+    }
+    if (this._adopting || !this._hass) return;
+    this._adopting = true;
+    try {
+      await this._hass.callWS({ type: ADOPT_COMMAND, sender: target });
+      this._error = "";
+      this._notice = "";
+      this._openCommissioning();
+    } catch (error) {
+      this._notice = "";
+      this._error = panelMessage(error, "Unable to prepare the adoption.");
+      this._render();
+    } finally {
+      this._adopting = false;
     }
   }
 
@@ -471,6 +515,7 @@ class EnOceanCustomPanel extends HTMLElement {
       this._refresh();
     } else if (action === "privacy") {
       this._anonymize = !this._anonymize;
+      this._notice = "";
       if (this._streamActive) {
         this._stopStream();
         this._telegrams = [];
@@ -486,8 +531,10 @@ class EnOceanCustomPanel extends HTMLElement {
       this._telegrams = [];
       this._telegramKeys.clear();
       this._render();
+    } else if (action === "commissioning") {
+      this._openCommissioning();
     } else if (action === "adopt") {
-      await this._openCommissioning();
+      await this._adopt(button.dataset.sender);
     } else if (action === "more-info") {
       this.dispatchEvent(new CustomEvent("hass-more-info", {
         bubbles: true,
@@ -503,6 +550,14 @@ class EnOceanCustomPanel extends HTMLElement {
     control.dataset.action = action;
     control.dataset.focusKey = focusKey;
     return control;
+  }
+
+  _adoptTarget(control, sender) {
+    const target = adoptableSender(sender);
+    if (target) control.dataset.sender = target;
+    control.title = target
+      ? "Open the Add device form with this ID pre-filled. No radio is sent."
+      : "Select Show IDs first to pre-fill this transmitter's ID.";
   }
 
   _relative(value, kind, className) {
@@ -642,6 +697,7 @@ class EnOceanCustomPanel extends HTMLElement {
       .activity-bar.empty { fill: var(--panel-signal-empty, #737d8c); opacity: .32; }
       .activity-baseline { stroke: var(--divider-color); stroke-width: 1; }
       .error { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--error-color); border-radius: 12px; color: var(--error-color); background: var(--card-background-color); }
+      .notice { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--primary-color); border-radius: 12px; background: var(--card-background-color); }
       .device-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 11px; margin-bottom: 3px; }
       .search-box { position: relative; flex: 1 1 240px; min-width: 0; }
       .search-box .icon { position: absolute; left: 13px; top: 12px; width: 21px; height: 21px; color: var(--secondary-text-color); pointer-events: none; }
@@ -886,7 +942,8 @@ class EnOceanCustomPanel extends HTMLElement {
       node("p", "Local-first device and radio diagnostics", "subtitle")
     );
     const actions = node("div", undefined, "header-actions");
-    const adopt = this._control("Open commissioning", "adopt", "primary");
+    const adopt = this._control("Open commissioning", "commissioning", "primary");
+    adopt.title = "Open the integration page. No radio learning window is started.";
     const privacy = this._control("", "privacy", "privacy-toggle");
     privacy.append(
       icon(this._anonymize ? "eye" : "eyeOff"),
@@ -912,6 +969,11 @@ class EnOceanCustomPanel extends HTMLElement {
       const error = node("p", this._error, "error");
       error.setAttribute("role", "alert");
       wrap.append(error);
+    }
+    if (this._notice) {
+      const notice = node("p", this._notice, "notice");
+      notice.setAttribute("role", "status");
+      wrap.append(notice);
     }
 
     const nav = node("nav", undefined, "tabs");
@@ -1216,7 +1278,9 @@ class EnOceanCustomPanel extends HTMLElement {
       more.setAttribute("aria-label", `Details for ${device.name}`);
       footer.append(more);
     } else if (!device.configured) {
-      footer.append(this._control("Adopt", "adopt", "primary", `adopt:${device.sender}:${device.last_seen}`));
+      const adopt = this._control("Adopt", "adopt", "primary", `adopt:${device.sender}:${device.last_seen}`);
+      this._adoptTarget(adopt, device.sender);
+      footer.append(adopt);
     }
     card.append(footer);
     return card;
@@ -1228,7 +1292,7 @@ class EnOceanCustomPanel extends HTMLElement {
     const text = node("div");
     text.append(
       node("h2", "Passive radio observation"),
-      node("p", "Nothing is paired or inferred from a product family. Adopt a transmitter only through the explicit commissioning flow.")
+      node("p", "Nothing is paired or inferred from a product family. Adopt opens the integration page with the transmitter's ID pre-filled in the Add device form; no radio learning window is started.")
     );
     note.append(text);
     parent.append(note);
@@ -1266,6 +1330,7 @@ class EnOceanCustomPanel extends HTMLElement {
       if (!row.configured) {
         const adopt = this._control("Adopt transmitter", "adopt", "primary adopt-button", `nearby-adopt:${index}`);
         adopt.setAttribute("aria-label", `Adopt observed transmitter ${index + 1}`);
+        this._adoptTarget(adopt, row.sender);
         card.append(adopt);
       }
       grid.append(card);
@@ -1407,6 +1472,9 @@ customElements.define("enocean-custom-panel", EnOceanCustomPanel);
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     MAX_TELEGRAMS,
+    INTEGRATION_PAGE,
+    adoptableSender,
+    panelMessage,
     signalLevel,
     signalTone,
     signalLabel,
