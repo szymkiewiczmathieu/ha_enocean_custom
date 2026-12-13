@@ -532,7 +532,19 @@
           "channel_1_long_pressed": "Kanaal 1 lang ingedrukt",
           "both_pressed": "Beide kanalen ingedrukt",
           "both_released": "Beide kanalen losgelaten",
-          "both_long_pressed": "Beide kanalen lang ingedrukt"
+          "both_long_pressed": "Beide kanalen lang ingedrukt",
+          "button_ai_pressed": "Knop AI ingedrukt",
+          "button_ai_released": "Knop AI losgelaten",
+          "button_ai_long_pressed": "Knop AI lang ingedrukt",
+          "button_ao_pressed": "Knop AO ingedrukt",
+          "button_ao_released": "Knop AO losgelaten",
+          "button_ao_long_pressed": "Knop AO lang ingedrukt",
+          "button_bi_pressed": "Knop BI ingedrukt",
+          "button_bi_released": "Knop BI losgelaten",
+          "button_bi_long_pressed": "Knop BI lang ingedrukt",
+          "button_bo_pressed": "Knop BO ingedrukt",
+          "button_bo_released": "Knop BO losgelaten",
+          "button_bo_long_pressed": "Knop BO lang ingedrukt"
         }
       }
     },
@@ -785,6 +797,10 @@
       "button_released": "Knop losgelaten",
       "button_pressed_channel_0": "Knop kanaal 1 ingedrukt",
       "button_pressed_channel_1": "Knop kanaal 2 ingedrukt"
+    },
+    "extra_fields": {
+      "which": "Kanaal (0, 1 of 10 voor beide)",
+      "onoff": "Zijde (1 = I, 0 = O)"
     }
   },
   "exceptions": {

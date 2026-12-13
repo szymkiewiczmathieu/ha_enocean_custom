@@ -14,6 +14,11 @@ press/release/which/onoff, so the two can never disagree. A rocker never
 sends a dedicated "long press" telegram, so that event type is computed
 locally: the time between a channel's press and its release is measured
 against a fixed, non-configurable one-second threshold.
+
+Each single-rocker telegram is reported twice: first under the EEP F6-02 button
+name (``button_ai`` ... ``button_bo``), then under the older channel name. The
+channel event stays last, so the entity's final ``event_type`` is unchanged for
+anything that already reads it.
 """
 
 from __future__ import annotations
@@ -45,10 +50,22 @@ LONG_PRESS_SECONDS: Final = 1.0
 # Matches the ``which`` values binary_sensor.py's action_map already assigns
 # (0/1 single channel, 10 both channels pressed as one RPS bitfield telegram).
 CHANNEL_NAMES: Final[dict[int, str]] = {0: "channel_0", 1: "channel_1", 10: "both"}
+_SUFFIXES: Final = ("pressed", "released", "long_pressed")
+# EEP F6-02-01/02 "Rocker 1st action" (R1) button behind each (which, onoff)
+# pair of binary_sensor.py's action_map: 0x10 AI, 0x30 AO, 0x50 BI, 0x70 BO.
+# The two-rocker bitfield telegrams (which == 10) name no single button.
+BUTTON_NAMES: Final[dict[tuple[int, int], str]] = {
+    (1, 1): "button_ai",
+    (1, 0): "button_ao",
+    (0, 1): "button_bi",
+    (0, 0): "button_bo",
+}
+# Channel types keep their original order; button types are only appended.
 EVENT_TYPES: Final = tuple(
     f"{name}_{suffix}"
-    for name in CHANNEL_NAMES.values()
-    for suffix in ("pressed", "released", "long_pressed")
+    for names in (CHANNEL_NAMES.values(), BUTTON_NAMES.values())
+    for name in names
+    for suffix in _SUFFIXES
 )
 # EEPs whose primary binary_sensor entity is not EnOceanBinarySensor and so
 # never fires button_pressed: offering this companion for them would be dead.
@@ -131,17 +148,26 @@ class EnOceanRockerEvent(EnOceanEntity, EventEntity):
             "onoff": data.get("onoff"),
             "repeated_telegram": data.get("repeated_telegram"),
         }
+        # A release telegram names no button: binary_sensor.py repeats the
+        # which/onoff of the last press, and so does the button name here.
+        button = BUTTON_NAMES.get((which, data.get("onoff")))
+        names = (channel,) if button is None else (button, channel)
         now = dt_util.utcnow()
         if pushed:
             self._pressed_at[which] = now
-            self._trigger_event(f"{channel}_pressed", attributes)
-            self.async_write_ha_state()
+            self._fire(names, "pressed", attributes)
             return
-        self._trigger_event(f"{channel}_released", attributes)
-        self.async_write_ha_state()
+        self._fire(names, "released", attributes)
         pressed_at = self._pressed_at.pop(which, None)
         if pressed_at is None:
             return
         if (now - pressed_at).total_seconds() >= LONG_PRESS_SECONDS:
-            self._trigger_event(f"{channel}_long_pressed", attributes)
+            self._fire(names, "long_pressed", attributes)
+
+    def _fire(
+        self, names: tuple[str, ...], suffix: str, attributes: dict[str, Any]
+    ) -> None:
+        """Report one action under each of its names, the channel name last."""
+        for name in names:
+            self._trigger_event(f"{name}_{suffix}", attributes)
             self.async_write_ha_state()

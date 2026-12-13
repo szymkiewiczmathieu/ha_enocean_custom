@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.17.0 - 2026-12-13
+
+### Features
+
+- The rocker `event` entity gains per-button event types named after the EEP
+  F6-02-01 buttons: `button_ai`, `button_ao`, `button_bi` and `button_bo`, each
+  with `_pressed`, `_released` and `_long_pressed`. A four-key remote can now
+  drive four automations from **Add trigger → Event received** without YAML
+  ([#15](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/15)).
+  The existing `channel_0_…`, `channel_1_…` and `both_…` types are unchanged
+  and still fired, after the button type, so one press now adds two entries to
+  the entity's history.
+- The optional `which` and `onoff` filters of the device triggers are labelled
+  in the automation editor (English, French, German, Dutch).
+
+### Fixes
+
+- Documentation: the README and the `rocker_to_light` blueprint named the
+  rockers the wrong way round. Per the EEP F6-02-01 table, `which: 0`
+  ("Channel 1", data `0x50`/`0x70`) is rocker B and `which: 1` ("Channel 2",
+  data `0x10`/`0x30`) is rocker A. Only the labels change: values, triggers
+  and existing automations behave exactly as before.
+
 ## 2.16.9 - 2026-12-13
 
 ### Fixes

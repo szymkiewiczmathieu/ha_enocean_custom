@@ -532,7 +532,19 @@
           "channel_1_long_pressed": "Channel 1 long press",
           "both_pressed": "Both channels pressed",
           "both_released": "Both channels released",
-          "both_long_pressed": "Both channels long press"
+          "both_long_pressed": "Both channels long press",
+          "button_ai_pressed": "Button AI pressed",
+          "button_ai_released": "Button AI released",
+          "button_ai_long_pressed": "Button AI long press",
+          "button_ao_pressed": "Button AO pressed",
+          "button_ao_released": "Button AO released",
+          "button_ao_long_pressed": "Button AO long press",
+          "button_bi_pressed": "Button BI pressed",
+          "button_bi_released": "Button BI released",
+          "button_bi_long_pressed": "Button BI long press",
+          "button_bo_pressed": "Button BO pressed",
+          "button_bo_released": "Button BO released",
+          "button_bo_long_pressed": "Button BO long press"
         }
       }
     },
@@ -785,6 +797,10 @@
       "button_released": "Button released",
       "button_pressed_channel_0": "Channel 1 button pressed",
       "button_pressed_channel_1": "Channel 2 button pressed"
+    },
+    "extra_fields": {
+      "which": "Channel (0, 1, or 10 for both)",
+      "onoff": "Side (1 = I, 0 = O)"
     }
   },
   "exceptions": {

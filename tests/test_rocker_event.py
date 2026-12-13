@@ -72,6 +72,38 @@ class TranslationTests(unittest.TestCase):
 
 
 @unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
+class ButtonNameTests(unittest.TestCase):
+    """Button names must follow the EEP F6-02-01 R1 table, not a guess."""
+
+    def test_button_names_match_the_bundled_eep_table(self):
+        import ast
+        import xml.etree.ElementTree as ET
+
+        tree = ET.parse(COMPONENT / "enocean_library/protocol/EEP.xml")
+        profile = tree.find(
+            ".//telegram[@rorg='0xF6']/profiles[@func='0x02']/profile[@type='0x01']"
+        )
+        r1 = profile.find("data/enum[@shortcut='R1']")
+        self.assertEqual((r1.get("offset"), r1.get("size")), ("0", "3"))
+        eep_buttons = {int(item.get("value")): item.get("description") for item in r1}
+
+        # Read the decoder's own table instead of restating it here.
+        source = (COMPONENT / "binary_sensor.py").read_text(encoding="utf-8")
+        action_map = next(
+            ast.literal_eval(node.value)
+            for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Assign)
+            and getattr(node.targets[0], "id", None) == "action_map"
+        )
+        single = {byte: pair for byte, pair in action_map.items() if pair[0] != 10}
+        self.assertEqual(set(single), {0x10, 0x30, 0x50, 0x70})
+        for byte, pair in single.items():
+            expected = eep_buttons[byte >> 5].replace("Button ", "button_").lower()
+            self.assertEqual(event.BUTTON_NAMES[pair], expected, hex(byte))
+        self.assertEqual(len(event.BUTTON_NAMES), 4)
+
+
+@unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
 class SetupTests(unittest.IsolatedAsyncioTestCase):
     """Which rows get the companion entity, and which do not."""
 
@@ -115,8 +147,16 @@ class SetupTests(unittest.IsolatedAsyncioTestCase):
                 "both_pressed",
                 "both_released",
                 "both_long_pressed",
+            }
+            | {
+                f"button_{button}_{suffix}"
+                for button in ("ai", "ao", "bi", "bo")
+                for suffix in ("pressed", "released", "long_pressed")
             },
         )
+        # Existing channel types keep their position; button types come after.
+        self.assertEqual(entity.event_types[0], "channel_0_pressed")
+        self.assertEqual(entity.event_types[8], "both_long_pressed")
 
     async def test_declared_contact_smoke_and_multisensor_rows_are_excluded(self):
         rows = [
@@ -177,7 +217,10 @@ class DecodeTests(unittest.IsolatedAsyncioTestCase):
         # No real EntityPlatform is attached, so the has_entity_name /
         # translation_key naming path has nothing to resolve against; only
         # production code (through a real platform) needs it to succeed.
-        self.entity.async_write_ha_state = lambda: None
+        self.fired: list[str] = []
+        self.entity.async_write_ha_state = lambda: self.fired.append(
+            self.entity.state_attributes["event_type"]
+        )
         await self.entity.async_added_to_hass()
 
     async def asyncTearDown(self):
@@ -231,6 +274,45 @@ class DecodeTests(unittest.IsolatedAsyncioTestCase):
         self._fire(pushed=1, which=10, onoff=0)
         await self.hass.async_block_till_done()
         self.assertEqual(self.entity.state_attributes["event_type"], "both_pressed")
+
+    async def test_each_button_is_reported_before_its_channel(self):
+        for (which, onoff), button in (
+            ((1, 1), "button_ai"),
+            ((1, 0), "button_ao"),
+            ((0, 1), "button_bi"),
+            ((0, 0), "button_bo"),
+        ):
+            self.fired.clear()
+            self._fire(pushed=1, which=which, onoff=onoff)
+            await self.hass.async_block_till_done()
+            self.assertEqual(
+                self.fired, [f"{button}_pressed", f"channel_{which}_pressed"]
+            )
+            self.fired.clear()
+            self.entity._pressed_at[which] = dt_util.utcnow() - timedelta(seconds=5)
+            self._fire(pushed=0, which=which, onoff=onoff)
+            await self.hass.async_block_till_done()
+            self.assertEqual(
+                self.fired,
+                [
+                    f"{button}_released",
+                    f"channel_{which}_released",
+                    f"{button}_long_pressed",
+                    f"channel_{which}_long_pressed",
+                ],
+            )
+
+    async def test_both_channels_name_no_single_button(self):
+        for onoff in (0, 1):
+            self.fired.clear()
+            self._fire(pushed=1, which=10, onoff=onoff)
+            await self.hass.async_block_till_done()
+            self.assertEqual(self.fired, ["both_pressed"])
+
+    async def test_unknown_side_keeps_only_the_channel_event(self):
+        self._fire(pushed=1, which=0, onoff=-1)
+        await self.hass.async_block_till_done()
+        self.assertEqual(self.fired, ["channel_0_pressed"])
 
     async def test_unrecognised_telegrams_are_ignored(self):
         self._fire(pushed=None, which=-1, onoff=-1)

@@ -9,7 +9,7 @@ and compatible). It provides configuration-entry and YAML setup, guided device
 learning, diagnostics, native rocker triggers, automation blueprints and
 bounded actuator control without cloud services or telemetry.
 
-**Current release:** [v2.16.9](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
+**Current release:** [v2.17.0](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
 
 ![EnOcean admin panel: gateway health, device cards and signal gauges](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
 
@@ -351,12 +351,17 @@ device triggers in the automation editor:
 
 - `button_pressed`: fires when any button is pressed
 - `button_released`: fires when the rocker is released
-- `button_pressed_channel_0`: fires when the first rocker (A) is pressed
-- `button_pressed_channel_1`: fires when the second rocker (B) is pressed
+- `button_pressed_channel_0`: fires when rocker B is pressed (shown as
+  "Channel 1 button pressed")
+- `button_pressed_channel_1`: fires when rocker A is pressed (shown as
+  "Channel 2 button pressed")
 
 Each trigger accepts the optional filters `which` (`0`, `1`, `10` for both) and
-`onoff` (`1` = upper/I side, `0` = lower/O side). The same information is
-available in the `button_pressed` bus event:
+`onoff` (`1` = I side, `0` = O side). In EEP F6-02-01 terms, `which: 1` is
+rocker A (buttons AI/AO, data `0x10`/`0x30`) and `which: 0` is rocker B
+(buttons BI/BO, data `0x50`/`0x70`). Which physical key carries which name
+depends on the product and how it is mounted, so press each key once to check.
+The same information is available in the `button_pressed` bus event:
 
 ```yaml
 event_type: button_pressed
@@ -364,8 +369,8 @@ data:
   name: Kitchen rocker
   id: [0, 58, 170, 240]
   pushed: 1          # 1 pressed, 0 released, null for other telegrams
-  which: 0           # rocker half: 0, 1, or 10 for both
-  onoff: 1           # 1 = I (upper), 0 = O (lower)
+  which: 0           # rocker: 0 (B), 1 (A), or 10 for both
+  onoff: 1           # 1 = I, 0 = O
   repeated_telegram: 0
 ```
 
@@ -395,6 +400,16 @@ the press and the release telegrams, fired right after the matching
 `_released` event. The entity only ever listens to the same `button_pressed`
 bus event above; it never parses a radio telegram itself, so the two can
 never disagree.
+
+To react to one specific key without writing YAML, use **Add trigger → Event
+received** on that entity and pick one of the per-button types
+`button_ai_pressed`, `button_ao_pressed`, `button_bi_pressed` or
+`button_bo_pressed` (each also has `_released` and `_long_pressed`). They are
+named after the EEP F6-02-01 buttons and are fired just before the matching
+`channel_…` type, which is still sent, so one press produces two entries in the
+entity's history. A release telegram does not name a button: it is attributed
+to the last key pressed. Four keys of a two-rocker remote therefore map to four
+automations, one per `button_…_pressed` type.
 
 ## Automation blueprints
 

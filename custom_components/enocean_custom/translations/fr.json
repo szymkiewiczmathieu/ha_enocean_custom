@@ -532,7 +532,19 @@
           "channel_1_long_pressed": "Canal 1 appui long",
           "both_pressed": "Les deux canaux appuyés",
           "both_released": "Les deux canaux relâchés",
-          "both_long_pressed": "Les deux canaux appui long"
+          "both_long_pressed": "Les deux canaux appui long",
+          "button_ai_pressed": "Bouton AI appuyé",
+          "button_ai_released": "Bouton AI relâché",
+          "button_ai_long_pressed": "Bouton AI appui long",
+          "button_ao_pressed": "Bouton AO appuyé",
+          "button_ao_released": "Bouton AO relâché",
+          "button_ao_long_pressed": "Bouton AO appui long",
+          "button_bi_pressed": "Bouton BI appuyé",
+          "button_bi_released": "Bouton BI relâché",
+          "button_bi_long_pressed": "Bouton BI appui long",
+          "button_bo_pressed": "Bouton BO appuyé",
+          "button_bo_released": "Bouton BO relâché",
+          "button_bo_long_pressed": "Bouton BO appui long"
         }
       }
     },
@@ -785,6 +797,10 @@
       "button_released": "Bouton relâché",
       "button_pressed_channel_0": "Bouton canal 1 appuyé",
       "button_pressed_channel_1": "Bouton canal 2 appuyé"
+    },
+    "extra_fields": {
+      "which": "Canal (0, 1, ou 10 pour les deux)",
+      "onoff": "Côté (1 = I, 0 = O)"
     }
   },
   "exceptions": {

@@ -532,7 +532,19 @@
           "channel_1_long_pressed": "Kanal 1 lang gedrückt",
           "both_pressed": "Beide Kanäle gedrückt",
           "both_released": "Beide Kanäle losgelassen",
-          "both_long_pressed": "Beide Kanäle lang gedrückt"
+          "both_long_pressed": "Beide Kanäle lang gedrückt",
+          "button_ai_pressed": "Taste AI gedrückt",
+          "button_ai_released": "Taste AI losgelassen",
+          "button_ai_long_pressed": "Taste AI lang gedrückt",
+          "button_ao_pressed": "Taste AO gedrückt",
+          "button_ao_released": "Taste AO losgelassen",
+          "button_ao_long_pressed": "Taste AO lang gedrückt",
+          "button_bi_pressed": "Taste BI gedrückt",
+          "button_bi_released": "Taste BI losgelassen",
+          "button_bi_long_pressed": "Taste BI lang gedrückt",
+          "button_bo_pressed": "Taste BO gedrückt",
+          "button_bo_released": "Taste BO losgelassen",
+          "button_bo_long_pressed": "Taste BO lang gedrückt"
         }
       }
     },
@@ -785,6 +797,10 @@
       "button_released": "Taste losgelassen",
       "button_pressed_channel_0": "Taste Kanal 1 gedrückt",
       "button_pressed_channel_1": "Taste Kanal 2 gedrückt"
+    },
+    "extra_fields": {
+      "which": "Kanal (0, 1 oder 10 für beide)",
+      "onoff": "Seite (1 = I, 0 = O)"
     }
   },
   "exceptions": {

@@ -551,6 +551,18 @@ class TriggerTranslationTests(unittest.TestCase):
                 for label in strings.values():
                     self.assertTrue(label.strip())
 
+    def test_every_optional_filter_is_labelled_in_every_language(self) -> None:
+        """Unlabelled extra fields show up as raw ``which``/``onoff`` keys."""
+        for name in (*self._FILES, "translations/de.json", "translations/nl.json"):
+            with self.subTest(file=name):
+                payload = json.loads(
+                    (self._COMPONENT / name).read_text(encoding="utf-8")
+                )
+                labels = payload["device_automation"]["extra_fields"]
+                self.assertEqual(set(labels), {"which", "onoff"})
+                for label in labels.values():
+                    self.assertTrue(label.strip())
+
     def test_strings_and_english_translations_agree(self) -> None:
         """en.json is the shipped copy of strings.json and must not drift."""
         self.assertEqual(

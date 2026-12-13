@@ -24,15 +24,15 @@ blueprint:
     channel:
       name: Rocker half
       description: >-
-        Channel 1 is the first rocker (A, data 0x50/0x70), channel 2 the second
-        rocker (B, data 0x10/0x30) of a two-rocker switch.
+        Channel 1 is rocker B (EEP buttons BI/BO, data 0x50/0x70), channel 2 is
+        rocker A (buttons AI/AO, data 0x10/0x30) of a two-rocker switch.
       default: "0"
       selector:
         select:
           options:
-            - label: Channel 1 (rocker A)
+            - label: Channel 1 (rocker B)
               value: "0"
-            - label: Channel 2 (rocker B)
+            - label: Channel 2 (rocker A)
               value: "1"
     light_target:
       name: Light
