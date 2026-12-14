@@ -286,6 +286,13 @@ own four-byte sender ID.
 
 ## Actions
 
+**Beginners:** you do not need any action to use the integration. Add devices
+with [Quick start: add a sensor or switch](#quick-start-add-a-sensor-or-switch).
+Actions are only for automations and scripts (**Developer tools → Actions** lets
+you try one). The reference below lists all of them.
+
+### Reference
+
 - `enocean_custom.learn`
   - Target / fields: `timeout` (15–300 s, default 60)
   - What it does: Opens one teach-in window; the first unknown sender fires `enocean_custom_device_learned` with its ID, hex form and safe radio evidence. Refused while another window is open or the dongle is not loaded.
@@ -322,6 +329,18 @@ the UI and in automation traces.
 ## Admin panel and simulated telegrams
 
 ![Live telegram feed in the dark theme, with a simulated telegram clearly marked](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-telegrams-dark.png)
+
+### Quick start: find your device's ID and add it
+
+1. Click **EnOcean** in the sidebar (administrators only) and open **Nearby**.
+2. Press the physical button of your device once: its sender appears in the list.
+3. If IDs are masked, select **Show IDs**, then click **Adopt** on that sender.
+4. Home Assistant opens the integration page with the ID **pre-filled** in the
+   **+ Add device** form. Choose the type, give it a name and save.
+
+Nothing is sent over the radio and nothing is saved until you submit the form.
+
+### Advanced: views, Adopt rules and simulated telegrams
 
 Administrators get an **EnOcean** item in the Home Assistant sidebar. Its four
 views are deliberately local and read-mostly:
