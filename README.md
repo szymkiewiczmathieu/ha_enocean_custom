@@ -685,11 +685,11 @@ because their subentry still exists. Delete them again from the device page.
 - **I added a device but nothing happens.** Press the physical button once and
   check the entity again. Battery-less devices only report when used, and they
   stay `unknown` until their first telegram.
-- **\"Configure → Add a device\" times out or says a window is already in
+- **"Configure → Add a device" times out or says a window is already in
   progress.** You do not need it to add a device: use **+ Add device** on the
   integration page and type the ID. See the two entries on this page named after
   those messages if you do want radio learning.
-- **\"Add device\" says the ID is already configured.** The device exists:
+- **"Add device" says the ID is already configured.** The device exists:
   open it and use **Reconfigure**.
 - **All entities are unavailable.** Check that the dongle is plugged in; the
   integration reconnects by itself.
