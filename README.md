@@ -36,13 +36,26 @@ bounded actuator control without cloud services or telemetry.
 
 ## Install
 
+### Quick start (beginners)
+
 1. [Install HACS](https://hacs.xyz/docs/setup/download/).
 2. In HACS, search for **EnOcean Custom** (it is listed in the HACS default
    store, no custom repository needed) and install it.
 3. Restart Home Assistant.
-4. Open **Settings → Devices & services**, add **EnOcean Custom**, and select a
-   persistent serial path such as `/dev/serial/by-id/...`. A USB 300 plugged in
-   is also discovered automatically and offered for confirmation.
+4. Plug in your dongle.
+   - **EnOcean USB 300:** it is discovered automatically. Open **Settings →
+     Devices & services**, find **EnOcean Custom** under *Discovered* and click
+     **Add**.
+   - **Another dongle model:** find its path in **Settings → System → Hardware
+     → All hardware**, filter on `tty`, and copy the stable path that looks like
+     `/dev/serial/by-id/usb-EnOcean_GmbH_EnOcean_USB_300_...`. Then open
+     **Settings → Devices & services → Add integration → EnOcean Custom** and
+     paste it.
+5. Add your first device: see [Quick start: add a sensor or switch](#quick-start-add-a-sensor-or-switch).
+
+That is all you need. Everything below the next heading is optional reference.
+
+### Advanced: serial device, reconnection and limits
 
 The only installation parameter is the serial device:
 
