@@ -100,6 +100,11 @@ really want to learn it from scratch.
 
 ## Configure devices
 
+**Beginners:** you only need [Quick start: add a sensor or switch](#quick-start-add-a-sensor-or-switch)
+above. The rest of this section is reference for profiles, actuators and YAML.
+
+### Advanced: subentries, profiles and actuators
+
 Since 2.11.0 every radio device is its own **config subentry** under the
 integration (Settings → Devices & services → EnOcean Custom): the integration
 page lists the devices, each with *Reconfigure*, *Rename* and *Delete*, and an
@@ -358,6 +363,21 @@ carry `simulated: true`. Treat the smoke preset as a test only: it can trigger
 existing automations, although its provenance event is always marked.
 
 ## Triggers and events
+
+### Quick start: one automation per button
+
+1. Press each key of your remote once, then open the device's **event** entity
+   (for example `Bouton bascule`) and read its last event type. That tells you
+   which physical key is which (`button_ai_…`, `button_ao_…`, `button_bi_…`,
+   `button_bo_…`).
+2. Open **Settings → Automations & scenes → Create automation → Add trigger →
+   Entity → Event received**, and pick the event entity.
+3. Choose the event type of the key, for example `button_ai_pressed`.
+4. Add your action and save. Repeat once per key.
+
+No YAML is needed. Everything below is reference for advanced triggers.
+
+### Advanced: device triggers, bus events and feedback
 
 Every rocker device (a `binary_sensor` row for an F6-02 switch) offers native
 device triggers in the automation editor:
