@@ -39,7 +39,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, LOGGER, SIGNAL_SUBENTRY_SETUP, SUBENTRY_TYPE_DEVICE
 from .enocean_library.utils import combine_hex
-from .identity import device_names_by_sender
+from .identity import device_names_by_sender, ui_device_entity_identities
 from .schema import CONF_UI_DEVICES, valid_ui_devices
 
 # The one key of a device subentry's data.
@@ -403,6 +403,45 @@ def async_sync_mirror(
         entry, options={**entry.options, CONF_UI_DEVICES: mirror}
     )
     return True
+
+
+@callback
+def async_align_stores(hass: HomeAssistant, entry: Any) -> tuple[int, bool]:
+    """Make the subentries and their ``ui_devices`` mirror agree at start-up.
+
+    The update listener keeps both stores equal while the entry is loaded, so
+    only something that wrote one of them alone can make them differ: an older
+    release during a downgrade (it only knows ``ui_devices``) or a hand edit
+    of ``.storage``. Left as they are, the next options-flow write would
+    rebuild the subentries from the list and drop whatever only they held:
+    that is how an installation lost the measurement row of a metering plug.
+    Nothing is dropped here:
+
+    * a valid ``ui_devices`` row whose sender owns a subentry that holds no
+      row of the same identity is appended to that subentry;
+    * the mirror is then rewritten from the subentries, which appends the
+      rows only they held. Where both stores hold a row of the same identity
+      with different contents, the subentry's version is kept: the entities
+      were created from it.
+
+    Returns ``(rows appended to a subentry, whether the mirror was rewritten)``.
+    Stores that already agree are left untouched, byte for byte.
+    """
+    held = {
+        sender: {ui_device_entity_identities(row)[0] for row in subentry_rows(subentry)}
+        for sender, subentry in subentries_by_sender(entry).items()
+    }
+    missing: list[dict] = []
+    for row in valid_ui_devices(stored_ui_rows(getattr(entry, "options", None))):
+        identities = held.get(combine_hex(row["id"]))
+        identity = ui_device_entity_identities(row)[0]
+        if identities is None or identity in identities:
+            continue
+        identities.add(identity)
+        missing.append(row)
+    if missing:
+        async_adopt_rows(hass, entry, missing)
+    return len(missing), async_sync_mirror(hass, entry)
 
 
 def assign_device_names(entities: Iterable[Any], rows: Iterable[Mapping]) -> None:

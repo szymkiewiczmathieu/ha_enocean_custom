@@ -44,6 +44,9 @@ from .d2_01 import (
     D201Target,
     d2_01_targets,
     get_d2_01_runner,
+    is_measurement_row,
+    measurement_companion_rows,
+    measurement_row_collides,
 )
 from .device_catalog import (
     UBIWIZZ_LIGHT_D2_01_08,
@@ -2159,15 +2162,23 @@ class EnOceanOptionsFlow(OptionsFlow):
             return False
         return True
 
-    def _finish_pairing(self):
-        """Finalize exactly once, preserving or adding the exact current row."""
+    def _finish_pairing(self, *, associated: bool = False):
+        """Finalize exactly once, preserving or adding the exact current row.
+
+        ``associated`` is true only after the relay answered the wizard's
+        commands: a new relay whose D2-01 TYPE reports measurements on query
+        then gets its power/energy sensor row with it. A row kept after a
+        timeout is unproven and gets no sensor row.
+        """
         if self._pairing_existing:
             updated_options = self._options_after_existing_commissioning()
             if updated_options is None:
                 return self.async_abort(reason="commissioning_device_disappeared")
             return self.async_create_entry(title="", data=updated_options)
         if self._pairing_actuator_type == _ACTUATOR_RELAY:
-            updated = self._options_with_added_device(self._pairing_device)
+            updated = self._options_with_added_device(
+                self._pairing_device, with_measurement=associated
+            )
             if updated is None:
                 return self.async_abort(reason="unique_id_exists")
             return self.async_create_entry(title="", data=updated)
@@ -2176,7 +2187,7 @@ class EnOceanOptionsFlow(OptionsFlow):
     async def async_step_pair_relay_success(self, user_input=None):
         """Report confirmed D2-01 relay feedback."""
         if user_input is not None:
-            return self._finish_pairing()
+            return self._finish_pairing(associated=True)
         return self.async_show_form(
             step_id="pair_relay_success", data_schema=vol.Schema({})
         )
@@ -2429,11 +2440,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         """
         if combine_hex(target_id) in get_known_ids(self.hass):
             return None
-        matches = [
-            row
-            for row in valid_ui_devices(stored_ui_rows(self.config_entry.options))
-            if row["id"] == target_id and row.get("channel") == channel
-        ]
+        matches = self._ute_discovery_identity_matches(target_id, channel)
         if len(matches) != 1 or matches[0]["platform"] != "switch":
             return None
         metadata = matches[0].get(CONF_RADIO_METADATA)
@@ -2453,14 +2460,29 @@ class EnOceanOptionsFlow(OptionsFlow):
         """Reject collisions except one unproven or retryable exact-UTE row."""
         if combine_hex(target_id) in get_known_ids(self.hass):
             return True
+        if not self._ute_discovery_identity_matches(target_id, channel):
+            return False
+        return self._ute_discovery_convertible_row(target_id, channel) is None
+
+    def _ute_discovery_identity_matches(
+        self, target_id: list[int], channel: int
+    ) -> list[dict[str, Any]]:
+        """Return the stored rows standing on the selected output of the target.
+
+        A switch row's own power/energy sensor row (the companion a metering
+        plug gets since 2.19.0, and the live hand-added row before it) shares
+        its sender and channel by design: it is not a competing identity and
+        is left out whenever the switch row is there. Any other platform on
+        that output, or a meter row standing alone, still counts.
+        """
         matches = [
             row
             for row in valid_ui_devices(stored_ui_rows(self.config_entry.options))
             if row["id"] == target_id and row.get("channel") == channel
         ]
-        if not matches:
-            return False
-        return self._ute_discovery_convertible_row(target_id, channel) is None
+        if any(row["platform"] == "switch" for row in matches):
+            matches = [row for row in matches if not is_measurement_row(row)]
+        return matches
 
     def _options_with_ute_discovery_device(
         self, device: dict[str, Any]
@@ -2484,7 +2506,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         if not matching:
             if self._ute_discovery_converting:
                 return None
-            return self._options_with_added_device(device)
+            return self._options_with_added_device(device, with_measurement=True)
         if len(matching) != 1 or not self._ute_discovery_converting:
             return None
 
@@ -2509,12 +2531,17 @@ class EnOceanOptionsFlow(OptionsFlow):
         promoted = dict(device)
         promoted["name"] = existing["name"]
         raw_devices[index] = promoted
+        raw_devices.extend(
+            self._companion_rows_without_collision(
+                promoted, valid_ui_devices(raw_devices)
+            )
+        )
         updated_options = dict(self.config_entry.options)
         updated_options[CONF_UI_DEVICES] = raw_devices
         return updated_options
 
     def _options_with_added_device(
-        self, device: dict[str, Any]
+        self, device: dict[str, Any], *, with_measurement: bool = False
     ) -> dict[str, Any] | None:
         """Return options containing a device, or None on identity collision.
 
@@ -2522,31 +2549,75 @@ class EnOceanOptionsFlow(OptionsFlow):
         against every entity the stored rows create, so a companion entity
         (energy counter, A5-14-01 supply voltage) can neither be duplicated nor
         silently merged.
+
+        ``with_measurement`` is set by the two association paths (the UTE
+        association and the relay pairing wizard): a switch whose D2-01 TYPE
+        reports energy or power on query then brings its power/energy sensor
+        row along, in the same write. The plain "add a device" forms never do:
+        nothing was associated there, and the device's reconfigure form offers
+        the same row on demand.
         """
+        stored = valid_ui_devices(stored_ui_rows(self.config_entry.options))
+        if self._identity_collides(device, stored):
+            return None
+        rows = [*stored_ui_rows(self.config_entry.options), device]
+        if with_measurement:
+            rows.extend(
+                self._companion_rows_without_collision(device, [*stored, device])
+            )
+        updated_options = dict(self.config_entry.options)
+        updated_options[CONF_UI_DEVICES] = rows
+        return updated_options
+
+    def _identity_collides(
+        self, device: dict[str, Any], stored: list[dict[str, Any]]
+    ) -> bool:
+        """Return whether any entity the row would create already exists."""
         registry = er.async_get(self.hass)
         stored_identities = {
             identity
-            for existing in valid_ui_devices(stored_ui_rows(self.config_entry.options))
+            for existing in stored
             for identity in (
                 *ui_device_entity_identities(existing),
                 *additive_ui_device_entity_identities(existing),
             )
         }
-        if any(
+        return any(
             (platform, unique_id) in stored_identities
             or registry.async_get_entity_id(platform, DOMAIN, unique_id) is not None
             for platform, unique_id in (
                 *ui_device_entity_identities(device),
                 *additive_ui_device_entity_identities(device),
             )
-        ):
-            return None
-        updated_options = dict(self.config_entry.options)
-        updated_options[CONF_UI_DEVICES] = [
-            *stored_ui_rows(self.config_entry.options),
-            device,
-        ]
-        return updated_options
+        )
+
+    def _companion_rows_without_collision(
+        self, device: dict[str, Any], stored: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
+        """Return the measurement row an associated metering actuator brings along.
+
+        A D2-01 TYPE that reports energy or power on query (D2-01-0B, not
+        D2-01-0A nor the Ubiwizz D2-01-12) gets its ``powersensor`` row next to
+        the switch row, in the same options write: ``ui_devices`` receives
+        both, and the update listener builds the device subentry from that
+        list, so neither store can hold one row without the other. A companion
+        whose entities already exist is left out rather than blocking the
+        association.
+        """
+        companions = []
+        registry = er.async_get(self.hass)
+        for companion in measurement_companion_rows(device, stored):
+            if measurement_row_collides(
+                companion, stored, registry, self.config_entry.entry_id
+            ):
+                LOGGER.warning(
+                    "Power/energy sensors of %s already exist; the measurement "
+                    "row was not added",
+                    device.get("name"),
+                )
+                continue
+            companions.append(companion)
+        return companions
 
     def _options_without_pairing_device(
         self,

@@ -27,6 +27,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 
 from .const import UI_DEVICE_PLATFORMS
+from .d2_01 import measurement_companion_rows, measurement_row_collides
 from .device_catalog import get_product_recipe, recipes_for_platform
 from .device_form import (
     CONF_MANUAL_EEP,
@@ -64,6 +65,7 @@ from .sender_pool import allocate_sender_id
 
 CONF_ROW = "row"
 CONF_CATALOG_PRODUCT = "catalog_product"
+CONF_ENABLE_METERING = "enable_metering"
 CATALOG_CUSTOM = "__custom__"
 
 
@@ -101,14 +103,27 @@ def _user_schema(
 
 
 def _reconfigure_schema(
-    title: str, undeclared: dict[str, str], recipes: tuple[Any, ...]
+    title: str,
+    undeclared: dict[str, str],
+    recipes: tuple[Any, ...],
+    *,
+    offer_metering: bool = False,
 ) -> vol.Schema:
-    """Return the rename form, plus a profile declaration when a row needs one."""
+    """Return the rename form, plus a profile declaration when a row needs one.
+
+    ``offer_metering`` adds the consumption-metering checkbox for a device
+    whose proven D2-01 TYPE reports energy or power on query but has no
+    power/energy sensor row yet.
+    """
     schema: dict[Any, Any] = {
         vol.Required(CONF_NAME, default=title): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
         )
     }
+    if offer_metering:
+        schema[vol.Optional(CONF_ENABLE_METERING, default=False)] = (
+            selector.BooleanSelector()
+        )
     if undeclared:
         schema[vol.Required(CONF_ROW, default=next(iter(undeclared)))] = (
             selector.SelectSelector(
@@ -275,6 +290,20 @@ class EnOceanDeviceSubentryFlow(ConfigSubentryFlow):
     # -- reconfigure ----------------------------------------------------------
 
     @callback
+    def _offered_measurement_rows(self, rows: list[dict]) -> list[dict]:
+        """Return the sensor row that would add metering to this device, if any.
+
+        Every row of a subentry belongs to one sender, so at most one
+        ``powersensor`` row is ever offered: the first D2-01 switch row whose
+        TYPE reports measurements on query and that has no such row yet.
+        """
+        for row in rows:
+            companions = measurement_companion_rows(row, rows)
+            if companions:
+                return companions
+        return []
+
+    @callback
     def _undeclared_rows(self, rows: list[dict]) -> dict[str, str]:
         """Index the rows whose profile is unknown or only asserted, as choices."""
         return {
@@ -299,6 +328,7 @@ class EnOceanDeviceSubentryFlow(ConfigSubentryFlow):
         if undeclared:
             first = rows[int(next(iter(undeclared)))]
             recipes = recipes_for_platform(first["platform"])
+        metering_rows = self._offered_measurement_rows(rows)
         placeholders = {
             "name": subentry.title,
             "captured_id": to_hex_string(rows[0]["id"]),
@@ -308,7 +338,12 @@ class EnOceanDeviceSubentryFlow(ConfigSubentryFlow):
         def show(errors: dict[str, str]) -> SubentryFlowResult:
             return self.async_show_form(
                 step_id="reconfigure",
-                data_schema=_reconfigure_schema(subentry.title, undeclared, recipes),
+                data_schema=_reconfigure_schema(
+                    subentry.title,
+                    undeclared,
+                    recipes,
+                    offer_metering=bool(metering_rows),
+                ),
                 description_placeholders=placeholders,
                 errors=errors,
             )
@@ -352,6 +387,27 @@ class EnOceanDeviceSubentryFlow(ConfigSubentryFlow):
             if updated_raw is None:
                 return show(errors)
             new_rows[index] = updated_raw
+        if metering_rows and user_input.get(CONF_ENABLE_METERING) is True:
+            # The sensor row is written into this subentry, next to the switch
+            # row it measures; the update listener then appends it to the
+            # ``ui_devices`` mirror, so a later options-flow write (another
+            # association) rebuilds this subentry with the row still in it.
+            # It is built from the rows as they are about to be saved, so it
+            # takes the name typed in this very form.
+            other_rows = [
+                row
+                for row in configured_rows(entry)
+                if combine_hex(row["id"]) != combine_hex(rows[0]["id"])
+            ]
+            for companion in self._offered_measurement_rows(new_rows):
+                if measurement_row_collides(
+                    companion,
+                    [*other_rows, *new_rows],
+                    er.async_get(self.hass),
+                    entry.entry_id,
+                ):
+                    return show({"base": "unique_id_exists"})
+                new_rows.append(companion)
         return self.async_update_and_abort(
             entry,
             subentry,

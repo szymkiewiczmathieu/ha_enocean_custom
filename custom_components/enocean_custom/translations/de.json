@@ -265,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Modul über seine UTE-Anfrage zuordnen (Ubiwizz, NodOn ASP)",
-        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie den Ausgang: Ubiwizz UBID1507C Ausgang 1 oder 2; NodOn ASP-2-1-01 (mit Messung) Ausgang 1 (Kanal 0); NodOn ASP-2-1-00 (ohne Messung) Ausgang 2 (Kanal 1). Ist dieses Modul bereits mit diesem Gateway verknüpft, hebt eine erfolgreiche neue Verknüpfung sie auf: Führen Sie pro Ausgang nur einen aktivierten Zyklus und eine lokale Sequenz aus. Home Assistant aktiviert einen zeitlich begrenzten Listener, antwortet nur auf eine passende UTE-Anfrage und verlangt vor dem Speichern eine D2-Statusantwort des gewählten Ausgangs. Das EEP stammt aus dem empfangenen Telegramm und wird nicht geraten.",
+        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie den Ausgang: Ubiwizz UBID1507C Ausgang 1 oder 2; NodOn ASP-2-1-01 (mit Messung) Ausgang 1 (Kanal 0); NodOn ASP-2-1-00 (ohne Messung) Ausgang 2 (Kanal 1). Ist dieses Modul bereits mit diesem Gateway verknüpft, hebt eine erfolgreiche neue Verknüpfung sie auf: Führen Sie pro Ausgang nur einen aktivierten Zyklus und eine lokale Sequenz aus. Home Assistant aktiviert einen zeitlich begrenzten Listener, antwortet nur auf eine passende UTE-Anfrage und verlangt vor dem Speichern eine D2-Statusantwort des gewählten Ausgangs. Das EEP stammt aus dem empfangenen Telegramm und wird nicht geraten. Ein Profil, das Energie oder Leistung auf Abfrage meldet (NodOn ASP-2-1-01), erhält außerdem seine Leistungs- und Energiesensoren am selben Gerät.",
         "data": {
           "name": "Name",
           "qr_code": "Modul-EURID oder Inbetriebnahme-Etikett",
@@ -443,10 +443,12 @@
             "name": "Gerätename",
             "row": "Zeile, deren Profil deklariert werden soll",
             "catalog_product": "Produkt (optional)",
-            "manual_eep": "EEP-Profil (optional)"
+            "manual_eep": "EEP-Profil (optional)",
+            "enable_metering": "Verbrauchsmessung aktivieren (Leistungs- und Energiesensoren)"
           },
           "data_description": {
-            "catalog_product": "Es werden nur Produkte mit einem nutzbaren Decoder für den Typ dieser Zeile aufgeführt. Lassen Sie Benutzerdefiniert stehen, um das EEP selbst einzugeben, oder lassen Sie das EEP leer, um nur umzubenennen."
+            "catalog_product": "Es werden nur Produkte mit einem nutzbaren Decoder für den Typ dieser Zeile aufgeführt. Lassen Sie Benutzerdefiniert stehen, um das EEP selbst einzugeben, oder lassen Sie das EEP leer, um nur umzubenennen.",
+            "enable_metering": "Wird angeboten, wenn das deklarierte D2-01-Profil des Geräts Energie oder Leistung auf Abfrage meldet (zum Beispiel die NodOn ASP-2-1-01) und es diese Sensoren noch nicht hat. Fügt diesem Gerät eine Leistungs-/Energiesensor-Zeile hinzu; der vorhandene Schalter behält Entität, Unique-ID und Namen. Messwerte kommen, wenn die Schaltfläche „Status aktualisieren“ gedrückt wird: Die Steckdose sendet sie nie von sich aus."
           }
         }
       },

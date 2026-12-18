@@ -265,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Associate a module through its UTE request (Ubiwizz, NodOn ASP)",
-        "description": "Enter the exact module EURID and select the output: Ubiwizz UBID1507C output 1 or 2; NodOn ASP-2-1-01 (metering) output 1 (channel 0); NodOn ASP-2-1-00 (no metering) output 2 (channel 1). If this module is already associated with this gateway, a successful new association will disassociate it: run only one armed cycle and one local sequence per output. Home Assistant arms a time-limited listener, answers only a matching UTE request, then requires a D2 status response from the selected output before saving anything. The EEP is taken from the received telegram, not guessed.",
+        "description": "Enter the exact module EURID and select the output: Ubiwizz UBID1507C output 1 or 2; NodOn ASP-2-1-01 (metering) output 1 (channel 0); NodOn ASP-2-1-00 (no metering) output 2 (channel 1). If this module is already associated with this gateway, a successful new association will disassociate it: run only one armed cycle and one local sequence per output. Home Assistant arms a time-limited listener, answers only a matching UTE request, then requires a D2 status response from the selected output before saving anything. The EEP is taken from the received telegram, not guessed. A profile that reports energy or power on query (NodOn ASP-2-1-01) also gets its power and energy sensors on the same device.",
         "data": {
           "name": "Name",
           "qr_code": "Module EURID or commissioning label",
@@ -443,10 +443,12 @@
             "name": "Device name",
             "row": "Row to declare a profile for",
             "catalog_product": "Product (optional)",
-            "manual_eep": "EEP profile (optional)"
+            "manual_eep": "EEP profile (optional)",
+            "enable_metering": "Enable consumption metering (power and energy sensors)"
           },
           "data_description": {
-            "catalog_product": "Only products with a usable decoder for this row's type are listed. Leave on Custom to type the EEP yourself, or leave the EEP empty to only rename."
+            "catalog_product": "Only products with a usable decoder for this row's type are listed. Leave on Custom to type the EEP yourself, or leave the EEP empty to only rename.",
+            "enable_metering": "Offered when the device's declared D2-01 profile reports energy or power on query (for instance the NodOn ASP-2-1-01) and it has no such sensors yet. Adds one power/energy sensor row to this device; the existing switch keeps its entity, unique ID and name. Readings arrive when the Refresh state button is pressed: the plug never sends them on its own."
           }
         }
       },

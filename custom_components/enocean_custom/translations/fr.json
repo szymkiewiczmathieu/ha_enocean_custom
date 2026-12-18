@@ -265,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Associer un module à partir de sa requête UTE (Ubiwizz, NodOn ASP)",
-        "description": "Saisissez l’EURID exact du module et sélectionnez la sortie : Ubiwizz UBID1507C sortie 1 ou 2 ; NodOn ASP-2-1-01 (avec mesure) sortie 1 (canal 0) ; NodOn ASP-2-1-00 (sans mesure) sortie 2 (canal 1). Si ce module est déjà associé à cette passerelle, une nouvelle association réussie le désassociera : ne lancez qu’un cycle armé et une séquence locale par sortie. Home Assistant arme une écoute limitée dans le temps, répond uniquement à une requête UTE correspondante, puis exige une réponse d’état D2 de la sortie choisie avant toute écriture. L’EEP provient du télégramme reçu, il n’est pas deviné.",
+        "description": "Saisissez l’EURID exact du module et sélectionnez la sortie : Ubiwizz UBID1507C sortie 1 ou 2 ; NodOn ASP-2-1-01 (avec mesure) sortie 1 (canal 0) ; NodOn ASP-2-1-00 (sans mesure) sortie 2 (canal 1). Si ce module est déjà associé à cette passerelle, une nouvelle association réussie le désassociera : ne lancez qu’un cycle armé et une séquence locale par sortie. Home Assistant arme une écoute limitée dans le temps, répond uniquement à une requête UTE correspondante, puis exige une réponse d’état D2 de la sortie choisie avant toute écriture. L’EEP provient du télégramme reçu, il n’est pas deviné. Un profil qui rapporte l’énergie ou la puissance sur requête (NodOn ASP-2-1-01) reçoit aussi ses capteurs de puissance et d’énergie sur le même appareil.",
         "data": {
           "name": "Nom",
           "qr_code": "EURID du module ou étiquette de commissioning",
@@ -443,10 +443,12 @@
             "name": "Nom de l'appareil",
             "row": "Ligne dont déclarer le profil",
             "catalog_product": "Produit (optionnel)",
-            "manual_eep": "Profil EEP (optionnel)"
+            "manual_eep": "Profil EEP (optionnel)",
+            "enable_metering": "Activer la mesure de consommation (capteurs de puissance et d’énergie)"
           },
           "data_description": {
-            "catalog_product": "Seuls les produits disposant d'un décodeur utilisable pour le type de cette ligne sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même, ou laissez l'EEP vide pour seulement renommer."
+            "catalog_product": "Seuls les produits disposant d'un décodeur utilisable pour le type de cette ligne sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même, ou laissez l'EEP vide pour seulement renommer.",
+            "enable_metering": "Proposé lorsque le profil D2-01 déclaré de l’appareil rapporte l’énergie ou la puissance sur requête (par exemple la NodOn ASP-2-1-01) et qu’il n’a pas encore ces capteurs. Ajoute une ligne capteur puissance/énergie à cet appareil ; l’interrupteur existant conserve son entité, son unique ID et son nom. Les mesures arrivent lorsque le bouton Actualiser l’état est pressé : la prise ne les envoie jamais d’elle-même."
           }
         }
       },

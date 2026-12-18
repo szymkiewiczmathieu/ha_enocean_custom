@@ -335,6 +335,57 @@ class PairingWizardTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(entry.options[CONF_UI_DEVICES], [])
 
+    async def _pair_new_relay_declaring(self, eep):
+        """Pair a new relay whose captured metadata declares ``eep``; return rows."""
+        flow, entry = await self._new_relay()
+        flow._pairing_device[CONF_RADIO_METADATA]["eep"] = eep
+        await self._start(flow)
+        entry.runtime_data.callbacks[0](True)
+        async_dispatcher_send(self.hass, SIGNAL_RECEIVE_MESSAGE, self._status())
+        await flow._pairing_task
+        await flow.async_step_pair_actuator_progress()
+        result = await flow.async_step_pair_relay_success({})
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [], "one write, at the end")
+        return result["data"][CONF_UI_DEVICES]
+
+    async def test_confirmed_metering_relay_also_gets_its_sensor_row(self):
+        """2.19: a paired D2-01 TYPE that reports on query brings its meter row.
+
+        D2-01-08 reports energy and power on query (EEP 2.6.7 pp. 131-132);
+        both rows leave in the same options write.
+        """
+        rows = await self._pair_new_relay_declaring("D2-01-08")
+        self.assertEqual([row["platform"] for row in rows], ["switch", "sensor"])
+        switch, meter = rows
+        self.assertEqual(meter["device_class"], "powersensor")
+        self.assertEqual(meter["id"], switch["id"])
+        self.assertEqual(meter["name"], switch["name"])
+        self.assertEqual(meter["channel"], switch["channel"])
+        self.assertEqual(meter[CONF_RADIO_METADATA], switch[CONF_RADIO_METADATA])
+
+    async def test_confirmed_relay_without_metering_keeps_a_single_row(self):
+        for eep in ("D2-01-12", "D2-01-01", None):
+            with self.subTest(eep=eep):
+                flow, entry = await self._new_relay()
+                if eep is not None:
+                    flow._pairing_device[CONF_RADIO_METADATA]["eep"] = eep
+                await self._start(flow)
+                entry.runtime_data.callbacks[0](True)
+                async_dispatcher_send(self.hass, SIGNAL_RECEIVE_MESSAGE, self._status())
+                await flow._pairing_task
+                await flow.async_step_pair_actuator_progress()
+                result = await flow.async_step_pair_relay_success({})
+                rows = result["data"][CONF_UI_DEVICES]
+                self.assertEqual([row["platform"] for row in rows], ["switch"])
+
+    async def test_unconfirmed_metering_relay_kept_after_timeout_gets_no_sensor(self):
+        """Keeping a row the relay never answered proves nothing: switch only."""
+        flow, _entry = await self._new_relay()
+        flow._pairing_device[CONF_RADIO_METADATA]["eep"] = "D2-01-08"
+        result = await flow.async_step_pair_actuator_failure({"failure_action": "keep"})
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual([row["platform"] for row in rows], ["switch"])
+
     async def test_existing_commission_rejects_incompatible_or_unbound_rows(self):
         eligible = self._row()
         invalid_channel = self._row(channel=2, name="Out of range")

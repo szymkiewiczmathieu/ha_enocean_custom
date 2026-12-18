@@ -265,7 +265,7 @@
       },
       "ute_discover": {
         "title": "Een module koppelen via haar UTE-verzoek (Ubiwizz, NodOn ASP)",
-        "description": "Voer de exacte EURID van de module in en kies de uitgang: Ubiwizz UBID1507C uitgang 1 of 2; NodOn ASP-2-1-01 (met meting) uitgang 1 (kanaal 0); NodOn ASP-2-1-00 (zonder meting) uitgang 2 (kanaal 1). Als deze module al aan deze gateway is gekoppeld, verbreekt een geslaagde nieuwe koppeling die koppeling: voer per uitgang slechts één geactiveerde cyclus en één lokale reeks uit. Home Assistant activeert een tijdbegrensde listener, antwoordt alleen op een passend UTE-verzoek en vereist vóór het opslaan een D2-statusantwoord van de gekozen uitgang. Het EEP komt uit het ontvangen telegram en wordt niet geraden.",
+        "description": "Voer de exacte EURID van de module in en kies de uitgang: Ubiwizz UBID1507C uitgang 1 of 2; NodOn ASP-2-1-01 (met meting) uitgang 1 (kanaal 0); NodOn ASP-2-1-00 (zonder meting) uitgang 2 (kanaal 1). Als deze module al aan deze gateway is gekoppeld, verbreekt een geslaagde nieuwe koppeling die koppeling: voer per uitgang slechts één geactiveerde cyclus en één lokale reeks uit. Home Assistant activeert een tijdbegrensde listener, antwoordt alleen op een passend UTE-verzoek en vereist vóór het opslaan een D2-statusantwoord van de gekozen uitgang. Het EEP komt uit het ontvangen telegram en wordt niet geraden. Een profiel dat energie of vermogen op verzoek rapporteert (NodOn ASP-2-1-01) krijgt ook zijn vermogens- en energiesensoren op hetzelfde apparaat.",
         "data": {
           "name": "Naam",
           "qr_code": "Module-EURID of inbedrijfstellingslabel",
@@ -443,10 +443,12 @@
             "name": "Apparaatnaam",
             "row": "Rij waarvoor een profiel wordt gedeclareerd",
             "catalog_product": "Product (optioneel)",
-            "manual_eep": "EEP-profiel (optioneel)"
+            "manual_eep": "EEP-profiel (optioneel)",
+            "enable_metering": "Verbruiksmeting inschakelen (vermogens- en energiesensoren)"
           },
           "data_description": {
-            "catalog_product": "Alleen producten met een bruikbare decoder voor het type van deze rij worden getoond. Laat op Aangepast staan om het EEP zelf in te typen, of laat het EEP leeg om alleen te hernoemen."
+            "catalog_product": "Alleen producten met een bruikbare decoder voor het type van deze rij worden getoond. Laat op Aangepast staan om het EEP zelf in te typen, of laat het EEP leeg om alleen te hernoemen.",
+            "enable_metering": "Aangeboden wanneer het gedeclareerde D2-01-profiel van het apparaat energie of vermogen op verzoek rapporteert (bijvoorbeeld de NodOn ASP-2-1-01) en het die sensoren nog niet heeft. Voegt één vermogens-/energiesensorrij aan dit apparaat toe; de bestaande schakelaar behoudt zijn entiteit, unieke ID en naam. Metingen komen binnen wanneer op de knop Status vernieuwen wordt gedrukt: de stekker verzendt ze nooit uit zichzelf."
           }
         }
       },

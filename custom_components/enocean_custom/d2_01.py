@@ -50,13 +50,18 @@ from typing import Any, Final
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import DATA_ENOCEAN, LOGGER, SIGNAL_RECEIVE_MESSAGE
+from .const import DATA_ENOCEAN, DOMAIN, LOGGER, SIGNAL_RECEIVE_MESSAGE
 from .enocean_library.protocol.constants import PACKET, RORG
 from .enocean_library.protocol.d2 import parse_d2_01_actuator_status
 from .enocean_library.protocol.packet import Packet as ESP3Packet
 from .enocean_library.utils import combine_hex
 from .entity import build_radio_optional, get_gateway_base_id
-from .identity import SENSOR_DEFAULT_DEVICE_CLASS
+from .identity import (
+    SENSOR_DEFAULT_DEVICE_CLASS,
+    additive_ui_device_entity_identities,
+    ui_device_entity_identities,
+)
+from .schema import UI_DEVICE_SCHEMA
 
 # Entry option: query every D2-01 actuator once after start-up. Off by default:
 # no D2-01 frame is ever transmitted without a user action unless it is set.
@@ -172,6 +177,19 @@ class D201Target:
         return combine_hex(list(self.dev_id))
 
 
+def is_measurement_row(row: Mapping[str, Any]) -> bool:
+    """Return whether a row is the power/energy sensor row of its sender.
+
+    That ``sensor`` row with the default ``powersensor`` device class is the
+    one that receives D2-01 CMD 0x7 measurement responses (and A5-12-01
+    reports); it is the companion of the switch row on the same sender.
+    """
+    return (
+        row.get("platform") == "sensor"
+        and row.get("device_class") == SENSOR_DEFAULT_DEVICE_CLASS
+    )
+
+
 def d2_01_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
     """Return the D2-01 actuator channels of a group of rows, deduplicated.
 
@@ -185,10 +203,7 @@ def d2_01_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
     """
     rows = list(rows)
     metering_senders = {
-        combine_hex(row["id"])
-        for row in rows
-        if row.get("platform") == "sensor"
-        and row.get("device_class") == SENSOR_DEFAULT_DEVICE_CLASS
+        combine_hex(row["id"]) for row in rows if is_measurement_row(row)
     }
     targets: list[D201Target] = []
     seen: set[tuple[int, int]] = set()
@@ -215,6 +230,96 @@ def d2_01_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
             )
         )
     return targets
+
+
+def measurement_companion_rows(
+    device: Mapping[str, Any], existing_rows: Iterable[Mapping[str, Any]]
+) -> list[dict]:
+    """Return the power/energy sensor row a metering actuator needs.
+
+    Empty unless ``device`` is a ``switch`` row driven with directed D2-01
+    commands (``switch_type`` default) whose declared D2-01 TYPE reports energy
+    or power on query (capability table, EEP 2.6.7 pp. 131-132: D2-01-0B does,
+    D2-01-0A and the Ubiwizz D2-01-12 do not) and no ``powersensor`` sensor
+    row exists yet for that sender among ``existing_rows``. The companion
+    mirrors the switch row's identity -- same sender, channel, name and radio
+    metadata -- so its two sensors (``{sender}-powersensor`` and
+    ``{sender}-energy``) join the same device.
+
+    The caller decides when the row is wanted (an association that just
+    succeeded, or the operator ticking the box in the device's reconfigure
+    form) and persists it next to the switch row through the path it uses for
+    every row; the update listener then keeps ``ui_devices`` and the device
+    subentry equal.
+    """
+    if (
+        device.get("platform") != "switch"
+        or (device.get("switch_type") or "default") != "default"
+        or not isinstance(device.get("id"), list)
+    ):
+        return []
+    metadata = device.get("radio_metadata") or {}
+    energy, power = measurement_queries(metadata.get("eep"))
+    if not (energy or power):
+        return []
+    sender = combine_hex(device["id"])
+    for row in existing_rows:
+        if (
+            is_measurement_row(row)
+            and isinstance(row.get("id"), list)
+            and combine_hex(row["id"]) == sender
+        ):
+            return []
+    return [
+        UI_DEVICE_SCHEMA(
+            {
+                "id": list(device["id"]),
+                "platform": "sensor",
+                "name": device["name"],
+                "channel": device.get("channel", 0),
+                "device_class": SENSOR_DEFAULT_DEVICE_CLASS,
+                "radio_metadata": dict(metadata),
+            }
+        )
+    ]
+
+
+def measurement_row_collides(
+    row: Mapping[str, Any],
+    other_rows: Iterable[Mapping[str, Any]],
+    registry: Any,
+    entry_id: str,
+) -> bool:
+    """Return whether a measurement row cannot be added next to its switch.
+
+    An entity another row already creates is a collision, and so is one
+    registered outside this config entry (a YAML platform). An entity this
+    entry registered and that no row creates any more is not: it is what an
+    earlier measurement row of the same sender left behind (its identities
+    start with the sender), and the new row re-attaches it with its
+    ``entity_id``, name and history instead of leaving it orphaned.
+    """
+    claimed = {
+        identity
+        for existing in other_rows
+        for identity in (
+            *ui_device_entity_identities(existing),
+            *additive_ui_device_entity_identities(existing),
+        )
+    }
+    for platform, unique_id in (
+        *ui_device_entity_identities(row),
+        *additive_ui_device_entity_identities(row),
+    ):
+        if (platform, unique_id) in claimed:
+            return True
+        entity_id = registry.async_get_entity_id(platform, DOMAIN, unique_id)
+        if entity_id is None:
+            continue
+        registered = registry.async_get(entity_id)
+        if registered is None or registered.config_entry_id != entry_id:
+            return True
+    return False
 
 
 def build_ubiwizz_repeater_command(

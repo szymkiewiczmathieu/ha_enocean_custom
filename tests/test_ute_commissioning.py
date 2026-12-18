@@ -47,6 +47,7 @@ try:
         UTETeachInPacket,
     )
     from custom_components.enocean_custom.enocean_library.utils import combine_hex
+    from custom_components.enocean_custom.identity import ui_device_entity_identities
     from custom_components.enocean_custom.learn import get_learn_manager
     from custom_components.enocean_custom.nodon import NODON_ASP_OUTPUT_CHANNELS
     from custom_components.enocean_custom.schema import (
@@ -1326,6 +1327,213 @@ class NodOnAspUteTests(UteFlowHarness):
             options_flow.UTE_ASSOCIATION_EEPS,
             ("D2-01-08", "D2-01-12", "D2-01-0A", "D2-01-0B"),
         )
+
+    async def test_metering_plug_association_also_creates_its_sensor_row(self):
+        """One options write holds the switch row and its powersensor row.
+
+        The listener in ``__init__`` builds the device subentry from
+        ``ui_devices``; writing both rows together is what keeps the sensor
+        row in the subentry when a later association rewrites the list.
+        """
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        self.module_sends(self.plug_request(0x0B))
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual([row["platform"] for row in rows], ["switch", "sensor"])
+        switch, sensor = rows
+        self.assertEqual(sensor["device_class"], "powersensor")
+        self.assertEqual(sensor["id"], TARGET_ID)
+        self.assertEqual(sensor["name"], switch["name"])
+        self.assertEqual(sensor["channel"], switch["channel"])
+        self.assertEqual(sensor["radio_metadata"], switch["radio_metadata"])
+        self.assertEqual(sensor, UI_DEVICE_SCHEMA(dict(sensor)))
+        self.assertEqual(
+            ui_device_entity_identities(sensor),
+            (
+                ("sensor", f"{combine_hex(TARGET_ID)}-powersensor"),
+                ("sensor", f"{combine_hex(TARGET_ID)}-energy"),
+            ),
+        )
+        # Only the CMD 0x3 verification was transmitted: no CMD 0x6 yet.
+        self.assertEqual(
+            [packet.data[:2] for packet in dongle.sent[1:]], [[RORG.VLD, 0x03]]
+        )
+
+    async def test_no_metering_plug_and_ubiwizz_get_no_sensor_row(self):
+        for eep_type, channel, request in (
+            (0x0A, 1, self.plug_request(0x0A)),
+            (0x12, 0, ute_request(eep_type=0x12)),
+        ):
+            with self.subTest(eep_type=eep_type):
+                flow, _dongle = self.new_flow()
+                await self.arm(flow, channel=channel)
+                self.module_sends(request)
+                result = await self.finish(flow)
+                self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+                rows = result["data"][CONF_UI_DEVICES]
+                self.assertEqual([row["platform"] for row in rows], ["switch"])
+
+    async def test_existing_sensors_of_the_plug_are_never_duplicated(self):
+        """The live plug shape (switch + meter rows) retries with options unchanged.
+
+        The meter row stands on the same sender and channel as the switch row
+        it belongs to; it is the switch's companion, not a competing identity,
+        so the consented retry is still offered and nothing is rewritten.
+        """
+        switch = exact_ute_row(channel=0)
+        switch["radio_metadata"]["eep"] = "D2-01-0B"
+        meter = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "sensor",
+                "name": "Existing relay",
+                "channel": 0,
+                "device_class": "powersensor",
+                "radio_metadata": dict(switch["radio_metadata"]),
+            }
+        )
+        flow, dongle = self.new_flow(devices=[switch, meter])
+        await self.arm(flow, channel=0)
+        self.assertTrue(flow._ute_discovery_retrying)
+        self.module_sends(self.plug_request(0x0B))
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(result["data"][CONF_UI_DEVICES], [switch, meter])
+        self.assertEqual(
+            [packet.data[:2] for packet in dongle.sent],
+            [[RORG.UTE, 0x91], [RORG.VLD, 0x03]],
+        )
+
+    async def test_sensor_entities_of_another_owner_keep_the_row_out(self):
+        """A ``-powersensor`` entity registered outside this entry (YAML).
+
+        The companion is dropped with a warning; the association itself still
+        succeeds with the switch row alone.
+        """
+        er.async_get(self.hass).async_get_or_create(
+            "sensor",
+            DOMAIN,
+            f"{combine_hex(TARGET_ID)}-powersensor",
+            suggested_object_id="plug_power",
+        )
+        flow, _dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        with self.assertLogs(
+            "custom_components.enocean_custom", level="WARNING"
+        ) as logs:
+            self.module_sends(self.plug_request(0x0B))
+            result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual([row["platform"] for row in rows], ["switch"])
+        self.assertIn("measurement row was not added", "\n".join(logs.output))
+
+    async def test_sensor_entities_this_entry_left_behind_are_reattached(self):
+        """Registry entries without a row (a row lost before 2.19) do not block.
+
+        They belong to this very config entry and no row creates them any
+        more: the new measurement row takes them back.
+        """
+        flow, _dongle = self.new_flow()
+        registry = er.async_get(self.hass)
+        for key in ("powersensor", "energy"):
+            registry.async_get_or_create(
+                "sensor",
+                DOMAIN,
+                f"{combine_hex(TARGET_ID)}-{key}",
+                config_entry=flow.config_entry,
+            )
+        await self.arm(flow, channel=0)
+        self.module_sends(self.plug_request(0x0B))
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual([row["platform"] for row in rows], ["switch", "sensor"])
+
+    async def test_only_association_paths_ask_for_the_sensor_row(self):
+        """The shared "add a row" helper adds the meter row on request only.
+
+        The plain add forms (learn window, QR code) call it without the flag:
+        they associate nothing, so a declared D2-01-0B stays a single row
+        there and the device's reconfigure form offers the sensors instead.
+        """
+        switch = exact_ute_row(channel=0)
+        switch["radio_metadata"]["eep"] = "D2-01-0B"
+        flow, dongle = self.new_flow()
+        plain = flow._options_with_added_device(switch)
+        self.assertEqual(
+            [row["platform"] for row in plain[CONF_UI_DEVICES]], ["switch"]
+        )
+        associated = flow._options_with_added_device(switch, with_measurement=True)
+        self.assertEqual(
+            [row["platform"] for row in associated[CONF_UI_DEVICES]],
+            ["switch", "sensor"],
+        )
+        self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [], "pure")
+        self.assertEqual(dongle.sent, [])
+        flow.async_remove()
+
+    async def test_other_rows_on_the_output_still_collide(self):
+        """Only a switch row's own meter row is tolerated on its output."""
+        meter_only = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "sensor",
+                "name": "Meter alone",
+                "channel": 0,
+                "device_class": "powersensor",
+            }
+        )
+        light = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "light",
+                "name": "Other type",
+                "channel": 0,
+                "sender_id": BASE_ID,
+            }
+        )
+        switch = exact_ute_row(channel=0)
+        switch["radio_metadata"]["eep"] = "D2-01-0B"
+        for devices in ([meter_only], [switch, light], [switch, meter_only, light]):
+            with self.subTest(platforms=[row["platform"] for row in devices]):
+                flow, _dongle = self.new_flow(devices=devices)
+                result = await flow.async_step_ute_discover(
+                    {"name": "Other", "qr_code": TARGET_LABEL, "channel": 0}
+                )
+                self.assertEqual(result["type"], FlowResultType.ABORT)
+                self.assertEqual(result["reason"], "ute_discovery_collision")
+                flow.async_remove()
+
+    async def test_conversion_of_an_unproven_row_adds_the_sensor_row(self):
+        """An ``RPS`` placeholder converted by the plug's request gains the meter."""
+        placeholder = UI_DEVICE_SCHEMA(
+            {
+                "id": TARGET_ID,
+                "platform": "switch",
+                "name": "Old plug",
+                "channel": 0,
+                "switch_type": "RPS",
+            }
+        )
+        flow, _dongle = self.new_flow(devices=[placeholder])
+        result = await flow.async_step_ute_discover(
+            {"name": "Ignored", "qr_code": TARGET_LABEL, "channel": "0"}
+        )
+        self.assertEqual(result["step_id"], "ute_discover_convert_confirm")
+        await self.arm(flow, channel=0)
+        self.module_sends(self.plug_request(0x0B))
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        rows = result["data"][CONF_UI_DEVICES]
+        self.assertEqual([row["platform"] for row in rows], ["switch", "sensor"])
+        self.assertEqual(rows[0]["name"], "Old plug")
+        self.assertEqual(rows[0]["switch_type"], "default")
+        self.assertEqual(rows[1]["name"], "Old plug")
+        self.assertEqual(rows[1]["device_class"], "powersensor")
+        self.assertEqual(rows[1]["radio_metadata"]["eep"], "D2-01-0B")
 
 
 if __name__ == "__main__":

@@ -310,6 +310,86 @@ class SubentryLifecycleTests(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    async def test_start_up_mirrors_a_row_only_the_subentry_holds(self):
+        """2.19: the row survives the next options-flow write.
+
+        Before, the mirror stayed behind and the listener rebuilt the subentry
+        from it at the first options write: the row vanished.
+        """
+        switch = _row(SENDER, 0, "Plug")
+        meter = _row(SENDER, 0, "Plug", platform="sensor", device_class="powersensor")
+        entry = self._entry(
+            [switch], subentries=[build_device_subentry([switch, meter])]
+        )
+        await self._setup(entry)
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [switch, meter])
+        self.assertEqual(
+            subentry_rows(subentries_by_sender(entry)[0x058F2233]), [switch, meter]
+        )
+        # Exactly what a guided options flow does when it adds another device.
+        other = _row(OTHER, name="Other relay")
+        self.hass.config_entries.async_update_entry(
+            entry,
+            options={
+                **entry.options,
+                CONF_UI_DEVICES: [*entry.options[CONF_UI_DEVICES], other],
+            },
+        )
+        await self.hass.async_block_till_done()
+        by_sender = subentries_by_sender(entry)
+        self.assertEqual(subentry_rows(by_sender[0x058F2233]), [switch, meter])
+        self.assertEqual(subentry_rows(by_sender[0x058F2234]), [other])
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [switch, meter, other])
+        self.reloads.assert_not_awaited()
+
+    async def test_start_up_adopts_a_row_only_the_options_hold(self):
+        """A second output written by a release that only knows ``ui_devices``."""
+        first = _row(SENDER, 0, "Stairs")
+        second = _row(SENDER, 1, "Stairs bottom")
+        entry = self._entry(
+            [first, second], subentries=[build_device_subentry([first])]
+        )
+        await self._setup(entry)
+        self.assertEqual(
+            subentry_rows(subentries_by_sender(entry)[0x058F2233]), [first, second]
+        )
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [first, second])
+        self.assertEqual(len(device_subentries(entry)), 1)
+
+    async def test_start_up_keeps_one_row_per_identity_the_subentry_version(self):
+        in_subentry = _row(SENDER, 0, "Current name")
+        in_options = _row(SENDER, 0, "Stale name")
+        entry = self._entry(
+            [in_options], subentries=[build_device_subentry([in_subentry])]
+        )
+        await self._setup(entry)
+        self.assertEqual(
+            subentry_rows(subentries_by_sender(entry)[0x058F2233]), [in_subentry]
+        )
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [in_subentry])
+
+    async def test_start_up_writes_nothing_when_the_stores_agree(self):
+        """Raw rows of an old release equal their validated subentry copy."""
+        raw = {
+            "id": SENDER,
+            "platform": "switch",
+            "name": "Raw row",
+            "channel": 0,
+            "switch_type": "default",
+        }
+        malformed = {"platform": "switch", "name": "no id"}
+        entry = self._entry(
+            [raw, malformed],
+            subentries=[build_device_subentry([UI_DEVICE_SCHEMA(dict(raw))])],
+        )
+        options_before = entry.options
+        subentries_before = dict(entry.subentries)
+        with self.assertNoLogs("custom_components.enocean_custom", level="INFO"):
+            await self._setup(entry)
+        self.assertIs(entry.options, options_before, "no options write at all")
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [raw, malformed])
+        self.assertEqual(dict(entry.subentries), subentries_before)
+
     async def test_hand_edited_subentry_rows_of_another_sender_are_ignored(self):
         row = _row(SENDER)
         subentry = build_device_subentry([row])

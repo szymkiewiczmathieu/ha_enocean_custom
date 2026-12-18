@@ -40,6 +40,7 @@ from .d2_01 import (
 from .device_rows import (
     SUBENTRY_ROWS,
     async_adopt_rows,
+    async_align_stores,
     async_sync_mirror,
     configured_rows,
     device_subentries,
@@ -195,6 +196,20 @@ async def async_setup_entry(
     # ``.storage``, get their subentry before any platform reads the entry.
     # Idempotent: right after the minor-3 migration there is nothing to do.
     async_adopt_legacy_rows(hass, entry)
+    # The subentries own their rows; ``ui_devices`` mirrors them. Stores that
+    # differ at start-up (a hand edit of ``.storage``, a row written by an
+    # older release) are aligned before anything reads them: otherwise the
+    # next options-flow write rebuilds the subentries from the list and drops
+    # whatever only they held. No row is dropped; agreeing stores are not
+    # written at all.
+    adopted, mirrored = async_align_stores(hass, entry)
+    if adopted or mirrored:
+        LOGGER.info(
+            "Aligned the device subentries and the ui_devices mirror at start-up: "
+            "%d row(s) added to a subentry, mirror %s",
+            adopted,
+            "rewritten" if mirrored else "unchanged",
+        )
     async_remove_stale_devices(hass, entry)
     await gateway.async_setup()
     async_setup_entry_panel(hass, entry, gateway)
