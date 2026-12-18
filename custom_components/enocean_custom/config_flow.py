@@ -16,7 +16,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     ConfigSubentryFlow,
 )
-from homeassistant.const import ATTR_MANUFACTURER, CONF_DEVICE, CONF_NAME
+from homeassistant.const import CONF_DEVICE, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.selector import (
@@ -90,7 +90,9 @@ class EnOceanFlowHandler(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="usb_confirm",
             description_placeholders={
-                ATTR_MANUFACTURER: MANUFACTURER,
+                # Plain key: homeassistant.const.ATTR_MANUFACTURER is deprecated
+                # since HA 2026.12 and removed in 2027.12.
+                "manufacturer": MANUFACTURER,
                 CONF_DEVICE: self.data.get(CONF_DEVICE, ""),
             },
         )

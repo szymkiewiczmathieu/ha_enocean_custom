@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.18.1 - 2026-12-18
+
+### Fixes
+
+- **No more deprecation warning on Home Assistant 2026.12.** The USB discovery
+  step imported `ATTR_MANUFACTURER` from `homeassistant.const`, a constant
+  Home Assistant deprecated in 2026.12 and will remove in 2027.12; every
+  start logged a warning asking to report it to the author, and the
+  integration would have failed to load once the constant is gone. The step
+  now uses the plain `manufacturer` placeholder key, so the confirmation text
+  is unchanged. A test now fails if the integration imports any name that
+  Home Assistant has marked deprecated in the modules it uses.
+
 ## 2.18.0 - 2026-12-18
 
 ### Features
