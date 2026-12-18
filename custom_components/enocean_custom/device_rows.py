@@ -39,6 +39,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import DOMAIN, LOGGER, SIGNAL_SUBENTRY_SETUP, SUBENTRY_TYPE_DEVICE
 from .enocean_library.utils import combine_hex
+from .identity import device_names_by_sender
 from .schema import CONF_UI_DEVICES, valid_ui_devices
 
 # The one key of a device subentry's data.
@@ -404,17 +405,43 @@ def async_sync_mirror(
     return True
 
 
+def assign_device_names(entities: Iterable[Any], rows: Iterable[Mapping]) -> None:
+    """Name every entity's registry device after its sender's first row.
+
+    Home Assistant writes the ``name`` of each entity's ``DeviceInfo`` into
+    the device registry, so with one name per row the device took the name
+    of whichever row registered last: adding a second relay channel renamed
+    the whole module after that channel. The first row (also the subentry
+    title) is the stable device name already used by the device-level
+    diagnostics; an entity whose sender has no row here is left untouched.
+    """
+    names = device_names_by_sender(rows)
+    if not names:
+        return
+    for entity in entities:
+        identifier = getattr(entity, "_device_identifier_id", None)
+        if not isinstance(identifier, (list, tuple)) or len(identifier) != 4:
+            continue
+        name = names.get(combine_hex(list(identifier)))
+        if name is not None and hasattr(entity, "_device_name"):
+            entity._device_name = name
+
+
 def add_entities_for_group(
     async_add_entities: Callable[..., Any],
     entities: list[Any],
     subentry_id: str | None,
+    rows: Iterable[Mapping] | None = None,
 ) -> None:
     """Hand a group's entities to the platform, attached to its subentry.
 
     The legacy group (``None``) is added exactly as every release did, so a
     bare ``list.extend`` callback from the test-suite keeps working; a
-    subentry group is skipped when empty.
+    subentry group is skipped when empty. ``rows`` are the group's rows: the
+    entities' device is named after them (``assign_device_names``).
     """
+    if rows is not None:
+        assign_device_names(entities, rows)
     if subentry_id is None:
         async_add_entities(entities)
     elif entities:
@@ -446,7 +473,9 @@ def async_connect_subentry_setup(
         subentry = device_subentries(entry).get(subentry_id)
         if subentry is None:
             return
-        entities = build(subentry_rows(subentry))
+        rows = subentry_rows(subentry)
+        entities = build(rows)
+        assign_device_names(entities, rows)
         if entities:
             async_add_entities(entities, config_subentry_id=subentry_id)
 

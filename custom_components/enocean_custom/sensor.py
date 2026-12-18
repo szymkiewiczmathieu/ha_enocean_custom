@@ -296,11 +296,12 @@ async def async_setup_entry(
         return _row_entities(rows, settings, hass)
 
     groups = dict(rows_by_subentry(entry))
-    legacy = build(groups.pop(None, []))
+    legacy_rows = groups.pop(None, [])
+    legacy = build(legacy_rows)
     legacy.extend(_gateway_entities(entry))
-    add_entities_for_group(async_add_entities, legacy, None)
+    add_entities_for_group(async_add_entities, legacy, None, legacy_rows)
     for subentry_id, rows in groups.items():
-        add_entities_for_group(async_add_entities, build(rows), subentry_id)
+        add_entities_for_group(async_add_entities, build(rows), subentry_id, rows)
     async_connect_subentry_setup(hass, entry, async_add_entities, build)
 
 

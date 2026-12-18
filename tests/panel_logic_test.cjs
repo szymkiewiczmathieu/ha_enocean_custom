@@ -169,6 +169,66 @@ assert.equal(logic.filterEntries(entries, "attic", "all", NOW).length, 1);
 assert.equal(logic.filterEntries(entries, "a5-02", "all", NOW).length, 1);
 assert.equal(logic.filterEntries(entries, "missing", "all", NOW).length, 0);
 
+// 2.18.0: one card per module, one line per configured row (relay output).
+const twoChannel = {
+  configured: true,
+  available: true,
+  platforms: ["switch"],
+  eep: "D2-01-12",
+  last_seen: NOW - 30000,
+  channels: [
+    { name: "Hall", platform: "switch", channel: 0, entity_id: "switch.hall", state: "on", unit: null },
+    { name: "Hall Canal 2", platform: "switch", channel: 1, entity_id: "switch.hall_2", state: "off", unit: null },
+  ],
+};
+assert.equal(logic.deviceChannels(twoChannel).length, 2);
+assert.deepEqual(logic.deviceChannels({}), []);
+assert.deepEqual(logic.deviceChannels({ channels: [null, "x", { name: "ok" }] }), [{ name: "ok" }]);
+assert.equal(logic.channelLabel(twoChannel.channels[0]), "Channel 1");
+assert.equal(logic.channelLabel(twoChannel.channels[1]), "Channel 2");
+assert.equal(logic.channelLabel({ platform: "binary_sensor", channel: 0 }), null);
+assert.equal(logic.channelLabel({ platform: "switch", channel: null }), null);
+assert.equal(logic.channelLabel({ platform: "switch", channel: true }), null);
+assert.deepEqual(logic.channelStateDisplay(twoChannel, twoChannel.channels[1], NOW), {
+  text: "Off", tone: "neutral", stale: false,
+});
+assert.deepEqual(logic.channelStateDisplay(twoChannel, twoChannel.channels[0], NOW), {
+  text: "On", tone: "good", stale: false,
+});
+assert.equal(
+  logic.channelStateDisplay({ ...twoChannel, available: false }, twoChannel.channels[0], NOW).text,
+  "Unavailable",
+);
+assert.equal(logic.filterEntries([twoChannel], "switch.hall_2", "all", NOW).length, 1);
+assert.equal(logic.filterEntries([twoChannel], "canal 2", "all", NOW).length, 1);
+
+// An actuator that has not transmitted since start-up is expected, not a fault.
+const quietRelay = { configured: true, available: true, platforms: ["switch"], last_seen: null };
+assert.equal(logic.deviceAccent(quietRelay, NOW), "neutral");
+assert.match(logic.silenceNote(quietRelay), /only when an output changes/);
+const quietSensor = { configured: true, available: true, platforms: ["binary_sensor"], last_seen: null };
+assert.equal(logic.deviceAccent(quietSensor, NOW), "critical");
+assert.equal(logic.silenceNote(quietSensor), "Not heard since the integration started.");
+assert.equal(logic.silenceNote({ ...quietRelay, last_seen: NOW - 1000 }), null);
+assert.equal(logic.silenceNote({ configured: false, platforms: [], last_seen: null }), null);
+
+// Section counts: wall rockers (binary_sensor rows) get their own group
+// instead of being filed under sensors while "Switches" held only relays.
+assert.equal(logic.deviceGroup({ configured: true, platforms: ["binary_sensor"], eep: "F6-02-01" }), "rocker");
+assert.equal(
+  logic.deviceGroup({ configured: true, platforms: ["binary_sensor"], eep: null, device_class: null }),
+  "rocker",
+);
+assert.equal(
+  logic.deviceGroup({ configured: true, platforms: ["binary_sensor"], eep: null, device_class: "window" }),
+  "binary_sensor",
+);
+assert.equal(logic.deviceGroup({ configured: true, platforms: ["binary_sensor"], eep: null }), "binary_sensor");
+assert.equal(logic.deviceGroup({ configured: true, platforms: ["binary_sensor"], eep: "D5-00-01" }), "binary_sensor");
+assert.equal(logic.deviceGroup({ configured: true, platforms: ["switch"], eep: "D2-01-12" }), "switch");
+assert.equal(logic.deviceGroup({ configured: true, platforms: ["sensor"], eep: "A5-02-05" }), "binary_sensor");
+assert.equal(logic.deviceGroup({ configured: false, platforms: [] }), "unconfigured");
+
 async function testTelegramStreamUsesConnectionApi() {
   const panel = new Panel();
   panel._render = () => {};

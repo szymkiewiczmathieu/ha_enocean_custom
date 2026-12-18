@@ -223,6 +223,43 @@ def _observation_payload(observation: Any, anonymize: bool) -> dict[str, Any]:
     }
 
 
+def _row_channel(
+    hass: HomeAssistant, registry: er.EntityRegistry, row: dict[str, Any]
+) -> dict[str, Any]:
+    """Describe one configured row: its own entity and that entity's state."""
+    identities = ui_device_entity_identities(row)
+    entity_id = (
+        registry.async_get_entity_id(identities[0][0], DOMAIN, identities[0][1])
+        if identities
+        else None
+    )
+    state = hass.states.get(entity_id) if entity_id is not None else None
+    channel = row.get("channel")
+    return {
+        "name": row["name"],
+        "platform": row["platform"],
+        # Zero-based, exactly as stored; the panel shows it one-based.
+        "channel": (
+            channel
+            if isinstance(channel, int) and not isinstance(channel, bool)
+            else None
+        ),
+        "device_class": row.get("device_class"),
+        "eep": (row.get("radio_metadata") or {}).get("eep"),
+        "entity_id": entity_id,
+        "state": state.state if state is not None else None,
+        "unit": (
+            state.attributes.get("unit_of_measurement") if state is not None else None
+        ),
+    }
+
+
+def _channel_order(channel: dict[str, Any]) -> tuple[int, int]:
+    """Sort relay outputs by channel; rows without one keep their order."""
+    value = channel["channel"]
+    return (0, value) if value is not None else (1, 0)
+
+
 def build_panel_snapshot(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -230,33 +267,38 @@ def build_panel_snapshot(
     *,
     anonymize: bool,
 ) -> dict[str, Any]:
-    """Build the current read-only devices/nearby/gateway view on the HA loop."""
+    """Build the current read-only devices/nearby/gateway view on the HA loop.
+
+    One device per sender. Its radio facts (last seen, packets, RSSI,
+    repeater) belong to the module; ``channels`` lists every configured row
+    of the sender (two relay outputs, a rocker that is also a switch...)
+    with the state of that row's own entity. The top-level ``name``,
+    ``entity_id`` and ``state`` remain those of the first row, unchanged.
+    """
     rows = configured_rows(entry)
     by_sender: dict[int, list[dict[str, Any]]] = {}
     for row in rows:
         by_sender.setdefault(combine_hex(row["id"]), []).append(row)
     inbox = gateway.inbox
+    registry = er.async_get(hass)
     devices: list[dict[str, Any]] = []
     for sender, sender_rows in by_sender.items():
         first = sender_rows[0]
         observation = inbox.get(sender) if inbox is not None else None
-        platform, unique_id = ui_device_entity_identities(first)[0]
-        entity_id = er.async_get(hass).async_get_entity_id(platform, DOMAIN, unique_id)
-        state = hass.states.get(entity_id) if entity_id is not None else None
+        channels = [_row_channel(hass, registry, row) for row in sender_rows]
+        primary = channels[0]
         devices.append(
             {
                 "name": first["name"],
                 "sender": _format_sender(sender, anonymize),
-                "entity_id": entity_id,
-                "state": state.state if state is not None else None,
-                "unit": (
-                    state.attributes.get("unit_of_measurement")
-                    if state is not None
-                    else None
-                ),
+                "entity_id": primary["entity_id"],
+                "state": primary["state"],
+                "unit": primary["unit"],
                 "available": gateway.available,
                 "platforms": sorted({row["platform"] for row in sender_rows}),
-                "eep": (first.get("radio_metadata") or {}).get("eep"),
+                "eep": primary["eep"],
+                "device_class": primary["device_class"],
+                "channels": sorted(channels, key=_channel_order),
                 **(
                     _observation_payload(observation, anonymize)
                     if observation is not None

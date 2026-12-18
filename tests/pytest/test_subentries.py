@@ -281,6 +281,97 @@ async def test_reconfigure_renames_the_device_and_recreates_its_entities(
     assert setup_calls == [entry.entry_id]
 
 
+def _sender_device(hass: HomeAssistant, sender: str) -> dr.DeviceEntry:
+    matches = [
+        device
+        for device in dr.async_get(hass).devices
+        if (DOMAIN, sender) in device.identifiers
+    ]
+    assert len(matches) == 1
+    return matches[0]
+
+
+async def test_adding_a_second_channel_never_renames_the_device(
+    hass: HomeAssistant, fake_dongle, setup_calls
+) -> None:
+    """2.18.0 regression: the device keeps the name of its first row.
+
+    Every entity of a sender reported its own row name as the device name,
+    so the device took the name of the row registered last: adding
+    "Stairs Canal 2" renamed the whole module, and the first channel was then
+    shown as "Stairs Canal 2" while the second read "Stairs Canal 2 Canal 2".
+    """
+    entry = await _load(hass, [_row(SENDER, 0, "Stairs")], minor_version=3)
+    entity_registry = er.async_get(hass)
+    first = entity_registry.async_get_entity_id("switch", DOMAIN, "93266483-0")
+    assert _sender_device(hass, "058F2233").name == "Stairs"
+    first_name = hass.states.get(first).attributes["friendly_name"]
+    assert first_name == "Stairs"
+
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            CONF_UI_DEVICES: [
+                *entry.options[CONF_UI_DEVICES],
+                _row(SENDER, 1, "Stairs Canal 2"),
+            ],
+        },
+    )
+    await hass.async_block_till_done()
+
+    second = entity_registry.async_get_entity_id("switch", DOMAIN, "93266483-1")
+    assert second is not None
+    assert [
+        row["name"] for row in subentry_rows(subentries_by_sender(entry)[0x058F2233])
+    ] == [
+        "Stairs",
+        "Stairs Canal 2",
+    ]
+    device = _sender_device(hass, "058F2233")
+    assert device.name == "Stairs"
+    # Both channels sit on that one device, and neither name repeats a prefix.
+    assert entity_registry.async_get(first).device_id == device.id
+    assert entity_registry.async_get(second).device_id == device.id
+    assert hass.states.get(first).attributes["friendly_name"] == first_name
+    second_name = hass.states.get(second).attributes["friendly_name"]
+    assert second_name == "Stairs Canal 2"
+    assert "Canal 2 Canal 2" not in second_name
+    assert setup_calls == [entry.entry_id]
+
+    # A reload rebuilds every entity: the device name still does not move.
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert _sender_device(hass, "058F2233").name == "Stairs"
+    assert hass.states.get(first).attributes["friendly_name"] == first_name
+    assert hass.states.get(second).attributes["friendly_name"] == second_name
+
+
+async def test_device_name_follows_the_first_stored_row_whatever_its_channel(
+    hass: HomeAssistant, fake_dongle
+) -> None:
+    """A module whose rows were stored channel 1 first is named by that row.
+
+    The live ``Miroir SDB2`` module stores its rows in that order; the
+    device name, the subentry title and the entity that carries the device
+    name must all agree on that same first row, and stay put across reloads.
+    """
+    entry = await _load(
+        hass,
+        [_row(SENDER, 1, "Mirror"), _row(SENDER, 0, "Ceiling"), _row(OTHER, 0, "Hall")],
+        minor_version=2,
+    )
+    subentry = subentries_by_sender(entry)[0x058F2233]
+    assert subentry.title == "Mirror"
+    for _ in range(2):
+        device = _sender_device(hass, "058F2233")
+        assert device.name == "Mirror"
+        assert _sender_device(hass, "058F2234").name == "Hall"
+        assert hass.states.get("switch.mirror").attributes["friendly_name"] == "Mirror"
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+
 async def test_removing_a_device_from_its_page_removes_its_subentry_only(
     hass: HomeAssistant, fake_dongle, setup_calls
 ) -> None:

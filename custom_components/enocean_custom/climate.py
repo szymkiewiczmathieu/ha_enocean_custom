@@ -325,7 +325,7 @@ async def async_setup_entry(
         return _climate_entities(hass, rows)
 
     for subentry_id, rows in rows_by_subentry(entry):
-        add_entities_for_group(async_add_entities, build(rows), subentry_id)
+        add_entities_for_group(async_add_entities, build(rows), subentry_id, rows)
     async_connect_subentry_setup(hass, entry, async_add_entities, build)
     _register_climate_services()
 

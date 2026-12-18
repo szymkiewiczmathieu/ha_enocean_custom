@@ -115,6 +115,11 @@ class EnOceanEntity(Entity):
         self.dev_id = dev_id
         self._device_identifier_id = dev_id
         self.dev_name = dev_name
+        # The name of the registry device this entity attaches to. A sender
+        # with several rows (two relay channels...) is one device, named
+        # after its first row; ``device_rows.assign_device_names`` sets it so
+        # that the device name never depends on which row registers last.
+        self._device_name: str | None = None
         self._attr_available = False
         self._d2_status = None
         self._last_status: str | None = None
@@ -168,9 +173,12 @@ class EnOceanEntity(Entity):
         if not isinstance(identifier, (list, tuple)) or len(identifier) != 4:
             return None
         sender = "".join(f"{byte:02X}" for byte in identifier)
+        # Home Assistant overwrites the device name with the one each entity
+        # reports, so every entity of a sender must report the same name:
+        # the device name, not the name of its own row (2.18.0).
         info: dict[str, Any] = {
             "identifiers": {(DOMAIN, sender)},
-            "name": self.dev_name,
+            "name": getattr(self, "_device_name", None) or self.dev_name,
         }
         if (product := resolve_product(self._radio_metadata)) is not None:
             info["manufacturer"] = product.manufacturer

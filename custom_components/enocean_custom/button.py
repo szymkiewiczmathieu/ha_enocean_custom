@@ -101,7 +101,9 @@ async def async_setup_entry(
 ) -> None:
     """Create every companion button, one batch per device subentry."""
     for subentry_id, rows in rows_by_subentry(entry):
-        add_entities_for_group(async_add_entities, _all_buttons(rows), subentry_id)
+        add_entities_for_group(
+            async_add_entities, _all_buttons(rows), subentry_id, rows
+        )
     async_connect_subentry_setup(hass, entry, async_add_entities, _all_buttons)
 
 

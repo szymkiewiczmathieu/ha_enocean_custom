@@ -32,7 +32,10 @@ from custom_components.enocean_custom.enocean_library.protocol.constants import 
 from custom_components.enocean_custom.enocean_library.protocol.d2 import (
     parse_d2_01_actuator_status,
 )
-from custom_components.enocean_custom.identity import cover_unique_id
+from custom_components.enocean_custom.identity import (
+    cover_unique_id,
+    switch_unique_id,
+)
 from custom_components.enocean_custom.inbox import (
     ADOPTION_TTL_SECONDS,
     DeviceInbox,
@@ -484,6 +487,96 @@ class PanelFixture(unittest.IsolatedAsyncioTestCase):
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, text)
         self.assertNotIn("0F0E0D0C", text.replace("chip_version", ""))
+
+    async def test_two_channel_module_lists_each_channel_with_its_own_state(self):
+        """One card per module, one line per relay output (2.18.0).
+
+        The rows are stored channel 1 first, exactly like the live
+        ``Miroir SDB2`` module: the snapshot sorts them by channel, gives
+        each its own entity and state, and keeps the top-level first-row
+        fields unchanged for older panels.
+        """
+        module = [0x05, 0x8F, 0x17, 0x5A]
+        rows = [
+            UI_DEVICE_SCHEMA(
+                {
+                    "id": module,
+                    "platform": "switch",
+                    "name": "Plafonnier Dégagement Canal 2",
+                    "channel": 1,
+                    "radio_metadata": {"eep": "D2-01-12"},
+                }
+            ),
+            UI_DEVICE_SCHEMA(
+                {
+                    "id": module,
+                    "platform": "switch",
+                    "name": "Plafonnier Dégagement",
+                    "channel": 0,
+                    "radio_metadata": {"eep": "D2-01-12"},
+                }
+            ),
+        ]
+        self.hass.config_entries.async_update_entry(
+            self.entry,
+            options={CONF_UI_DEVICES: [*self.entry.options[CONF_UI_DEVICES], *rows]},
+        )
+        registry = er.async_get(self.hass)
+        for channel, object_id, state in (
+            (0, "plafonnier_degagement", "on"),
+            (1, "plafonnier_degagement_canal_2", "off"),
+        ):
+            registry.async_get_or_create(
+                "switch",
+                DOMAIN,
+                switch_unique_id(module, channel),
+                suggested_object_id=object_id,
+            )
+            self.hass.states.async_set(f"switch.{object_id}", state)
+
+        payload = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=False
+        )
+        by_sender = {device["sender"]: device for device in payload["devices"]}
+        self.assertEqual(len(payload["devices"]), 2)
+        device = by_sender["05:8F:17:5A"]
+        # Compatibility: the first stored row still drives the old fields.
+        self.assertEqual(device["name"], "Plafonnier Dégagement Canal 2")
+        self.assertEqual(device["entity_id"], "switch.plafonnier_degagement_canal_2")
+        self.assertEqual(device["state"], "off")
+        self.assertEqual(
+            device["channels"],
+            [
+                {
+                    "name": "Plafonnier Dégagement",
+                    "platform": "switch",
+                    "channel": 0,
+                    "device_class": None,
+                    "eep": "D2-01-12",
+                    "entity_id": "switch.plafonnier_degagement",
+                    "state": "on",
+                    "unit": None,
+                },
+                {
+                    "name": "Plafonnier Dégagement Canal 2",
+                    "platform": "switch",
+                    "channel": 1,
+                    "device_class": None,
+                    "eep": "D2-01-12",
+                    "entity_id": "switch.plafonnier_degagement_canal_2",
+                    "state": "off",
+                    "unit": None,
+                },
+            ],
+        )
+        # Radio facts stay per module: one sender, one observation.
+        self.assertEqual(device["packet_count"], 0)
+        self.assertIsNone(device["last_seen"])
+        # A single-row module exposes exactly one channel line.
+        shutter = by_sender["05:8F:22:33"]
+        self.assertEqual(len(shutter["channels"]), 1)
+        self.assertEqual(shutter["channels"][0]["entity_id"], "cover.bedroom_shutter")
+        self.assertEqual(shutter["channels"][0]["state"], "open")
 
     async def test_registration_and_loader_accept_dependencies(self):
         manifest = await loader.async_get_integration(self.hass, DOMAIN)

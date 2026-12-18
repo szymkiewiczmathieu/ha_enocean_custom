@@ -16,7 +16,8 @@ const SENDER_ID = /^[0-9A-F]{2}(?::[0-9A-F]{2}){3}$/;
 
 const PLATFORM_META = {
   light: { label: "Lights" },
-  switch: { label: "Switches & rockers" },
+  switch: { label: "Switches & relays" },
+  rocker: { label: "Rockers & buttons" },
   cover: { label: "Shutters" },
   binary_sensor: { label: "Sensors & contacts" },
   sensor: { label: "Sensors & contacts" },
@@ -136,6 +137,11 @@ function freshness(value, now = Date.now()) {
 
 function deviceAccent(device, now = Date.now()) {
   if (device.available === false) return "critical";
+  // An actuator that has not transmitted since start-up is normal (it reports
+  // on change only), so it is not flagged red like a silent sensor.
+  if (device.configured && isActuator(device) && parsedTime(device.last_seen) === null) {
+    return "neutral";
+  }
   const tone = freshness(device.last_seen, now).tone;
   return tone === "critical" || tone === "warning" ? tone : "neutral";
 }
@@ -200,7 +206,7 @@ function primaryPlatform(platforms) {
   return "other";
 }
 
-function deviceIcon(platforms, eep) {
+function deviceIcon(platforms, eep, deviceClass) {
   const platform = primaryPlatform(platforms);
   const declared = typeof eep === "string" ? eep.toUpperCase() : "";
   if (["A5-02-", "A5-04-", "A5-10-"].some((prefix) => declared.startsWith(prefix))) {
@@ -215,7 +221,65 @@ function deviceIcon(platforms, eep) {
   if (platform === "climate") return "climate";
   if (platform === "light") return "light";
   if (platform === "switch") return "socket";
+  // A binary_sensor row without a declared profile or device class is the
+  // historical F6-02 rocker decoder (binary_sensor.py). Only an explicit null
+  // from the backend proves "no device class"; an older snapshot omits it.
+  if (platform === "binary_sensor" && !declared && deviceClass === null) return "rocker";
   return "radio";
+}
+
+const ACTUATOR_PLATFORMS = ["switch", "light", "cover"];
+
+// The Devices tab groups cards by what they are. Wall rockers are reported
+// by binary_sensor rows, so grouping by platform alone filed every rocker
+// under sensors while the switch group held only relays.
+function deviceGroup(device) {
+  if (!device.configured) return "unconfigured";
+  const platform = primaryPlatform(device.platforms);
+  if (platform === "binary_sensor" && deviceIcon(device.platforms, device.eep, device.device_class) === "rocker") {
+    return "rocker";
+  }
+  return platform === "sensor" ? "binary_sensor" : platform;
+}
+
+// Every configured row of a module, as listed by the backend (2.18.0).
+function deviceChannels(device) {
+  return Array.isArray(device.channels)
+    ? device.channels.filter((channel) => channel && typeof channel === "object")
+    : [];
+}
+
+// Relay outputs are stored zero-based and shown one-based.
+function channelLabel(channel) {
+  if (!channel || !ACTUATOR_PLATFORMS.includes(channel.platform)) return null;
+  const value = channel.channel;
+  return Number.isInteger(value) && value >= 0 ? `Channel ${value + 1}` : null;
+}
+
+// A channel's state uses the module's availability and radio freshness.
+function channelStateDisplay(device, channel, now = Date.now()) {
+  return stateDisplay({
+    available: device.available,
+    state: channel.state,
+    unit: channel.unit,
+    last_seen: device.last_seen,
+  }, now);
+}
+
+function isActuator(device) {
+  return (Array.isArray(device.platforms) ? device.platforms : [])
+    .some((platform) => ACTUATOR_PLATFORMS.includes(platform));
+}
+
+// The passive inbox lives in memory and starts empty whenever the
+// integration loads, and many actuators transmit only when an output
+// changes: "Never seen" is then expected, not a radio fault.
+function silenceNote(device) {
+  if (!device.configured || parsedTime(device.last_seen) !== null) return null;
+  if (isActuator(device)) {
+    return "Not heard since the integration started. Actuators usually transmit only when an output changes.";
+  }
+  return "Not heard since the integration started.";
 }
 
 function filterEntries(entries, query, filter, now = Date.now()) {
@@ -225,6 +289,7 @@ function filterEntries(entries, query, filter, now = Date.now()) {
     if (filter === "active" && !freshness(entry.last_seen, now).active) return false;
     if (filter === "silent" && !freshness(entry.last_seen, now).silent) return false;
     if (!needle) return true;
+    const channels = deviceChannels(entry);
     const haystack = [
       entry.name,
       entry.sender,
@@ -232,6 +297,7 @@ function filterEntries(entries, query, filter, now = Date.now()) {
       entry.state,
       ...(entry.platforms || []),
       ...(entry.rorgs || []),
+      ...channels.flatMap((channel) => [channel.name, channel.entity_id, channel.state]),
     ].filter((value) => value !== null && value !== undefined).join(" ").toLocaleLowerCase();
     return haystack.includes(needle);
   });
@@ -602,6 +668,32 @@ class EnOceanCustomPanel extends HTMLElement {
     return node("span", text, `badge tone-${tone}${className ? ` ${className}` : ""}`);
   }
 
+  // One line per configured row of a module: its name, its one-based output,
+  // its own entity and the state of that entity. Radio facts stay on the card.
+  _channelList(device, channels) {
+    const list = node("ul", undefined, "channel-list");
+    list.setAttribute("aria-label", `Channels of ${device.name}`);
+    for (const [index, channel] of channels.entries()) {
+      const item = node("li", undefined, "channel-row");
+      const text = node("div", undefined, "channel-text");
+      const label = channelLabel(channel);
+      const name = node("span", channel.name, "channel-name");
+      if (label) text.append(node("span", label, "channel-label"));
+      text.append(name);
+      if (channel.entity_id) text.append(node("code", channel.entity_id, "channel-entity"));
+      const state = channelStateDisplay(device, channel);
+      item.append(text, this._badge(state.text, state.tone, `state-value channel-state${state.stale ? " is-stale" : ""}`));
+      if (channel.entity_id) {
+        const more = this._control("Details", "more-info", "details-button", `more-info:${channel.entity_id}:${index}`);
+        more.dataset.entityId = channel.entity_id;
+        more.setAttribute("aria-label", `Details for ${channel.name}`);
+        item.append(more);
+      }
+      list.append(item);
+    }
+    return list;
+  }
+
   _empty(title, description) {
     const empty = node("section", undefined, "empty-state");
     empty.append(icon("radio", "empty-icon"), node("h3", title), node("p", description));
@@ -732,6 +824,14 @@ class EnOceanCustomPanel extends HTMLElement {
       .eep, .hop-badge, .rorg-badge { font-family: var(--code-font-family, monospace); font-size: 10px; }
       .freshness { border-width: 1px; gap: 6px; }
       .freshness::before { content: ""; width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: currentColor; }
+      .channel-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+      .channel-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--divider-color); border-radius: 8px; }
+      .channel-text { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
+      .channel-label { color: var(--secondary-text-color); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+      .channel-name { font-weight: 550; overflow-wrap: anywhere; }
+      .channel-entity { color: var(--secondary-text-color); font-size: 11px; overflow-wrap: anywhere; }
+      .channel-row button.details-button { min-height: 36px; }
+      .silence-note { margin: 0 0 8px; }
       .device-meta { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: auto; margin-bottom: 9px; color: var(--secondary-text-color); font-size: 12px; }
       .device-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; padding-top: 8px; border-top: 1px solid var(--divider-color); }
       button.details-button { flex: 0 0 auto; min-height: 44px; padding: 8px 4px; border-color: transparent; background: transparent; color: var(--primary-color); box-shadow: none; font-size: 12px; font-weight: 550; text-decoration: underline; text-underline-offset: 3px; }
@@ -1216,14 +1316,15 @@ class EnOceanCustomPanel extends HTMLElement {
 
     const groups = new Map();
     for (const device of entries) {
-      const platform = device.configured ? primaryPlatform(device.platforms) : "unconfigured";
-      const labelKey = platform === "sensor" ? "binary_sensor" : platform;
+      const labelKey = deviceGroup(device);
       if (!groups.has(labelKey)) groups.set(labelKey, []);
       groups.get(labelKey).push(device);
     }
     const sortedGroups = [...groups.entries()].sort((left, right) => {
       const countDifference = right[1].length - left[1].length;
-      return countDifference || PLATFORM_META[left[0]].label.localeCompare(PLATFORM_META[right[0]].label);
+      const leftLabel = (PLATFORM_META[left[0]] || PLATFORM_META.other).label;
+      const rightLabel = (PLATFORM_META[right[0]] || PLATFORM_META.other).label;
+      return countDifference || leftLabel.localeCompare(rightLabel);
     });
     for (const [platform, devices] of sortedGroups) {
       const meta = PLATFORM_META[platform] || PLATFORM_META.other;
@@ -1242,13 +1343,17 @@ class EnOceanCustomPanel extends HTMLElement {
     const card = node("article", undefined, `card device-card accent-${accent}`);
     const heading = node("div", undefined, "device-heading");
     const deviceMark = node("span", undefined, "device-icon");
-    deviceMark.append(icon(device.configured ? deviceIcon(device.platforms, device.eep) : "radio"));
+    deviceMark.append(icon(device.configured ? deviceIcon(device.platforms, device.eep, device.device_class) : "radio"));
     const title = node("div", undefined, "device-title");
     title.append(node("h3", device.name));
     const sender = this._identifier(device.sender);
     if (sender) title.append(sender);
     heading.append(deviceMark, title);
-    if (device.configured) {
+    const channels = device.configured ? deviceChannels(device) : [];
+    const multiChannel = channels.length > 1;
+    if (device.configured && multiChannel) {
+      heading.append(this._badge(`${channels.length} channels`, "neutral", "channel-count"));
+    } else if (device.configured) {
       const state = stateDisplay(device);
       heading.append(this._badge(state.text, state.tone, `state-value${state.stale ? " is-stale" : ""}`));
     } else {
@@ -1265,6 +1370,9 @@ class EnOceanCustomPanel extends HTMLElement {
       for (const rorg of device.rorgs || []) tags.append(this._badge(rorgName(rorg), "neutral", "rorg-badge"));
     }
     card.append(tags);
+    if (multiChannel) card.append(this._channelList(device, channels));
+    const note = silenceNote(device);
+    if (note) card.append(node("p", note, "silence-note muted small"));
     const packetLabel = `${device.packet_count || 0} ${device.packet_count === 1 ? "packet" : "packets"}`;
     const metaLine = node("div", undefined, "device-meta");
     metaLine.append(node("span", packetLabel));
@@ -1272,7 +1380,7 @@ class EnOceanCustomPanel extends HTMLElement {
     card.append(metaLine);
     const footer = node("div", undefined, "device-footer");
     footer.append(this._signal(device.last_rssi_dbm));
-    if (device.entity_id) {
+    if (device.entity_id && !multiChannel) {
       const more = this._control("Details", "more-info", "details-button", `more-info:${device.entity_id}`);
       more.dataset.entityId = device.entity_id;
       more.setAttribute("aria-label", `Details for ${device.name}`);
@@ -1489,6 +1597,11 @@ if (typeof module !== "undefined" && module.exports) {
     rorgName,
     primaryPlatform,
     deviceIcon,
+    deviceGroup,
+    deviceChannels,
+    channelLabel,
+    channelStateDisplay,
+    silenceNote,
     filterEntries,
     recordActivitySample,
     activityBuckets,

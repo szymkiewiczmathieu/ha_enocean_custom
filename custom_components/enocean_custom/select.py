@@ -54,7 +54,9 @@ async def async_setup_entry(
 ) -> None:
     """Create additive row selects and, for a real entry, the gateway select."""
     for subentry_id, rows in rows_by_subentry(entry):
-        add_entities_for_group(async_add_entities, _row_selects(rows), subentry_id)
+        add_entities_for_group(
+            async_add_entities, _row_selects(rows), subentry_id, rows
+        )
     async_connect_subentry_setup(hass, entry, async_add_entities, _row_selects)
     gateway = getattr(entry, "runtime_data", None)
     entry_id = getattr(entry, "entry_id", None)

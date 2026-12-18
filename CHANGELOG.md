@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.18.0 - 2026-12-18
+
+### Features
+
+- **Admin panel: one line per channel.** A module configured with several
+  rows, such as the two outputs of a D2-01 relay, showed a single card with
+  the name and state of its first row only, so the second output was
+  invisible. Each card now lists every row of the module with its name, its
+  output as *Channel N* (one-based), its entity and the state of that entity,
+  with its own *Details* button. Last seen, packets, RSSI and repeater hops
+  stay at module level. The panel websocket snapshot adds a `channels` list to
+  each device and keeps every existing field unchanged.
+- **Admin panel: section counts match what the cards are.** Wall rockers
+  configured as binary sensors were counted under *Sensors & contacts*, while
+  the *Switches & rockers* section held only relays. Rockers now have their
+  own *Rockers & buttons* section and relays are listed under *Switches &
+  relays*.
+- **Admin panel: "Never seen" is explained.** The passive inbox lives in
+  memory and starts empty at every start or reload. A configured module that
+  has not transmitted since then now says so on its card, and an actuator is
+  no longer outlined in red for it: most actuators only transmit when an
+  output changes.
+
+### Fixes
+
+- **Adding a second channel no longer renames the module.** Each entity
+  reported its own row name as the name of the shared device, so the device
+  took the name of the row registered last: after adding "Hall Channel 2",
+  the first output was shown as "Hall Channel 2" and the second as "Hall
+  Channel 2 Channel 2". The device is now always named after its first row,
+  which is also its subentry title. A name you set yourself on the device or
+  on an entity is kept as is, and no entity ID, unique ID or state changes.
+
 ## 2.17.0 - 2026-12-13
 
 ### Features

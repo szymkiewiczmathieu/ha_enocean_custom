@@ -9,7 +9,7 @@ and compatible). It provides configuration-entry and YAML setup, guided device
 learning, diagnostics, native rocker triggers, automation blueprints and
 bounded actuator control without cloud services or telemetry.
 
-**Current release:** [v2.17.0](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
+**Current release:** [v2.18.0](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
 
 ![EnOcean admin panel: gateway health, device cards and signal gauges](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
 
@@ -345,9 +345,16 @@ Nothing is sent over the radio and nothing is saved until you submit the form.
 Administrators get an **EnOcean** item in the Home Assistant sidebar. Its four
 views are deliberately local and read-mostly:
 
-- **Devices** lists configured names, entity state, declared profile, last-seen
-  time, packet count, RSSI and repeater hops. *Details* opens the normal Home
-  Assistant entity dialog.
+- **Devices** shows one card per radio module: name, declared profile,
+  last-seen time, packet count, RSSI and repeater hops. A module configured
+  with several rows (the two outputs of a D2-01 relay, for example) lists one
+  line per output with its own name, *Channel N*, entity and state; the radio
+  facts stay on the card because they belong to the module. Cards are grouped
+  into *Lights*, *Switches & relays*, *Rockers & buttons*, *Shutters* and
+  *Sensors & contacts*. A configured module the gateway has not heard since
+  the integration started says so; for an actuator this is expected, because
+  most actuators only transmit when an output changes. *Details* opens the
+  normal Home Assistant entity dialog.
 - **Nearby** shows the existing passive inbox. An unknown sender is only an
   observation: it is not paired, assigned a product or given an inferred EEP.
 - **Telegrams** is stopped by default. *Start live stream* enables an admin

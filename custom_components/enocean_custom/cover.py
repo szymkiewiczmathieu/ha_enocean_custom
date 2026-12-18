@@ -68,7 +68,9 @@ async def async_setup_entry(
 ) -> None:
     """Create covers stored in config subentries, including later additions."""
     for subentry_id, rows in rows_by_subentry(entry):
-        add_entities_for_group(async_add_entities, _cover_entities(rows), subentry_id)
+        add_entities_for_group(
+            async_add_entities, _cover_entities(rows), subentry_id, rows
+        )
     async_connect_subentry_setup(hass, entry, async_add_entities, _cover_entities)
 
 
