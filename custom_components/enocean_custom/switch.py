@@ -44,6 +44,7 @@ from .enocean_library.utils import combine_hex, to_hex_string
 from .entity import EnOceanEntity, build_radio_optional, get_gateway_base_id
 from .identity import device_names_by_sender, row_names_the_device, switch_unique_id
 from .learn import register_known_id
+from .nodon import NODON_ASP_EEP_NO_METERING, valid_nodon_asp_channel
 from .runtime import get_gateway
 from .schema import ENOCEAN_ID, exact_finite_int
 from .ubiwizz import (
@@ -60,7 +61,14 @@ CONF_ACTUATOR_PROFILE = "actuator_profile"
 CONF_CHANNEL, CONF_SWITCH_TYPE = "channel", "switch_type"
 CONF_EEP = "eep"
 DEFAULT_NAME = "EnOcean Switch"
-D2_SINGLE_CHANNEL_EEPS = frozenset(("D2-01-0A",))
+# The NodOn ASP-2-1-00 has one output, reported as I/O channel 1 (field
+# capture, 2026-12-18); rows created before 2.19 hold channel 0. Both stay
+# valid (``nodon.py``); any other channel is refused.
+D2_SINGLE_CHANNEL_EEPS = frozenset((NODON_ASP_EEP_NO_METERING,))
+_ASP_CHANNEL_MESSAGE = (
+    "supports actuator channel 0 or 1 only (the NodOn ASP-2-1-00 reports its "
+    "output as I/O channel 1)"
+)
 
 SWITCH_TYPES = ("default", "RPS")
 
@@ -75,8 +83,8 @@ def _validate_switch_config(config: ConfigType) -> ConfigType:
     channel = config[CONF_CHANNEL]
     if config[CONF_SWITCH_TYPE] == "RPS" and channel not in (0, 1):
         raise vol.Invalid("RPS channel must be 0 or 1")
-    if config.get(CONF_EEP) in D2_SINGLE_CHANNEL_EEPS and channel != 0:
-        raise vol.Invalid("D2-01-0A supports actuator channel 0 only")
+    if not valid_nodon_asp_channel(config.get(CONF_EEP), channel):
+        raise vol.Invalid(f"{config[CONF_EEP]} {_ASP_CHANNEL_MESSAGE}")
     profile = config.get(CONF_ACTUATOR_PROFILE)
     if profile is not None and not valid_ubiwizz_actuator_channel(profile, channel):
         raise vol.Invalid(f"{profile} supports actuator channels 0 and 1 only")
@@ -242,8 +250,8 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
         feedback_check: bool = False,
     ) -> None:
         """Initialize an actuator without claiming an unconfirmed state."""
-        if eep in D2_SINGLE_CHANNEL_EEPS and channel != 0:
-            raise ValueError(f"{eep} supports actuator channel 0 only")
+        if not valid_nodon_asp_channel(eep, channel):
+            raise ValueError(f"{eep} {_ASP_CHANNEL_MESSAGE}")
         if actuator_profile is not None and not valid_ubiwizz_actuator_channel(
             actuator_profile, channel
         ):

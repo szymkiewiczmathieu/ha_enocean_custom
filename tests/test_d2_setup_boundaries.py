@@ -25,18 +25,31 @@ class D201BoundaryTests(unittest.TestCase):
             "radio_metadata": {"eep": eep},
         }
 
-    def test_yaml_schema_rejects_nonzero_asp_before_setup_side_effects(self):
-        with self.assertRaises(vol.Invalid):
-            PLATFORM_SCHEMA(
-                {
-                    "platform": "switch",
-                    "id": [1, 2, 3, 4],
-                    "name": "ASP",
-                    "channel": 1,
-                    "switch_type": "default",
-                    "eep": "D2-01-0A",
-                }
-            )
+    def test_yaml_schema_rejects_out_of_range_asp_before_setup_side_effects(self):
+        """Channels 0 and 1 are the plug's two observed outputs; nothing else."""
+        for channel in (2, 31):
+            with self.subTest(channel=channel), self.assertRaises(vol.Invalid):
+                PLATFORM_SCHEMA(
+                    {
+                        "platform": "switch",
+                        "id": [1, 2, 3, 4],
+                        "name": "ASP",
+                        "channel": channel,
+                        "switch_type": "default",
+                        "eep": "D2-01-0A",
+                    }
+                )
+        one = PLATFORM_SCHEMA(
+            {
+                "platform": "switch",
+                "id": [1, 2, 3, 4],
+                "name": "ASP",
+                "channel": 1,
+                "switch_type": "default",
+                "eep": "D2-01-0A",
+            }
+        )
+        self.assertEqual(one["channel"], 1)
 
     def test_yaml_schema_keeps_zero_and_other_eep_channels(self):
         zero = PLATFORM_SCHEMA(
@@ -63,14 +76,16 @@ class D201BoundaryTests(unittest.TestCase):
         self.assertEqual(other["channel"], 31)
 
     def test_persisted_options_mixed_rows_keep_valid_and_drop_invalid(self):
-        rows = valid_ui_devices([self._row(0), self._row(1), self._row(31, "D2-01-12")])
-        self.assertEqual([row["channel"] for row in rows], [0, 31])
+        rows = valid_ui_devices(
+            [self._row(0), self._row(1), self._row(2), self._row(31, "D2-01-12")]
+        )
+        self.assertEqual([row["channel"] for row in rows], [0, 1, 31])
 
     def test_real_switch_constructor_rejects_invalid_asp_channel(self):
         from custom_components.enocean_custom.switch import EnOceanSwitch
 
-        with self.assertRaisesRegex(ValueError, "channel 0 only"):
-            EnOceanSwitch([1, 2, 3, 4], "Invalid ASP", 1, "default", "D2-01-0A")
+        with self.assertRaisesRegex(ValueError, "channel 0 or 1 only"):
+            EnOceanSwitch([1, 2, 3, 4], "Invalid ASP", 2, "default", "D2-01-0A")
 
 
 class D201EntrySetupTests(unittest.IsolatedAsyncioTestCase):
@@ -98,7 +113,7 @@ class D201EntrySetupTests(unittest.IsolatedAsyncioTestCase):
                         "id": [9, 10, 11, 12],
                         "platform": "switch",
                         "name": "Invalid ASP",
-                        "channel": 1,
+                        "channel": 2,
                         "switch_type": "default",
                         "radio_metadata": {"eep": "D2-01-0A"},
                     },

@@ -59,8 +59,8 @@
     },
     "ute_output": {
       "options": {
-        "0": "Sortie 1",
-        "1": "Sortie 2"
+        "0": "Sortie 1 (canal 0)",
+        "1": "Sortie 2 (canal 1)"
       }
     },
     "pairing_failure_action": {
@@ -79,7 +79,7 @@
           "qr_code": "Ajouter par code QR",
           "pair_actuator": "Appairer un actionneur (guidé)",
           "commission_existing": "Commissionner un relais D2 existant (assisté)",
-          "ute_discover": "Associer un module Ubiwizz à partir de sa requête UTE",
+          "ute_discover": "Associer un module Ubiwizz ou NodOn ASP à partir de sa requête UTE",
           "radio_probe": "Tester passivement la radio d'un module (aucune commande radio)",
           "ubiwizz_repeater": "Diagnostic répéteur Ubiwizz (aucune commande radio)",
           "declare_profile": "Déclarer le profil d'un équipement existant",
@@ -264,8 +264,8 @@
         }
       },
       "ute_discover": {
-        "title": "Associer un module Ubiwizz à partir de sa requête UTE",
-        "description": "Saisissez l’EURID exact du module et sélectionnez Sortie 1 ou Sortie 2. Si ce module est déjà associé à cette passerelle, une nouvelle association réussie le désassociera : ne lancez qu’un cycle armé et une séquence PRESS par sortie. Home Assistant arme une écoute limitée dans le temps, répond uniquement à une requête UTE correspondante, puis exige une réponse d’état D2 de la sortie choisie avant toute écriture. L’EEP provient du télégramme reçu, il n’est pas deviné.",
+        "title": "Associer un module à partir de sa requête UTE (Ubiwizz, NodOn ASP)",
+        "description": "Saisissez l’EURID exact du module et sélectionnez la sortie : Ubiwizz UBID1507C sortie 1 ou 2 ; NodOn ASP-2-1-01 (avec mesure) sortie 1 (canal 0) ; NodOn ASP-2-1-00 (sans mesure) sortie 2 (canal 1). Si ce module est déjà associé à cette passerelle, une nouvelle association réussie le désassociera : ne lancez qu’un cycle armé et une séquence locale par sortie. Home Assistant arme une écoute limitée dans le temps, répond uniquement à une requête UTE correspondante, puis exige une réponse d’état D2 de la sortie choisie avant toute écriture. L’EEP provient du télégramme reçu, il n’est pas deviné.",
         "data": {
           "name": "Nom",
           "qr_code": "EURID du module ou étiquette de commissioning",
@@ -274,20 +274,20 @@
       },
       "ute_discover_confirm": {
         "title": "Démarrer maintenant l’association locale",
-        "description": "La validation arme l’écoute. Juste après avoir validé, exécutez exactement une séquence PRESS locale pour la sortie choisie. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Une réponse réussie inverse l’association : si le module était déjà associé à cette passerelle, il devient désassocié. Home Assistant vérifie ensuite la sortie par des requêtes d’état D2 en lecture seule, bornées, et n’écrit qu’après sa réponse. Si le module reste muet, ne répétez pas PRESS immédiatement ; lisez d’abord les conseils de reprise.",
+        "description": "La validation arme l’écoute. Juste après avoir validé, exécutez exactement une séquence locale pour la sortie choisie. Ubiwizz UBID1507C, sortie 1 : exactement trois appuis brefs sur PRESS. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Prise NodOn ASP-2-1-x0 : réinitialisez-la d’abord (maintenez son bouton environ 5 secondes jusqu’à ce que la LED devienne orange), branchez-la près de la clé, puis maintenez le bouton environ 2 secondes jusqu’à ce que la LED devienne rouge, une seule fois. Une réponse réussie inverse l’association : si le module était déjà associé à cette passerelle, il devient désassocié. Home Assistant vérifie ensuite la sortie par des requêtes d’état D2 en lecture seule, bornées, et n’écrit qu’après sa réponse. Si le module reste muet, ne répétez pas PRESS immédiatement ; lisez d’abord les conseils de reprise.",
         "data": {
           "ute_ready": "Armez l’écoute UTE ; je lance la séquence PRESS locale juste après"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Convertir le switch existant par association locale",
-        "description": "Switch existant : {name}. L’écoute n’est pas encore armée. Après consentement, exécutez exactement une séquence PRESS locale pour la sortie choisie. Une réponse réussie inverse l’association : un module déjà associé à cette passerelle devient désassocié. Seule une réponse d’état D2 correspondante ultérieure prouve le contrôle applicatif et convertit cette ligne vers le profil radio déclaré par le module, avec des commandes D2 ciblées depuis le Base ID de la passerelle. Son nom, son entité, son appareil et sa zone sont conservés ; sans cette réponse, la ligne reste strictement inchangée. Cette conversion n’est pas réversible depuis l’interface ; restaurez une sauvegarde Home Assistant pour revenir en arrière. Sortie 1 : exactement trois appuis brefs. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine).",
+        "description": "Switch existant : {name}. L’écoute n’est pas encore armée. Après consentement, exécutez exactement une séquence PRESS locale pour la sortie choisie. Une réponse réussie inverse l’association : un module déjà associé à cette passerelle devient désassocié. Seule une réponse d’état D2 correspondante ultérieure prouve le contrôle applicatif et convertit cette ligne vers le profil radio déclaré par le module, avec des commandes D2 ciblées depuis le Base ID de la passerelle. Son nom, son entité, son appareil et sa zone sont conservés ; sans cette réponse, la ligne reste strictement inchangée. Cette conversion n’est pas réversible depuis l’interface ; restaurez une sauvegarde Home Assistant pour revenir en arrière. Ubiwizz UBID1507C, sortie 1 : exactement trois appuis brefs sur PRESS. Sortie 2 : trois appuis brefs, attendez le scintillement rouge, puis un appui bref supplémentaire. Jamais quatre appuis rapides et jamais un maintien de PRESS pendant huit secondes (réinitialisation usine). Prise NodOn ASP-2-1-x0 : réinitialisez-la d’abord (maintenez son bouton environ 5 secondes jusqu’à ce que la LED devienne orange), branchez-la près de la clé, puis maintenez le bouton environ 2 secondes jusqu’à ce que la LED devienne rouge, une seule fois.",
         "data": {
           "ute_ready": "Je consens à convertir ce switch ; armez l’écoute et je vais maintenant lancer la séquence PRESS locale"
         }
       },
       "ute_discover_retry_confirm": {
-        "title": "Reprendre l’association du switch Ubiwizz existant",
+        "title": "Reprendre l’association du switch existant associé par UTE",
         "description": "Switch existant prouvé par UTE : {name}. L’écoute n’est pas encore armée. Une nouvelle réponse UTE réussie inverse l’association : comme ce module peut déjà être associé à cette passerelle, il peut devenir désassocié. Ne consentez que si vous voulez exactement un cycle armé et une séquence PRESS sur la sortie choisie. Home Assistant utilisera ensuite des requêtes d’état D2 bornées en lecture seule ; la ligne existante n’est enregistrée qu’après une réponse correspondante et reste sinon strictement inchangée. Son nom, son entité, son appareil et sa zone sont conservés.",
         "data": {
           "ute_ready": "Je comprends l’inversion d’association et consens à une seule reprise sur ce switch"
@@ -363,7 +363,7 @@
       "no_commissionable_devices": "Aucun relais default géré par l'interface sur le canal 0 ou 1, sans preuve radio/produit contradictoire, n'est disponible pour l'identification du commissioning assisté.",
       "commissioning_device_disappeared": "L'interrupteur sélectionné a été supprimé pendant le commissioning ; il n'a pas été recréé.",
       "commissioning_relay_unconfirmed": "La confirmation physique D2-01-12 requise pour le relais n'a pas été donnée. Aucune radio n'a été émise et les options sont restées inchangées.",
-      "commissioning_asp_not_supported": "La mise en service du NodOn ASP-2-1-00 n'est pas implémentée dans cette intégration. Aucune radio n'a été émise et les options sont restées inchangées.",
+      "commissioning_asp_not_supported": "Une prise NodOn ASP-2-1-x0 s’associe via « Associer un module à partir de sa requête UTE », pas par cet assistant relais. Aucune radio n’a été émise et les options sont restées inchangées.",
       "delete_cancelled": "Suppression annulée.",
       "learn_in_progress": "Une fenêtre d'apprentissage est déjà en cours.",
       "device_form_missing": "La session du formulaire a expiré ; recommencez.",

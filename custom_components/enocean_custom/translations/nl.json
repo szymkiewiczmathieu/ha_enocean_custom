@@ -59,8 +59,8 @@
     },
     "ute_output": {
       "options": {
-        "0": "Uitgang 1",
-        "1": "Uitgang 2"
+        "0": "Uitgang 1 (kanaal 0)",
+        "1": "Uitgang 2 (kanaal 1)"
       }
     },
     "pairing_failure_action": {
@@ -79,7 +79,7 @@
           "qr_code": "Toevoegen via QR-code",
           "pair_actuator": "Een actor koppelen (begeleid; geen automatische UTE)",
           "commission_existing": "Een bestaand D2-relais in bedrijf stellen (geassisteerd; geen automatische UTE)",
-          "ute_discover": "Een Ubiwizz-module koppelen via haar UTE-verzoek",
+          "ute_discover": "Een Ubiwizz- of NodOn ASP-module koppelen via haar UTE-verzoek",
           "radio_probe": "Het radiosignaal van een module passief testen (geen radiocommando)",
           "ubiwizz_repeater": "Ubiwizz-repeaterdiagnose (geen radiocommando)",
           "declare_profile": "Het profiel van een bestaand apparaat declareren",
@@ -264,8 +264,8 @@
         }
       },
       "ute_discover": {
-        "title": "Een Ubiwizz-module koppelen via haar UTE-verzoek",
-        "description": "Voer de exacte EURID van de module in en kies Uitgang 1 of Uitgang 2. Als deze module al aan deze gateway is gekoppeld, verbreekt een geslaagde nieuwe koppeling die koppeling: voer per uitgang slechts één geactiveerde cyclus en één PRESS-reeks uit. Home Assistant activeert een tijdbegrensde listener, antwoordt alleen op een passend UTE-verzoek en vereist vóór het opslaan een D2-statusantwoord van de gekozen uitgang. Het EEP komt uit het ontvangen telegram en wordt niet geraden.",
+        "title": "Een module koppelen via haar UTE-verzoek (Ubiwizz, NodOn ASP)",
+        "description": "Voer de exacte EURID van de module in en kies de uitgang: Ubiwizz UBID1507C uitgang 1 of 2; NodOn ASP-2-1-01 (met meting) uitgang 1 (kanaal 0); NodOn ASP-2-1-00 (zonder meting) uitgang 2 (kanaal 1). Als deze module al aan deze gateway is gekoppeld, verbreekt een geslaagde nieuwe koppeling die koppeling: voer per uitgang slechts één geactiveerde cyclus en één lokale reeks uit. Home Assistant activeert een tijdbegrensde listener, antwoordt alleen op een passend UTE-verzoek en vereist vóór het opslaan een D2-statusantwoord van de gekozen uitgang. Het EEP komt uit het ontvangen telegram en wordt niet geraden.",
         "data": {
           "name": "Naam",
           "qr_code": "Module-EURID of inbedrijfstellingslabel",
@@ -274,20 +274,20 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale koppeling nu starten",
-        "description": "Met de bevestiging wordt de listener geactiveerd. Voer direct daarna precies één lokale PRESS-reeks voor de gekozen uitgang uit. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset). Een geslaagd antwoord wisselt de koppeling: als de module al aan deze gateway was gekoppeld, wordt de koppeling verbroken. Home Assistant controleert de uitgang daarna met begrensde alleen-lezen D2-statusverzoeken en slaat pas na het antwoord op. Blijft de module stil, herhaal PRESS dan niet onmiddellijk; lees eerst de adviezen voor opnieuw proberen.",
+        "description": "Met de bevestiging wordt de listener geactiveerd. Voer direct daarna precies één lokale reeks voor de gekozen uitgang uit. Ubiwizz UBID1507C, uitgang 1: precies drie korte drukken op PRESS. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset). NodOn-stekker ASP-2-1-x0: reset hem eerst (houd de knop ongeveer 5 seconden ingedrukt tot de LED oranje wordt), steek hem dicht bij de dongle in en houd daarna de knop ongeveer 2 seconden ingedrukt tot de LED rood wordt, één keer slechts. Een geslaagd antwoord wisselt de koppeling: als de module al aan deze gateway was gekoppeld, wordt de koppeling verbroken. Home Assistant controleert de uitgang daarna met begrensde alleen-lezen D2-statusverzoeken en slaat pas na het antwoord op. Blijft de module stil, herhaal PRESS dan niet onmiddellijk; lees eerst de adviezen voor opnieuw proberen.",
         "data": {
           "ute_ready": "Activeer de UTE-ontvanger; ik start de lokale PRESS-reeks direct daarna"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Bestaande schakelaar via lokale koppeling omzetten",
-        "description": "Bestaande schakelaar: {name}. De listener is nog niet geactiveerd. Voer na toestemming precies één lokale PRESS-reeks voor de gekozen uitgang uit. Een geslaagd antwoord wisselt de koppeling: een module die al aan deze gateway was gekoppeld, wordt losgekoppeld. Alleen een daarna ontvangen passend D2-statusantwoord bewijst de besturing en zet deze rij om naar het door de module gemelde radioprofiel, met gerichte D2-opdrachten vanaf de Base ID van de gateway. Naam, entiteit, apparaat en zone blijven behouden; zonder dat antwoord blijft de rij strikt ongewijzigd. Deze omzetting kan niet in de interface worden teruggedraaid; herstel daarvoor een Home Assistant-back-up. Uitgang 1: precies drie korte drukken. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset).",
+        "description": "Bestaande schakelaar: {name}. De listener is nog niet geactiveerd. Voer na toestemming precies één lokale PRESS-reeks voor de gekozen uitgang uit. Een geslaagd antwoord wisselt de koppeling: een module die al aan deze gateway was gekoppeld, wordt losgekoppeld. Alleen een daarna ontvangen passend D2-statusantwoord bewijst de besturing en zet deze rij om naar het door de module gemelde radioprofiel, met gerichte D2-opdrachten vanaf de Base ID van de gateway. Naam, entiteit, apparaat en zone blijven behouden; zonder dat antwoord blijft de rij strikt ongewijzigd. Deze omzetting kan niet in de interface worden teruggedraaid; herstel daarvoor een Home Assistant-back-up. Ubiwizz UBID1507C, uitgang 1: precies drie korte drukken op PRESS. Uitgang 2: drie korte drukken, wacht op het rode LED-signaal en druk daarna nog één keer kort. Nooit vier snelle drukken en PRESS nooit acht seconden vasthouden (fabrieksreset). NodOn-stekker ASP-2-1-x0: reset hem eerst (houd de knop ongeveer 5 seconden ingedrukt tot de LED oranje wordt), steek hem dicht bij de dongle in en houd daarna de knop ongeveer 2 seconden ingedrukt tot de LED rood wordt, één keer slechts.",
         "data": {
           "ute_ready": "Ik stem in met het omzetten van deze schakelaar; activeer de ontvanger en ik start nu de lokale PRESS-reeks"
         }
       },
       "ute_discover_retry_confirm": {
-        "title": "Koppeling van bestaande Ubiwizz-schakelaar opnieuw proberen",
+        "title": "Koppeling van bestaande via UTE gekoppelde schakelaar opnieuw proberen",
         "description": "Bestaande, door UTE bewezen schakelaar: {name}. De listener is nog niet geactiveerd. Een nieuw geslaagd UTE-antwoord wisselt de koppeling: omdat deze module al aan deze gateway gekoppeld kan zijn, kan de koppeling worden verbroken. Geef alleen toestemming als u precies één geactiveerde cyclus en één PRESS-reeks op de gekozen uitgang wilt uitvoeren. Home Assistant gebruikt daarna begrensde alleen-lezen D2-statusverzoeken; de bestaande rij wordt alleen na een passend antwoord opgeslagen en blijft anders strikt ongewijzigd. Naam, entiteit, apparaat en zone blijven behouden.",
         "data": {
           "ute_ready": "Ik begrijp het wisselen van de koppeling en geef toestemming voor één nieuwe poging op deze schakelaar"
@@ -363,7 +363,7 @@
       "no_commissionable_devices": "Er is geen UI-beheerd standaardrelais op kanaal 0 of 1 zonder tegenstrijdig radio-/productbewijs beschikbaar om te identificeren voor geassisteerde inbedrijfstelling.",
       "commissioning_device_disappeared": "De geselecteerde schakelaar is tijdens de inbedrijfstelling verwijderd; hij is niet opnieuw aangemaakt.",
       "commissioning_relay_unconfirmed": "De vereiste fysieke bevestiging van het D2-01-12-relais is niet gegeven. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
-      "commissioning_asp_not_supported": "Inbedrijfstelling van de NodOn ASP-2-1-00 is in deze integratie niet geïmplementeerd. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
+      "commissioning_asp_not_supported": "Een NodOn-stekker ASP-2-1-x0 wordt gekoppeld via \"Een module koppelen via haar UTE-verzoek\", niet via deze relaiswizard. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
       "delete_cancelled": "Verwijdering geannuleerd.",
       "learn_in_progress": "Er is al een inleervenster bezig.",
       "device_form_missing": "De sessie van het apparaatformulier is verlopen; begin opnieuw.",

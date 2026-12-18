@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import copy
+import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Final
 
 import voluptuous as vol
 from homeassistant.config_entries import OptionsFlow
@@ -103,6 +104,11 @@ from .identity import (
 from .inbox import get_device_inbox, pending_adoption_code
 from .learn import get_known_ids, get_learn_manager
 from .light import CONF_SENDER_ID
+from .nodon import (
+    NODON_MANUFACTURER_ID,
+    is_nodon_asp_eep,
+    nodon_asp_accepted_ute_request_channels,
+)
 from .runtime import get_gateway
 from .schema import (
     CONF_RADIO_METADATA,
@@ -132,13 +138,123 @@ _ACTUATOR_RELAY = "relay_d2"
 _ACTUATOR_DIMMER = "dimmer_4bs"
 _D2_RELAY_EEP = "D2-01-12"
 _UBIWIZZ_PAIRING_PROFILE = UBIWIZZ_LIGHT_D2_01_08
-_D2_ASP_EEP = "D2-01-0A"
 _CONF_UBIWIZZ_REPEATER_EEP = "ubiwizz_repeater_eep"
 _CONF_UBIWIZZ_REPEATER_LEVEL = "ubiwizz_repeater_level"
 _CONF_UTE_READY = "ute_ready"
 _FAILURE_RETRY = "retry"
 _FAILURE_KEEP = "keep"
 _FAILURE_DELETE = "delete"
+
+# Profiles the request-driven UTE association answers, and nothing else. The
+# Ubiwizz UBID1507C (``D2-01-12``; ``D2-01-08`` in the historical capture)
+# announces its two outputs as DB5 ``0x02``; both NodOn ASP-2-1-x0 plugs
+# announce their single output as DB5 ``0x01`` (``nodon.py``). Every one of
+# them declares manufacturer ``0x046``. DB5 is a channel count in all these
+# captures: it is checked, never used to pick the stored output.
+UTE_ASSOCIATION_EEPS: Final = ("D2-01-08", "D2-01-12", "D2-01-0A", "D2-01-0B")
+
+# Names of the acceptance checks, as written to the debug log when a request
+# is not answered. The three DB6 bits are reported as "flags".
+_UTE_CHECK_SENDER: Final = "sender"
+_UTE_CHECK_REQUEST_TYPE: Final = "flags (request type)"
+_UTE_CHECK_UNIDIRECTIONAL: Final = "flags (unidirectional)"
+_UTE_CHECK_NO_RESPONSE: Final = "flags (no response expected)"
+_UTE_CHECK_EEP: Final = "EEP"
+_UTE_CHECK_MANUFACTURER: Final = "manufacturer"
+_UTE_CHECK_DB5: Final = "DB5"
+_UTE_CHECK_FRESHNESS: Final = "freshness"
+
+
+def _ute_accepted_db5(eep: str | None, channel: int) -> frozenset[int]:
+    """Return the DB5 values a request declaring ``eep`` may carry for ``channel``.
+
+    Only the two NodOn ASP TYPEs have their own table; every other request
+    keeps the Ubiwizz compatibility list it had before 2.19.
+    """
+    if is_nodon_asp_eep(eep):
+        return nodon_asp_accepted_ute_request_channels(channel)
+    return accepted_ute_request_channels(UBID1507C, channel)
+
+
+def _ute_request_eep(packet: Any) -> str | None:
+    """Return the EEP a UTE CMD0 declares as ``RR-FF-TT``, or None."""
+    rorg, func, type_ = packet.rorg_of_eep, packet.rorg_func, packet.rorg_type
+    if not all(
+        isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 0xFF
+        for value in (rorg, func, type_)
+    ):
+        return None
+    return f"{int(rorg):02X}-{func:02X}-{type_:02X}"
+
+
+def _ute_request_rejection(
+    packet: UTETeachInPacket, *, target_id: list[int], channel: int
+) -> str | None:
+    """Return the name of the first check that leaves a request unanswered.
+
+    ``None`` means the request addresses the armed session: exact sender,
+    teach-in or not-specific request (never delete), bidirectional with a
+    response expected, a D2-01 profile, manufacturer ``0x046`` and a DB5 value
+    documented for the declared profile and the selected output. A request
+    failing one of these is ignored and the listener stays armed, exactly as
+    before 2.19; the TYPE itself (:data:`UTE_ASSOCIATION_EEPS`) and freshness
+    are checked by the caller, which ends the session on them.
+    """
+    if list(packet.sender) != target_id:
+        return _UTE_CHECK_SENDER
+    if packet.request_type not in (
+        UTETeachInPacket.TEACH_IN,
+        UTETeachInPacket.NOT_SPECIFIC,
+    ):
+        return _UTE_CHECK_REQUEST_TYPE
+    if not packet.bidirectional:
+        return _UTE_CHECK_UNIDIRECTIONAL
+    if not packet.response_expected:
+        return _UTE_CHECK_NO_RESPONSE
+    if packet.rorg_of_eep != RORG.VLD or packet.rorg_func != 0x01:
+        return _UTE_CHECK_EEP
+    if packet.rorg_manufacturer != NODON_MANUFACTURER_ID:
+        return _UTE_CHECK_MANUFACTURER
+    if packet.channel not in _ute_accepted_db5(_ute_request_eep(packet), channel):
+        return _UTE_CHECK_DB5
+    return None
+
+
+def _describe_ute_request(packet: UTETeachInPacket, channel: int) -> str:
+    """Describe the request fields the filter looks at; never its sender."""
+    eep = _ute_request_eep(packet)
+    manufacturer = packet.rorg_manufacturer
+    db5 = packet.channel
+    received = getattr(packet, "received", None)
+    age = (
+        f"{int((datetime.now(UTC) - received).total_seconds() * 1000)} ms"
+        if isinstance(received, datetime)
+        else "unknown"
+    )
+    accepted = ", ".join(
+        f"0x{value:02X}" for value in sorted(_ute_accepted_db5(eep, channel))
+    )
+    return (
+        f"EEP {eep or 'none'}, manufacturer "
+        f"{f'0x{manufacturer:03X}' if isinstance(manufacturer, int) else manufacturer}, "
+        f"DB5 {f'0x{db5:02X}' if isinstance(db5, int) else db5}, "
+        f"request type {packet.request_type}, bidirectional {packet.bidirectional}, "
+        f"response expected {packet.response_expected}, age {age}; "
+        f"output {channel} accepts DB5 {accepted}"
+    )
+
+
+def _log_ute_request(
+    message: str, packet: UTETeachInPacket, channel: int, *args: object
+) -> None:
+    """Write one debug line about a request of the armed session.
+
+    The description is only built when debug logging is on: every UTE request
+    heard while a session is armed passes through here.
+    """
+    if LOGGER.isEnabledFor(logging.DEBUG):
+        LOGGER.debug(message + " (%s)", *args, _describe_ute_request(packet, channel))
+
 
 PAIRING_TIMEOUT = 120.0
 PAIRING_RELAY_INTERVAL = 4.0
@@ -492,7 +608,11 @@ def _commissioning_identity_conflicts_with_existing(
 
 
 def _is_exact_ute_row(device: dict[str, Any]) -> bool:
-    """Return whether a default switch carries this Ubiwizz UTE radio proof."""
+    """Return whether a default switch carries a UTE radio proof made here.
+
+    Ubiwizz UBID1507C modules and NodOn ASP-2-1-x0 plugs both announce
+    manufacturer ``0x046``; the EEP must be one the association answers.
+    """
     metadata = device.get(CONF_RADIO_METADATA)
     return (
         device.get("platform") == "switch"
@@ -501,8 +621,8 @@ def _is_exact_ute_row(device: dict[str, Any]) -> bool:
         and metadata.get("sender_id") == device.get("id")
         and metadata.get("evidence") == Evidence.EXACT.value
         and metadata.get("eep_source") == "radio_declared"
-        and metadata.get("eep") in ("D2-01-08", "D2-01-12")
-        and metadata.get("manufacturer_id") == UBID1507C.ute_manufacturer_id
+        and metadata.get("eep") in UTE_ASSOCIATION_EEPS
+        and metadata.get("manufacturer_id") == NODON_MANUFACTURER_ID
         and not metadata.get("product_id")
         and not metadata.get("product_reference")
     )
@@ -1086,50 +1206,62 @@ class EnOceanOptionsFlow(OptionsFlow):
             or not isinstance(packet, UTETeachInPacket)
             or target_id is None
             or channel is None
-            or list(packet.sender) != target_id
-            or packet.request_type
-            not in (UTETeachInPacket.TEACH_IN, UTETeachInPacket.NOT_SPECIFIC)
-            or packet.delete
-            or not packet.bidirectional
-            or not packet.response_expected
-            or packet.rorg_of_eep != RORG.VLD
-            or packet.rorg_func != 0x01
-            or packet.rorg_manufacturer != UBID1507C.ute_manufacturer_id
         ):
             return
-        # DB5 is normally an individual channel or 0xFF for all channels.
-        # This profile was instead observed sending 0x02, its channel count:
-        # DB5 is not the requested output and never overrides the operator's
-        # selection. Keep the existing compatibility allow-list unchanged.
-        accepted_channels = accepted_ute_request_channels(UBID1507C, channel)
-        db5 = packet.channel
-        LOGGER.debug(
-            "UTE request from the target module carries DB5=%s; output %s accepts %s",
-            f"0x{db5:02X}" if isinstance(db5, int) else db5,
-            channel,
-            ", ".join(f"0x{value:02X}" for value in sorted(accepted_channels)),
-        )
-        if db5 not in accepted_channels:
+        rejected = _ute_request_rejection(packet, target_id=target_id, channel=channel)
+        if rejected is not None:
+            # Named so a field capture can be read against the filter: the
+            # sender never appears, every other request field does. The
+            # listener stays armed, as it always did for these checks.
+            _log_ute_request(
+                "UTE request ignored during association, failing check: %s",
+                packet,
+                channel,
+                rejected,
+            )
             return
         received = getattr(packet, "received", None)
         if not isinstance(received, datetime) or datetime.now(
             UTC
         ) - received > timedelta(milliseconds=500):
+            _log_ute_request(
+                "UTE request not answered, failing check: %s",
+                packet,
+                channel,
+                _UTE_CHECK_FRESHNESS,
+            )
             get_learn_manager(self.hass).stop(owner=_FLOW_OWNER)
             self._complete_ute_discovery(generation, "deadline_missed")
             return
         gateway = self.config_entry.runtime_data
         sender_id = get_gateway_base_id(gateway)
         if sender_id is None:
+            _log_ute_request(
+                "UTE request not answered: the dongle Base ID is unavailable",
+                packet,
+                channel,
+            )
             get_learn_manager(self.hass).stop(owner=_FLOW_OWNER)
             self._complete_ute_discovery(generation, "base_id_unavailable")
             return
         radio = extract_radio_identity(packet)
         device = self._ute_discovery_device_from_target(radio)
         if device is None or self._options_with_ute_discovery_device(device) is None:
+            # A D2-01 TYPE outside UTE_ASSOCIATION_EEPS ends the session here
+            # without a radio answer, as before 2.19: a profile alone is never
+            # taken for a known product.
+            _log_ute_request(
+                "UTE request not answered, failing check: %s",
+                packet,
+                channel,
+                _UTE_CHECK_EEP
+                if radio is None or radio.eep not in UTE_ASSOCIATION_EEPS
+                else "row identity",
+            )
             get_learn_manager(self.hass).stop(owner=_FLOW_OWNER)
             self._complete_ute_discovery(generation, "collision")
             return
+        _log_ute_request("UTE request accepted for output %s", packet, channel, channel)
         # Stop before transmitting: this session answers only this matched request.
         get_learn_manager(self.hass).stop(owner=_FLOW_OWNER)
         self._ute_discovery_device = device
@@ -1158,9 +1290,9 @@ class EnOceanOptionsFlow(OptionsFlow):
             radio is None
             or channel not in UBID1507C.output_channels
             or list(radio.sender_id) != target_id
-            or radio.eep not in ("D2-01-08", "D2-01-12")
-            or radio.manufacturer_id != UBID1507C.ute_manufacturer_id
-            or radio.channel not in accepted_ute_request_channels(UBID1507C, channel)
+            or radio.eep not in UTE_ASSOCIATION_EEPS
+            or radio.manufacturer_id != NODON_MANUFACTURER_ID
+            or radio.channel not in _ute_accepted_db5(radio.eep, channel)
         ):
             return None
         metadata = safe_metadata(radio=radio)
@@ -1733,13 +1865,12 @@ class EnOceanOptionsFlow(OptionsFlow):
         """Tell the user how to put the actuator into pairing mode."""
         if self._pairing_device is None:
             return self.async_abort(reason="device_form_missing")
-        # NodOn ASP-2-1-00 commissioning is not implemented/verified here.
-        # Refuse the generic D2-01-12 relay wizard rather than presenting it as
-        # a working constructor-specific association procedure.
+        # A NodOn ASP-2-1-x0 plug is associated through its own UTE request
+        # (``ute_discover``, see docs/nodon-asp-pairing.md), not through this
+        # repeated-command relay wizard written for the Ubiwizz UBID1507C.
         metadata = self._pairing_device.get(CONF_RADIO_METADATA) or {}
-        if (
-            self._pairing_actuator_type == _ACTUATOR_RELAY
-            and str(metadata.get("eep", "")).upper() == _D2_ASP_EEP
+        if self._pairing_actuator_type == _ACTUATOR_RELAY and is_nodon_asp_eep(
+            metadata.get("eep")
         ):
             return self.async_abort(reason="commissioning_asp_not_supported")
         if user_input is not None:

@@ -18,6 +18,7 @@ from .device_intelligence import (
 )
 from .eep_catalog import is_generic_supported
 from .identity import GENERIC_SENSOR_DEVICE_CLASS
+from .nodon import valid_nodon_asp_channel
 from .ubiwizz import UBIWIZZ_ACTUATOR_PROFILES, valid_ubiwizz_actuator_channel
 
 
@@ -129,8 +130,11 @@ def _validate_platform_fields(device: dict) -> dict:
     """Validate and populate platform-specific UI fields."""
     if device["platform"] == "switch":
         eep = (device.get(CONF_RADIO_METADATA) or {}).get("eep")
-        if eep == "D2-01-0A" and device["channel"] != 0:
-            raise vol.Invalid("D2-01-0A supports actuator channel 0 only")
+        if not valid_nodon_asp_channel(eep, device["channel"]):
+            raise vol.Invalid(
+                "D2-01-0A supports actuator channel 0 or 1 only (the NodOn "
+                "ASP-2-1-00 reports its output as I/O channel 1)"
+            )
         actuator_profile = device.get("actuator_profile")
         if actuator_profile is not None:
             if not valid_ubiwizz_actuator_channel(actuator_profile, device["channel"]):

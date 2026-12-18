@@ -203,6 +203,17 @@ class PairingWizardTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["reason"], "commissioning_asp_not_supported")
         self.assertIsNone(flow._pairing_task)
 
+    async def test_asp_metering_plug_is_sent_to_the_ute_association_too(self):
+        """2.19: the ASP-2-1-01 (D2-01-0B) has its own UTE path, like the 0A."""
+        flow, entry = await self._new_relay()
+        flow._pairing_device[CONF_RADIO_METADATA]["eep"] = "D2-01-0B"
+        result = await flow.async_step_pair_actuator_instructions()
+        self.assertEqual(result["type"], FlowResultType.ABORT)
+        self.assertEqual(result["reason"], "commissioning_asp_not_supported")
+        self.assertIsNone(flow._pairing_task)
+        self.assertEqual(entry.runtime_data.sent, [], "no radio")
+        self.assertEqual(entry.options[CONF_UI_DEVICES], [], "nothing saved")
+
     async def test_direct_qr_identification_is_radio_silent(self):
         entry = self._entry()
         flow = self._flow(entry)

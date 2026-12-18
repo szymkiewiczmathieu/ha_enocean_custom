@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import sys
 import unittest
 from datetime import UTC, datetime, timedelta
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import MappingProxyType
@@ -33,6 +35,9 @@ try:
 
     from custom_components.enocean_custom import d2_01, options_flow
     from custom_components.enocean_custom.const import DOMAIN, SIGNAL_RECEIVE_MESSAGE
+    from custom_components.enocean_custom.device_intelligence import (
+        extract_radio_identity,
+    )
     from custom_components.enocean_custom.enocean_library.protocol.constants import (
         PACKET,
         RORG,
@@ -41,7 +46,9 @@ try:
         RadioPacket,
         UTETeachInPacket,
     )
+    from custom_components.enocean_custom.enocean_library.utils import combine_hex
     from custom_components.enocean_custom.learn import get_learn_manager
+    from custom_components.enocean_custom.nodon import NODON_ASP_OUTPUT_CHANNELS
     from custom_components.enocean_custom.schema import (
         CONF_UI_DEVICES,
         UI_DEVICE_SCHEMA,
@@ -128,6 +135,8 @@ def ute_request(
     flags=0x80,
     request_type=0,
     age_ms=0,
+    eep_func=0x01,
+    eep_rorg=0xD2,
 ):
     """Build one inbound bidirectional UTE CMD0 as transmitted by an actuator."""
     packet = UTETeachInPacket(
@@ -139,8 +148,8 @@ def ute_request(
             manufacturer & 0xFF,
             (manufacturer >> 8) & 0x07,
             eep_type,
-            0x01,
-            0xD2,
+            eep_func,
+            eep_rorg,
             *sender,
             0,
         ],
@@ -172,7 +181,9 @@ def exact_ute_row(*, name="Existing relay", channel=0):
 
 
 @unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
-class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
+class UteFlowHarness(unittest.IsolatedAsyncioTestCase):
+    """Drive the UTE association flow against a fake dongle (no test methods)."""
+
     async def asyncSetUp(self):
         self.tmp = TemporaryDirectory()
         self.hass = HomeAssistant(self.tmp.name)
@@ -261,6 +272,9 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["step_id"], "ute_discover_result")
         return await flow.async_step_ute_discover_result()
 
+
+@unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
+class UteRequestFlowTests(UteFlowHarness):
     async def test_output_choices_are_explicit_and_keep_internal_channels(self):
         schema = options_flow._ute_discovery_schema()
         marker = next(key for key in schema.schema if key == "channel")
@@ -934,6 +948,384 @@ class UteRequestFlowTests(unittest.IsolatedAsyncioTestCase):
         response(True)
         await self.hass.async_block_till_done()
         self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [])
+
+
+@unittest.skipUnless(HA_AVAILABLE, "Home Assistant not installed")
+class NodOnAspUteTests(UteFlowHarness):
+    """NodOn ASP-2-1-x0 plugs, from the field captures of 2026-12-18 (``nodon.py``).
+
+    Both plugs send ``D4 A0 01 46 00 0x 01 D2``: a "not specific" request,
+    manufacturer 0x046, DB5 0x01 (their channel count), TYPE 0x0B (metering)
+    or 0x0A. The metering plug's output answers as I/O channel 0, the other
+    plug's as channel 1; the operator selects the output, DB5 never does.
+    """
+
+    def plug_request(self, eep_type, *, channels=0x01, **overrides):
+        overrides.setdefault("request_type", UTETeachInPacket.NOT_SPECIFIC)
+        return ute_request(eep_type=eep_type, channels=channels, **overrides)
+
+    async def test_capture_shaped_request_bytes(self):
+        request = self.plug_request(0x0B)
+        self.assertEqual(
+            request.data[:8], [0xD4, 0xA0, 0x01, 0x46, 0x00, 0x0B, 0x01, 0xD2]
+        )
+        self.assertEqual(request.request_type, UTETeachInPacket.NOT_SPECIFIC)
+        self.assertTrue(request.bidirectional)
+        self.assertTrue(request.response_expected)
+        self.assertEqual(self.plug_request(0x0A).data[5], 0x0A)
+
+    async def test_metering_plug_is_answered_and_verified_on_channel_0(self):
+        """D2-01-0B with DB5 0x01, selected output 1 (I/O channel 0)."""
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        self.module_sends(self.plug_request(0x0B))
+        self.assertEqual(len(dongle.sent), 1)
+        self.assertEqual(
+            dongle.sent[0].data,
+            [RORG.UTE, 0x91, 0x01, 0x46, 0, 0x0B, 1, 0xD2, *BASE_ID, 0],
+        )
+        self.assertEqual(dongle.sent[0].optional, [3, *TARGET_ID, 0xFF, 0])
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(dongle.sent[1].data, [RORG.VLD, 0x03, 0, *BASE_ID, 0])
+        row = result["data"][CONF_UI_DEVICES][0]
+        self.assertEqual(
+            (row["platform"], row["channel"], row["switch_type"]),
+            ("switch", 0, "default"),
+        )
+        self.assertEqual(row["radio_metadata"]["eep"], "D2-01-0B")
+        self.assertEqual(row["radio_metadata"]["manufacturer_id"], 0x046)
+        self.assertEqual(row["radio_metadata"]["evidence"], "exact")
+        self.assertEqual(row["radio_metadata"]["eep_source"], "radio_declared")
+        self.assertEqual(
+            options_flow._unique_id_for(row), f"{combine_hex(TARGET_ID)}-0"
+        )
+
+    async def test_no_metering_plug_is_answered_and_verified_on_channel_1(self):
+        """cap12: D2-01-0A with DB5 0x01; CMD 0x3 on channel 1 gets CMD 0x4 ``61``."""
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=1)
+        self.module_sends(self.plug_request(0x0A))
+        self.assertEqual(
+            dongle.sent[0].data,
+            [RORG.UTE, 0x91, 0x01, 0x46, 0, 0x0A, 1, 0xD2, *BASE_ID, 0],
+        )
+        result = await self.finish(flow)
+        self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+        self.assertEqual(dongle.sent[1].data, [RORG.VLD, 0x03, 1, *BASE_ID, 0])
+        row = result["data"][CONF_UI_DEVICES][0]
+        self.assertEqual(row["channel"], 1)
+        self.assertEqual(row["radio_metadata"]["eep"], "D2-01-0A")
+        self.assertEqual(
+            options_flow._unique_id_for(row), f"{combine_hex(TARGET_ID)}-1"
+        )
+
+    async def test_channel_count_db5_never_picks_the_output(self):
+        for eep_type, channel in ((0x0A, 0), (0x0A, 1), (0x0B, 0), (0x0B, 1)):
+            with self.subTest(eep_type=eep_type, channel=channel):
+                flow, dongle = self.new_flow()
+                await self.arm(flow, channel=channel)
+                self.module_sends(self.plug_request(eep_type))
+                self.assertEqual(len(dongle.sent), 1)
+                self.assertEqual(dongle.sent[0].data[2], 0x01, "DB5 is echoed")
+                result = await self.finish(flow)
+                self.assertEqual(result["type"], FlowResultType.CREATE_ENTRY)
+                row = result["data"][CONF_UI_DEVICES][0]
+                self.assertEqual(row["channel"], channel)
+                self.assertEqual(row["radio_metadata"]["eep"], f"D2-01-{eep_type:02X}")
+
+    async def test_requests_outside_the_table_are_silent(self):
+        """Another manufacturer, another product's DB5 or a foreign DB5: no answer."""
+        for request in (
+            self.plug_request(0x0B, manufacturer=0x047),
+            self.plug_request(0x0A, manufacturer=0x000),
+            self.plug_request(0x0C),
+            self.plug_request(0x12),
+            self.plug_request(0x0B, channels=0x02),
+            self.plug_request(0x0B, channels=0x03),
+            self.plug_request(0x0A, channels=0x02),
+            self.plug_request(0x0B, eep_func=0x05),
+            self.plug_request(0x0B, eep_rorg=0xA5),
+        ):
+            with self.subTest(data=request.data[:8]):
+                flow, dongle = self.new_flow()
+                await self.arm(flow, channel=0)
+                self.module_sends(request)
+                self.assertEqual(dongle.sent, [])
+                self.assertIsNone(flow._ute_discovery_outcome)
+                flow.async_remove()
+
+    async def test_metering_request_is_refused_for_another_manufacturer_or_product(
+        self,
+    ):
+        """``D4 A0 01 46 00 0B 01 D2`` is answered on output 0; a look-alike is not."""
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        self.module_sends(self.plug_request(0x0B))
+        self.assertEqual(len(dongle.sent), 1, "the captured request is answered")
+        flow.async_remove()
+        for label, request in (
+            ("manufacturer", self.plug_request(0x0B, manufacturer=0x045)),
+            ("manufacturer", self.plug_request(0x0B, manufacturer=0x7FF)),
+            ("product", self.plug_request(0x09)),
+            ("product", self.plug_request(0x12)),
+            ("product", self.plug_request(0x08)),
+        ):
+            with self.subTest(label=label, data=request.data[:8]):
+                flow, dongle = self.new_flow()
+                await self.arm(flow, channel=0)
+                self.module_sends(request)
+                self.assertEqual(dongle.sent, [], "no UTE answer")
+                result_devices = flow.config_entry.options[CONF_UI_DEVICES]
+                self.assertEqual(result_devices, [], "no row")
+                flow.async_remove()
+
+    async def test_unlisted_d2_01_type_ends_the_session_without_an_answer(self):
+        """A TYPE outside the table is never answered and never becomes a row.
+
+        With a DB5 its own (Ubiwizz) policy accepts, the request ends the
+        session exactly as it did before 2.19: no radio, nothing saved.
+        """
+        for eep_type in (0x00, 0x09, 0x0C, 0x0F, 0x11):
+            with self.subTest(eep_type=eep_type):
+                flow, dongle = self.new_flow()
+                await self.arm(flow, channel=0)
+                with self.assertLogs(
+                    "custom_components.enocean_custom", level="DEBUG"
+                ) as logs:
+                    self.module_sends(self.plug_request(eep_type, channels=0x00))
+                self.assertIn("failing check: EEP", "\n".join(logs.output))
+                self.assertEqual(dongle.sent, [])
+                # Checked before waiting on the flow: a session left armed
+                # would otherwise keep this test waiting for its 180 s window.
+                self.assertEqual(flow._ute_discovery_outcome, "collision")
+                result = await self.finish(flow)
+                self.assertEqual(result["type"], FlowResultType.ABORT)
+                self.assertEqual(result["reason"], "ute_discovery_collision")
+                self.assertEqual(flow.config_entry.options[CONF_UI_DEVICES], [])
+
+    async def test_no_row_is_built_from_an_eep_outside_the_table(self):
+        flow, _dongle = self.new_flow()
+        flow._ute_discovery_target_id = TARGET_ID
+        flow._ute_discovery_name = "Plug"
+        flow._ute_discovery_channel = 0
+        for eep_type in (0x00, 0x0C, 0x10, 0x11):
+            radio = extract_radio_identity(self.plug_request(eep_type))
+            self.assertEqual(radio.eep, f"D2-01-{eep_type:02X}")
+            self.assertIsNone(flow._ute_discovery_device_from_target(radio))
+        for eep_type, channel in ((0x0A, 1), (0x0B, 0), (0x0A, 0), (0x0B, 1)):
+            flow._ute_discovery_channel = channel
+            radio = extract_radio_identity(self.plug_request(eep_type))
+            device = flow._ute_discovery_device_from_target(radio)
+            self.assertEqual(device["channel"], channel)
+            self.assertEqual(device["radio_metadata"]["eep"], f"D2-01-{eep_type:02X}")
+        flow.async_remove()
+
+    async def test_ubiwizz_db5_policy_is_unchanged(self):
+        """D2-01-12 keeps its own DB5 values: 0x01 is not accepted for output 1."""
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        self.module_sends(ute_request(eep_type=0x12, channels=0x01))
+        self.assertEqual(dongle.sent, [])
+        flow.async_remove()
+        self.assertEqual(options_flow._ute_accepted_db5("D2-01-12", 0), {0, 0xFF, 0x02})
+        self.assertEqual(options_flow._ute_accepted_db5("D2-01-08", 1), {1, 0xFF, 0x02})
+        self.assertEqual(options_flow._ute_accepted_db5("D2-01-0B", 0), {0, 0xFF, 0x01})
+        # Output 2 of the no-metering plug: the channel count is that output.
+        self.assertEqual(options_flow._ute_accepted_db5("D2-01-0A", 1), {1, 0xFF})
+        self.assertEqual(options_flow._ute_accepted_db5("D2-01-0A", 0), {0, 0xFF, 0x01})
+
+    async def test_only_the_two_plug_types_differ_from_the_2_18_filter(self):
+        """Replay a grid of requests against a transcription of the 2.18.1 filter.
+
+        2.18.1 ignored a request unless it came from the armed sender as a
+        bidirectional teach-in/not-specific D2-01 query of manufacturer 0x046
+        whose DB5 was the selected output, 0xFF or 0x02; it then answered
+        TYPEs 0x08 and 0x12 and ended the session on any other TYPE. Every
+        request that does not declare D2-01-0A or D2-01-0B must still get that
+        exact outcome; the two plug TYPEs get their own DB5 table instead.
+        """
+
+        def legacy(packet, channel):
+            if (
+                list(packet.sender) != TARGET_ID
+                or packet.request_type
+                not in (UTETeachInPacket.TEACH_IN, UTETeachInPacket.NOT_SPECIFIC)
+                or packet.delete
+                or not packet.bidirectional
+                or not packet.response_expected
+                or packet.rorg_of_eep != RORG.VLD
+                or packet.rorg_func != 0x01
+                or packet.rorg_manufacturer != 0x046
+                or packet.channel not in {channel, 0xFF, 0x02}
+            ):
+                return "ignored"
+            return "answered" if packet.rorg_type in (0x08, 0x12) else "ended"
+
+        def plug(packet, channel):
+            if (
+                list(packet.sender) != TARGET_ID
+                or packet.request_type
+                not in (UTETeachInPacket.TEACH_IN, UTETeachInPacket.NOT_SPECIFIC)
+                or not packet.bidirectional
+                or not packet.response_expected
+                or packet.rorg_of_eep != RORG.VLD
+                or packet.rorg_func != 0x01
+                or packet.rorg_manufacturer != 0x046
+                or packet.channel not in {channel, 0xFF, 0x01}
+            ):
+                return "ignored"
+            return "answered"
+
+        flow, dongle = self.new_flow()
+        flow._ute_discovery_target_id = TARGET_ID
+        flow._ute_discovery_name = "Grid"
+
+        def decide(packet, channel):
+            flow._ute_discovery_channel = channel
+            flow._ute_discovery_generation += 1
+            flow._ute_discovery_response_token = object()
+            flow._ute_discovery_outcome = None
+            flow._ute_discovery_queued = False
+            flow._ute_discovery_complete = asyncio.Event()
+            dongle.sent.clear()
+            flow._ute_request_received(packet)
+            if dongle.sent:
+                return "answered"
+            return "ignored" if flow._ute_discovery_outcome is None else "ended"
+
+        grid = (
+            (0x046, 0x047, 0x000),  # manufacturer
+            (0x00, 0x01, 0x02, 0x03, 0xFE, 0xFF),  # DB5
+            (0x80, 0x00, 0xC0),  # bidirectional/response bits of DB6
+            (0, 1, 2, 3),  # request type
+            (TARGET_ID, OTHER_ID),
+            ((0x01, 0xD2), (0x05, 0xD2), (0x01, 0xA5)),  # FUNC, RORG
+        )
+        compared = plugs = 0
+        for eep_type in (*range(0x15), 0x15, 0x7F, 0xFF):
+            for manufacturer, db5, flags, request_type, sender, eep in product(*grid):
+                packet = ute_request(
+                    sender=sender,
+                    eep_type=eep_type,
+                    manufacturer=manufacturer,
+                    channels=db5,
+                    flags=flags,
+                    request_type=request_type,
+                    eep_func=eep[0],
+                    eep_rorg=eep[1],
+                )
+                is_plug = eep == (0x01, 0xD2) and eep_type in (0x0A, 0x0B)
+                for channel in (0, 1):
+                    expected = (plug if is_plug else legacy)(packet, channel)
+                    self.assertEqual(
+                        decide(packet, channel),
+                        expected,
+                        (packet.data[:8], sender, channel),
+                    )
+                    compared += 1
+                    plugs += is_plug
+            # Let the loop run between TYPEs: the fake dongle's callbacks of an
+            # answered case are stale by then (new generation and token).
+            await asyncio.sleep(0)
+        self.assertEqual(compared, 24 * 3 * 6 * 3 * 4 * 2 * 3 * 2)
+        self.assertEqual(plugs, 2 * 3 * 6 * 3 * 4 * 2 * 2)
+        flow.async_remove()
+
+    async def test_rejected_request_names_the_failing_check_without_the_sender(self):
+        cases = (
+            (self.plug_request(0x0B, manufacturer=0x047), "manufacturer"),
+            (self.plug_request(0x0B, eep_func=0x05), "EEP"),
+            (self.plug_request(0x0B, eep_rorg=0xA5), "EEP"),
+            (self.plug_request(0x0B, channels=0x02), "DB5"),
+            (self.plug_request(0x0C), "DB5"),
+            (self.plug_request(0x0B, sender=OTHER_ID), "sender"),
+            (self.plug_request(0x0B, flags=0x40), "flags (unidirectional)"),
+            (self.plug_request(0x0B, flags=0xC0), "flags (no response expected)"),
+            (
+                self.plug_request(0x0B, request_type=UTETeachInPacket.DELETE),
+                "flags (request type)",
+            ),
+        )
+        for request, expected in cases:
+            with self.subTest(check=expected):
+                flow, dongle = self.new_flow()
+                await self.arm(flow, channel=0)
+                with self.assertLogs(
+                    "custom_components.enocean_custom", level="DEBUG"
+                ) as logs:
+                    self.module_sends(request)
+                text = "\n".join(logs.output)
+                self.assertIn(f"failing check: {expected} (", text)
+                for field in ("EEP ", "manufacturer ", "DB5 ", "request type ", "age "):
+                    self.assertIn(field, text)
+                self.assertNotIn(TARGET_LABEL, text)
+                self.assertNotIn(str(TARGET_ID), text)
+                self.assertNotIn(":".join(f"{b:02X}" for b in OTHER_ID), text)
+                self.assertEqual(dongle.sent, [])
+                self.assertIsNone(flow._ute_discovery_outcome, "listener stays armed")
+                flow.async_remove()
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        with self.assertLogs("custom_components.enocean_custom", level="DEBUG") as logs:
+            self.module_sends(self.plug_request(0x0B, age_ms=600))
+        self.assertIn("failing check: freshness (", "\n".join(logs.output))
+        self.assertEqual(dongle.sent, [])
+        result = await self.finish(flow)
+        self.assertEqual(result["reason"], "ute_discovery_deadline_missed")
+
+    async def test_accepted_request_is_logged_without_the_sender(self):
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        with self.assertLogs("custom_components.enocean_custom", level="DEBUG") as logs:
+            self.module_sends(self.plug_request(0x0B))
+        text = "\n".join(logs.output)
+        self.assertIn("UTE request accepted for output 0 (EEP D2-01-0B", text)
+        self.assertIn("DB5 0x01", text)
+        self.assertIn("accepts DB5 0x00, 0x01, 0xFF", text)
+        self.assertNotIn(TARGET_LABEL, text)
+        self.assertEqual(len(dongle.sent), 1)
+        flow.async_remove()
+
+    async def test_request_description_is_not_built_without_debug_logging(self):
+        flow, dongle = self.new_flow()
+        await self.arm(flow, channel=0)
+        logger = logging.getLogger("custom_components.enocean_custom")
+        previous = logger.level
+        logger.setLevel(logging.INFO)
+        try:
+            with patch.object(options_flow, "_describe_ute_request") as describe:
+                self.module_sends(self.plug_request(0x0B, manufacturer=0x047))
+                self.module_sends(self.plug_request(0x0B))
+        finally:
+            logger.setLevel(previous)
+        describe.assert_not_called()
+        self.assertEqual(len(dongle.sent), 1)
+        flow.async_remove()
+
+    async def test_exact_plug_row_is_offered_the_consented_retry(self):
+        for eep in ("D2-01-0A", "D2-01-0B"):
+            with self.subTest(eep=eep):
+                existing = exact_ute_row(channel=1 if eep == "D2-01-0A" else 0)
+                existing["radio_metadata"]["eep"] = eep
+                flow, dongle = self.new_flow(devices=[existing])
+                result = await flow.async_step_ute_discover(
+                    {
+                        "name": "Ignored",
+                        "qr_code": TARGET_LABEL,
+                        "channel": str(existing["channel"]),
+                    }
+                )
+                self.assertEqual(result["step_id"], "ute_discover_retry_confirm")
+                self.assertEqual(dongle.sent, [])
+                flow.async_remove()
+
+    async def test_output_selector_covers_the_plug_outputs(self):
+        self.assertEqual(NODON_ASP_OUTPUT_CHANNELS, UBID1507C.output_channels)
+        self.assertEqual(
+            options_flow.UTE_ASSOCIATION_EEPS,
+            ("D2-01-08", "D2-01-12", "D2-01-0A", "D2-01-0B"),
+        )
 
 
 if __name__ == "__main__":

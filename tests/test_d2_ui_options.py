@@ -21,8 +21,14 @@ class D201UiOptionPolicyTests(TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["radio_metadata"]["eep"], "D2-01-0A")
 
-    def test_options_nonzero_asp_channel_is_discarded(self) -> None:
-        self.assertEqual(valid_ui_devices([self._row(1)]), [])
+    def test_options_channel_one_is_kept(self) -> None:
+        """The plug reports its output as I/O channel 1 (field capture, ``nodon.py``)."""
+        rows = valid_ui_devices([self._row(1)])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["channel"], 1)
+
+    def test_options_out_of_range_asp_channel_is_discarded(self) -> None:
+        self.assertEqual(valid_ui_devices([self._row(2)]), [])
 
     def test_options_other_d2_eep_keeps_channel(self) -> None:
         rows = valid_ui_devices([self._row(31, "D2-01-12")])

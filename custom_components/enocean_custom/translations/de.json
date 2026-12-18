@@ -59,8 +59,8 @@
     },
     "ute_output": {
       "options": {
-        "0": "Ausgang 1",
-        "1": "Ausgang 2"
+        "0": "Ausgang 1 (Kanal 0)",
+        "1": "Ausgang 2 (Kanal 1)"
       }
     },
     "pairing_failure_action": {
@@ -79,7 +79,7 @@
           "qr_code": "Per QR-Code hinzufügen",
           "pair_actuator": "Aktor koppeln (geführt; kein automatisches UTE)",
           "commission_existing": "Vorhandenes D2-Relais in Betrieb nehmen (assistiert; kein automatisches UTE)",
-          "ute_discover": "Ubiwizz-Modul über seine UTE-Anfrage zuordnen",
+          "ute_discover": "Ubiwizz- oder NodOn-ASP-Modul über seine UTE-Anfrage zuordnen",
           "radio_probe": "Funksignal eines Moduls passiv testen (kein Funkbefehl)",
           "ubiwizz_repeater": "Ubiwizz-Repeater-Diagnose (kein Funkbefehl)",
           "declare_profile": "Profil eines vorhandenen Geräts deklarieren",
@@ -264,8 +264,8 @@
         }
       },
       "ute_discover": {
-        "title": "Ubiwizz-Modul über seine UTE-Anfrage zuordnen",
-        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie Ausgang 1 oder Ausgang 2. Ist dieses Modul bereits mit diesem Gateway verknüpft, hebt eine erfolgreiche neue Verknüpfung sie auf: Führen Sie pro Ausgang nur einen aktivierten Zyklus und eine PRESS-Sequenz aus. Home Assistant aktiviert einen zeitlich begrenzten Listener, antwortet nur auf eine passende UTE-Anfrage und verlangt vor dem Speichern eine D2-Statusantwort des gewählten Ausgangs. Das EEP stammt aus dem empfangenen Telegramm und wird nicht geraten.",
+        "title": "Modul über seine UTE-Anfrage zuordnen (Ubiwizz, NodOn ASP)",
+        "description": "Geben Sie die exakte EURID des Moduls ein und wählen Sie den Ausgang: Ubiwizz UBID1507C Ausgang 1 oder 2; NodOn ASP-2-1-01 (mit Messung) Ausgang 1 (Kanal 0); NodOn ASP-2-1-00 (ohne Messung) Ausgang 2 (Kanal 1). Ist dieses Modul bereits mit diesem Gateway verknüpft, hebt eine erfolgreiche neue Verknüpfung sie auf: Führen Sie pro Ausgang nur einen aktivierten Zyklus und eine lokale Sequenz aus. Home Assistant aktiviert einen zeitlich begrenzten Listener, antwortet nur auf eine passende UTE-Anfrage und verlangt vor dem Speichern eine D2-Statusantwort des gewählten Ausgangs. Das EEP stammt aus dem empfangenen Telegramm und wird nicht geraten.",
         "data": {
           "name": "Name",
           "qr_code": "Modul-EURID oder Inbetriebnahme-Etikett",
@@ -274,20 +274,20 @@
       },
       "ute_discover_confirm": {
         "title": "Lokale Zuordnung jetzt starten",
-        "description": "Mit der Bestätigung wird der Listener aktiviert. Führen Sie direkt danach genau eine lokale PRESS-Sequenz für den gewählten Ausgang aus. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset). Eine erfolgreiche Antwort schaltet die Verknüpfung um: War das Modul bereits mit diesem Gateway verknüpft, wird die Verknüpfung aufgehoben. Home Assistant prüft den Ausgang anschließend mit begrenzten schreibgeschützten D2-Statusabfragen und speichert erst nach seiner Antwort. Bleibt das Modul stumm, wiederholen Sie PRESS nicht sofort; lesen Sie zuerst die Hinweise zur Wiederholung.",
+        "description": "Mit der Bestätigung wird der Listener aktiviert. Führen Sie direkt danach genau eine lokale Sequenz für den gewählten Ausgang aus. Ubiwizz UBID1507C, Ausgang 1: genau drei kurze PRESS-Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset). NodOn-Steckdose ASP-2-1-x0: zuerst zurücksetzen (Taste etwa 5 Sekunden halten, bis die LED orange leuchtet), in der Nähe des Dongles einstecken, dann die Taste etwa 2 Sekunden halten, bis die LED rot leuchtet, nur ein einziges Mal. Eine erfolgreiche Antwort schaltet die Verknüpfung um: War das Modul bereits mit diesem Gateway verknüpft, wird die Verknüpfung aufgehoben. Home Assistant prüft den Ausgang anschließend mit begrenzten schreibgeschützten D2-Statusabfragen und speichert erst nach seiner Antwort. Bleibt das Modul stumm, wiederholen Sie PRESS nicht sofort; lesen Sie zuerst die Hinweise zur Wiederholung.",
         "data": {
           "ute_ready": "UTE-Empfänger scharf schalten; ich starte die lokale PRESS-Sequenz direkt danach"
         }
       },
       "ute_discover_convert_confirm": {
         "title": "Vorhandenen Schalter durch lokale Zuordnung umwandeln",
-        "description": "Vorhandener Schalter: {name}. Der Listener ist noch nicht aktiviert. Führen Sie nach der Zustimmung genau eine lokale PRESS-Sequenz für den gewählten Ausgang aus. Eine erfolgreiche Antwort schaltet die Verknüpfung um: Ein bereits mit diesem Gateway verknüpftes Modul wird getrennt. Erst eine anschließende passende D2-Statusantwort beweist die Steuerung und wandelt diese Zeile in das vom Modul gemeldete Funkprofil um, mit gerichteten D2-Befehlen von der Base ID des Gateways. Name, Entität, Gerät und Bereich bleiben erhalten; ohne diese Antwort bleibt die Zeile unverändert. Die Umwandlung kann in der Oberfläche nicht rückgängig gemacht werden; stellen Sie dafür ein Home-Assistant-Backup wieder her. Ausgang 1: genau drei kurze Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset).",
+        "description": "Vorhandener Schalter: {name}. Der Listener ist noch nicht aktiviert. Führen Sie nach der Zustimmung genau eine lokale PRESS-Sequenz für den gewählten Ausgang aus. Eine erfolgreiche Antwort schaltet die Verknüpfung um: Ein bereits mit diesem Gateway verknüpftes Modul wird getrennt. Erst eine anschließende passende D2-Statusantwort beweist die Steuerung und wandelt diese Zeile in das vom Modul gemeldete Funkprofil um, mit gerichteten D2-Befehlen von der Base ID des Gateways. Name, Entität, Gerät und Bereich bleiben erhalten; ohne diese Antwort bleibt die Zeile unverändert. Die Umwandlung kann in der Oberfläche nicht rückgängig gemacht werden; stellen Sie dafür ein Home-Assistant-Backup wieder her. Ubiwizz UBID1507C, Ausgang 1: genau drei kurze PRESS-Tastendrücke. Ausgang 2: drei kurze Tastendrücke, warten Sie auf das rote Blinken und drücken Sie dann einmal zusätzlich kurz. Niemals vier schnelle Tastendrücke und PRESS niemals acht Sekunden halten (Werksreset). NodOn-Steckdose ASP-2-1-x0: zuerst zurücksetzen (Taste etwa 5 Sekunden halten, bis die LED orange leuchtet), in der Nähe des Dongles einstecken, dann die Taste etwa 2 Sekunden halten, bis die LED rot leuchtet, nur ein einziges Mal.",
         "data": {
           "ute_ready": "Ich stimme der Umwandlung dieses Schalters zu; Empfänger scharf schalten, dann starte ich die lokale PRESS-Sequenz"
         }
       },
       "ute_discover_retry_confirm": {
-        "title": "Verknüpfung des vorhandenen Ubiwizz-Schalters wiederholen",
+        "title": "Verknüpfung des vorhandenen per UTE zugeordneten Schalters wiederholen",
         "description": "Vorhandener durch UTE nachgewiesener Schalter: {name}. Der Listener ist noch nicht aktiviert. Eine neue erfolgreiche UTE-Antwort schaltet die Verknüpfung um: Da dieses Modul bereits mit diesem Gateway verknüpft sein kann, kann die Verknüpfung aufgehoben werden. Stimmen Sie nur zu, wenn Sie genau einen aktivierten Zyklus und eine PRESS-Sequenz am gewählten Ausgang ausführen möchten. Home Assistant verwendet anschließend begrenzte schreibgeschützte D2-Statusabfragen; die vorhandene Zeile wird erst nach einer passenden Antwort gespeichert und bleibt sonst unverändert. Name, Entität, Gerät und Bereich bleiben erhalten.",
         "data": {
           "ute_ready": "Ich verstehe das Umschalten der Verknüpfung und stimme einer einmaligen Wiederholung für diesen Schalter zu"
@@ -363,7 +363,7 @@
       "no_commissionable_devices": "Kein UI-verwaltetes Standardrelais auf Kanal 0 oder 1 ohne widersprüchliche Funk-/Produktnachweise steht für die assistierte Inbetriebnahme zur Identifizierung bereit.",
       "commissioning_device_disappeared": "Der ausgewählte Schalter wurde während der Inbetriebnahme entfernt; er wurde nicht neu erstellt.",
       "commissioning_relay_unconfirmed": "Die erforderliche physische Bestätigung des D2-01-12-Relais wurde nicht gegeben. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
-      "commissioning_asp_not_supported": "Die Inbetriebnahme des NodOn ASP-2-1-00 ist in dieser Integration nicht implementiert. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
+      "commissioning_asp_not_supported": "Eine NodOn-Steckdose ASP-2-1-x0 wird über „Modul über seine UTE-Anfrage zuordnen“ verknüpft, nicht über diesen Relais-Assistenten. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
       "delete_cancelled": "Entfernen abgebrochen.",
       "learn_in_progress": "Ein Einlernfenster ist bereits aktiv.",
       "device_form_missing": "Die Geräteformular-Sitzung ist abgelaufen; beginnen Sie erneut.",
