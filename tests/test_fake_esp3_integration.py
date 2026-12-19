@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT))
 
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from custom_components.enocean_custom.const import SIGNAL_RECEIVE_MESSAGE
@@ -42,8 +42,16 @@ class EmulatorIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self._config_dir = TemporaryDirectory()
         self.hass = HomeAssistant(self._config_dir.name)
         self.received = []
+
+        # A plain ``list.append`` is not a callback: the dispatcher would run
+        # it as an executor job, and two executor threads can append the
+        # packets out of order. A loop callback keeps the arrival order.
+        @callback
+        def _record(packet) -> None:
+            self.received.append(packet)
+
         self._unsubscribe = async_dispatcher_connect(
-            self.hass, SIGNAL_RECEIVE_MESSAGE, self.received.append
+            self.hass, SIGNAL_RECEIVE_MESSAGE, _record
         )
         self.gateway = None
         self.emulator = None
