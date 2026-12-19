@@ -394,10 +394,14 @@ class UteRequestFlowTests(UteFlowHarness):
     async def test_status_answer_after_an_early_silent_attempt_persists(self):
         flow, dongle = self.new_flow()
         dongle.status_after_attempt = 2
+        # The answer window keeps its real length here, unlike in the tests of
+        # a module that never answers: the fake dongle delivers the status
+        # 1 ms after the query, so a window shortened to 1 ms left the answer
+        # no margin and the second attempt was lost whenever the event loop
+        # ran a little late.
         with (
             patch.object(options_flow, "UTE_DISCOVERY_VERIFY_ATTEMPTS", 2),
             patch.object(options_flow, "UTE_DISCOVERY_VERIFY_INTERVAL", 0),
-            patch.object(d2_01, "RESPONSE_WINDOW_SECONDS", 0.001),
         ):
             await self.arm(flow)
             self.module_sends(ute_request())
