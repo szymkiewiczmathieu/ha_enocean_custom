@@ -16,20 +16,24 @@ from homeassistant.components.switch import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_ID, CONF_NAME, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_platform
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
 from .const import DOMAIN, EVENT_NO_FEEDBACK, LOGGER, SERVICE_UBIWIZZ_SET_REPEATER
 from .d2_01 import (
     CONF_D2_01_FEEDBACK_CHECK,
+    POST_COMMAND_READ_DELAY_SECONDS,
     D201Target,
+    d2_01_measurement_targets,
     get_d2_01_runner,
+    measurement_poll_minutes,
 )
 from .device_rows import (
     add_entities_for_group,
@@ -182,27 +186,46 @@ def _async_register_ubiwizz_repeater_service() -> None:
 
 
 def _switch_entities(
-    rows: list[dict], *, feedback_check: bool = False
+    rows: list[dict], *, feedback_check: bool = False, measurement_read: bool = False
 ) -> list[EnOceanSwitch]:
     """Build the switches of one group of rows (legacy list or one subentry).
 
     The actuator profile is read from the row only. It is never inferred from
     ``switch_type``: rows that relied on the pre-2.10 RPS inference were
     migrated once to carry the profile explicitly (``migration.py``).
+
+    ``measurement_read`` is the entry's periodic measurement read being
+    enabled: only then does a metering actuator channel (``d2_01.py``: a
+    profile that reports on query, with its power/energy sensor row in the
+    same group) get the target of the read that follows its commands.
     """
     names_by_sender = device_names_by_sender(rows)
+    measured = (
+        {
+            (target.sender, target.channel): target
+            for target in d2_01_measurement_targets(rows)
+        }
+        if measurement_read
+        else {}
+    )
     entities = []
     for row in rows:
         if row["platform"] != "switch":
             continue
+        switch_type = row.get("switch_type") or "default"
         entity = EnOceanSwitch(
             row["id"],
             row["name"],
             row["channel"],
-            row.get("switch_type") or "default",
+            switch_type,
             (row.get("radio_metadata") or {}).get("eep"),
             row.get(CONF_ACTUATOR_PROFILE),
             feedback_check=feedback_check,
+            measurement_target=(
+                measured.get((combine_hex(row["id"]), row["channel"]))
+                if switch_type == "default"
+                else None
+            ),
         ).set_radio_metadata(row.get("radio_metadata"))
         if row_names_the_device(row, names_by_sender):
             # Bronze has-entity-name: Home Assistant then renders this
@@ -220,12 +243,16 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Create switches stored by the options flow, one batch per device subentry."""
-    feedback_check = (
-        getattr(entry, "options", {}).get(CONF_D2_01_FEEDBACK_CHECK) is True
-    )
+    options = getattr(entry, "options", {})
+    feedback_check = options.get(CONF_D2_01_FEEDBACK_CHECK) is True
+    # Both are entry settings: changing one reloads the entry, so the values
+    # read here stay true for as long as these entities live.
+    measurement_read = measurement_poll_minutes(options) > 0
 
     def build(rows: list[dict]) -> list[EnOceanSwitch]:
-        return _switch_entities(rows, feedback_check=feedback_check)
+        return _switch_entities(
+            rows, feedback_check=feedback_check, measurement_read=measurement_read
+        )
 
     for subentry_id, rows in rows_by_subentry(entry):
         add_entities_for_group(async_add_entities, build(rows), subentry_id, rows)
@@ -248,6 +275,7 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
         actuator_profile: str | None = None,
         *,
         feedback_check: bool = False,
+        measurement_target: D201Target | None = None,
     ) -> None:
         """Initialize an actuator without claiming an unconfirmed state."""
         if not valid_nodon_asp_channel(eep, channel):
@@ -271,16 +299,92 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
         self._feedback_task: asyncio.Task[None] | None = None
         self._feedback_seen_at = 0.0
         self._feedback_state: bool | None = None
+        # Set only for a metering D2-01 channel while the entry's periodic
+        # measurement read is enabled; None means a command is never followed
+        # by a query.
+        self._measurement_target = measurement_target
+        self._measurement_read_timer: CALLBACK_TYPE | None = None
+        self._measurement_read_task: asyncio.Task[Any] | None = None
 
     async def async_added_to_hass(self) -> None:
         """Cancel any bounded verification still running when the row is removed."""
         await super().async_added_to_hass()
         self.async_on_remove(self._cancel_feedback_task)
+        self.async_on_remove(self._disable_measurement_read)
 
     def _cancel_feedback_task(self) -> None:
         if self._feedback_task is not None and not self._feedback_task.done():
             self._feedback_task.cancel()
         self._feedback_task = None
+
+    def _disable_measurement_read(self) -> None:
+        """Drop the pending read; a removed entity never arms another one.
+
+        A command still finishing in the executor may reach
+        ``_schedule_measurement_read`` after the removal: without a target it
+        does nothing.
+        """
+        self._measurement_target = None
+        self._cancel_measurement_read_timer()
+        if (
+            self._measurement_read_task is not None
+            and not self._measurement_read_task.done()
+        ):
+            self._measurement_read_task.cancel()
+        self._measurement_read_task = None
+
+    def _cancel_measurement_read_timer(self) -> None:
+        if self._measurement_read_timer is not None:
+            self._measurement_read_timer()
+        self._measurement_read_timer = None
+
+    @callback
+    def _schedule_measurement_read(self) -> None:
+        """(Re)arm the single measurement read that follows a command.
+
+        Runs on the event loop. A newer command restarts the delay, so a burst
+        of commands is followed by one read, ``POST_COMMAND_READ_DELAY_SECONDS``
+        after the last of them (``d2_01.py`` explains the value).
+        """
+        if self._measurement_target is None:
+            return
+        self._cancel_measurement_read_timer()
+        self._measurement_read_timer = async_call_later(
+            self.hass, POST_COMMAND_READ_DELAY_SECONDS, self._measurement_read_due
+        )
+
+    @callback
+    def _measurement_read_due(self, _now: Any = None) -> None:
+        """Start the read: the measurement queries of this channel, once."""
+        self._measurement_read_timer = None
+        target = self._measurement_target
+        gateway = get_gateway(self.hass)
+        if (
+            target is None
+            or gateway is None
+            or not isinstance(gateway.entry_id, str)
+            or not getattr(gateway, "available", False)
+        ):
+            return
+        if (
+            self._measurement_read_task is not None
+            and not self._measurement_read_task.done()
+        ):
+            # The read of an earlier command has not finished: it is still
+            # queued behind another pass of the runner, or waiting for its
+            # answers. It reads the plug at this moment or later, so it
+            # covers this command too; a second one is never queued.
+            LOGGER.debug(
+                "D2-01 post-command measurement read skipped: the previous "
+                "read is still running"
+            )
+            return
+        self._measurement_read_task = self.hass.async_create_task(
+            get_d2_01_runner(self.hass, gateway.entry_id, gateway).async_run(
+                [target], reason="post-command measurement", status=False
+            ),
+            f"EnOcean D2-01 post-command measurement read for {self.entity_id}",
+        )
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -387,6 +491,8 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
                 target,
                 command_started,
             )
+        if self._measurement_target is not None:
+            self.hass.loop.call_soon_threadsafe(self._schedule_measurement_read)
 
     def _d2_frames(self, target: bool) -> tuple[tuple[list[int], list[int]], ...]:
         """Build one directed D2-01 CMD 0x1 command from the dongle Base ID."""
@@ -450,12 +556,16 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
                     frames = self._d2_frames(target)
                 except HomeAssistantError:
                     continue
-                self._send_state_packets(
+                resent = self._send_state_packets(
                     list(frames),
                     completed=lambda accepted: self._record_command_transport_result(
                         command_sequence, accepted
                     ),
                 )
+                if resent:
+                    # The actuator may switch on this resend only: the read
+                    # that follows the command is counted from it.
+                    self._schedule_measurement_read()
             if command_sequence != self._command_sequence:
                 return
             gateway = get_gateway(self.hass)

@@ -33,22 +33,28 @@ exposed, read-only.
 
 Radio discipline: a query is transmitted at start-up only when the operator
 enabled ``d2_01_query_on_start`` (off by default), when the per-actuator
-"Refresh state" button is pressed, or during the explicitly consented UTE
-association proof. Queries are serialized, one ESP3 command in flight, at
-least 250 ms apart, at most one per device and channel per pass, and never
-retried within a pass. The UTE flow runs its own separately bounded passes.
+"Refresh state" button is pressed, during the explicitly consented UTE
+association proof, or -- only when the operator set
+``d2_01_measurement_poll_minutes`` above 0 (0 by default) -- to read the
+measurements of the metering actuators: every that many minutes, and once
+about three seconds after an ON/OFF command sent to one of them. Queries are
+serialized, one ESP3 command in flight, at least 250 ms apart, at most one per
+device and channel per pass, and never retried within a pass. The UTE flow
+runs its own separately bounded passes.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any, Final
 
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from homeassistant.helpers.event import async_track_time_interval
 
 from .const import DATA_ENOCEAN, DOMAIN, LOGGER, SIGNAL_RECEIVE_MESSAGE
 from .enocean_library.protocol.constants import PACKET, RORG
@@ -70,6 +76,26 @@ from .schema import UI_DEVICE_SCHEMA
 CONF_D2_01_QUERY_ON_START: Final = "d2_01_query_on_start"
 # Opt-in post-command verification: one command plus at most two resends.
 CONF_D2_01_FEEDBACK_CHECK: Final = "d2_01_feedback_check"
+# Entry option: read the measurements of every metering D2-01 actuator every
+# that many minutes. 0, the default, disables it: neither the periodic read
+# nor the read that follows a command is ever transmitted. Metering plugs such
+# as the NodOn ASP-2-1-01 never report power or energy on their own; they only
+# answer CMD 0x6.
+CONF_D2_01_MEASUREMENT_POLL_MINUTES: Final = "d2_01_measurement_poll_minutes"
+MEASUREMENT_POLL_MAX_MINUTES: Final = 24 * 60
+# When the periodic read is enabled, one single measurement read also follows
+# every ON/OFF command sent to a metering actuator, this long after the
+# command (restarted by a newer command, so a burst is followed by one read).
+# Only the commands this integration sends count: a change made with the
+# actuator's own button is picked up by the next periodic read.
+# Three seconds is a compromise, not a settling time: the plug reports a
+# running average, so the value read then still mixes the load before and
+# after the switch. Field capture of an ASP-2-1-01 driving a 14 W lamp
+# (2026-12-18): 4 W about 3 s after switching on, 8 W about 3 s after
+# switching off, 14 W from the reads taken 19 s and more after switching on.
+# The read shows that the consumption changed without waiting for the period;
+# the next periodic read brings the settled value.
+POST_COMMAND_READ_DELAY_SECONDS: Final = 3.0
 
 DATA_D2_01_RUNNERS: Final = "d2_01_runners"
 
@@ -230,6 +256,37 @@ def d2_01_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
             )
         )
     return targets
+
+
+def d2_01_measurement_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
+    """Return the actuator channels whose measurements can be read on query.
+
+    These are the targets of ``d2_01_targets`` entitled to at least one CMD
+    0x6 query: a declared D2-01 TYPE that reports energy or power on query,
+    with a power/energy sensor row on the same sender to receive the answer.
+    """
+    return [
+        target
+        for target in d2_01_targets(rows)
+        if target.query_energy or target.query_power
+    ]
+
+
+def measurement_poll_minutes(options: Any) -> int:
+    """Return the period of the measurement read in minutes, 0 when disabled.
+
+    Only an exact integer within 1..``MEASUREMENT_POLL_MAX_MINUTES`` enables
+    the read. A missing key, 0 and anything a hand edit could have left there
+    (a boolean, a float, a string, an out-of-range number) all mean disabled:
+    the integration never transmits on its own because of a malformed option.
+    """
+    try:
+        value = options.get(CONF_D2_01_MEASUREMENT_POLL_MINUTES)
+    except AttributeError:
+        return 0
+    if isinstance(value, bool) or not isinstance(value, int):
+        return 0
+    return value if 0 < value <= MEASUREMENT_POLL_MAX_MINUTES else 0
 
 
 def measurement_companion_rows(
@@ -460,10 +517,12 @@ class D201QueryRunner:
 
     One pass is a list of targets; for each, a status query and, where the
     profile and the configured sensors justify it, an energy and/or a power
-    measurement query. Every transmission waits for the dongle's ESP3 result,
-    then for the actuator's answer up to the specification's 300 ms window
-    counted from the physical write, and keeps at least 250 ms between two
-    writes. Nothing is retried; a pass runs once.
+    measurement query. A measurement read (``status=False``) leaves the status
+    query out and transmits the measurement queries only. Every transmission
+    waits for the dongle's ESP3 result, then for the actuator's answer up to
+    the specification's 300 ms window counted from the physical write, and
+    keeps at least 250 ms between two writes. Nothing is retried; a pass runs
+    once.
     """
 
     def __init__(self, hass: HomeAssistant, gateway: Any) -> None:
@@ -474,24 +533,33 @@ class D201QueryRunner:
         self._last_write_at: float | None = None
 
     async def async_run(
-        self, targets: Iterable[D201Target], *, reason: str
+        self, targets: Iterable[D201Target], *, reason: str, status: bool = True
     ) -> D201QueryReport:
-        """Run one pass over the targets, one query at a time."""
+        """Run one pass over the targets, one query at a time.
+
+        ``status=False`` is a measurement read: the CMD 0x3 status query is
+        left out, and a target entitled to no measurement query is skipped
+        without a transmission.
+        """
         report = D201QueryReport()
         async with self._lock:
             for target in targets:
+                if not (status or target.query_energy or target.query_power):
+                    continue
                 sender_id = get_gateway_base_id(self.gateway)
                 if sender_id is None:
                     report.skipped_no_base_id += 1
                     report.outcomes.append("no_base_id")
                     continue
                 destination = list(target.dev_id)
-                commands = [
-                    (
-                        CMD_STATUS_QUERY,
-                        build_status_query(sender_id, destination, target.channel),
+                commands = []
+                if status:
+                    commands.append(
+                        (
+                            CMD_STATUS_QUERY,
+                            build_status_query(sender_id, destination, target.channel),
+                        )
                     )
-                ]
                 if target.query_energy:
                     commands.append(
                         (
@@ -711,3 +779,75 @@ async def async_startup_pass(
         report.answered,
     )
     return report
+
+
+@callback
+def async_start_measurement_poll(
+    hass: HomeAssistant,
+    entry: Any,
+    gateway: Any,
+    rows: Callable[[], Iterable[Mapping[str, Any]]],
+) -> CALLBACK_TYPE | None:
+    """Start the opt-in periodic measurement read of one entry.
+
+    Returns None, and schedules nothing, unless the operator set
+    ``d2_01_measurement_poll_minutes`` above 0. Otherwise every period one
+    pass reads the measurements of every metering actuator channel: one CMD
+    0x6 per measurement the profile reports on query (energy, power), no
+    status query, through the entry's runner -- so the queries are serialized
+    with every other D2-01 query, at least 250 ms apart, and never retried.
+    The first pass runs one period after start-up, not at start-up.
+
+    ``rows`` is called at every period: adding or removing a device does not
+    reload the entry, and the read must follow the rows as they are then. A
+    period that comes while the previous pass is still running, or while the
+    dongle is unavailable, is skipped rather than queued. The returned
+    callback stops the timer and cancels a pass in progress.
+    """
+    minutes = measurement_poll_minutes(entry.options)
+    if not minutes:
+        return None
+    running: asyncio.Task[Any] | None = None
+
+    async def _async_pass(targets: list[D201Target]) -> None:
+        runner = get_d2_01_runner(hass, entry.entry_id, gateway)
+        await runner.async_run(targets, reason="periodic measurement", status=False)
+
+    @callback
+    def _async_period_elapsed(_now: datetime) -> None:
+        nonlocal running
+        if running is not None and not running.done():
+            LOGGER.debug(
+                "D2-01 periodic measurement read skipped: the previous pass is "
+                "still running"
+            )
+            return
+        if not getattr(gateway, "available", False):
+            LOGGER.debug(
+                "D2-01 periodic measurement read skipped: the dongle is unavailable"
+            )
+            return
+        targets = d2_01_measurement_targets(rows())
+        if not targets:
+            return
+        running = entry.async_create_background_task(
+            hass, _async_pass(targets), "EnOcean D2-01 periodic measurement read"
+        )
+
+    unsubscribe = async_track_time_interval(
+        hass, _async_period_elapsed, timedelta(minutes=minutes)
+    )
+
+    @callback
+    def _async_stop() -> None:
+        unsubscribe()
+        if running is not None and not running.done():
+            running.cancel()
+
+    LOGGER.info(
+        "D2-01 periodic measurement read enabled: every %d min for the metering "
+        "actuators, plus one read %g s after each ON/OFF command sent to them",
+        minutes,
+        POST_COMMAND_READ_DELAY_SECONDS,
+    )
+    return _async_stop

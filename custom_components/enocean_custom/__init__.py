@@ -33,6 +33,7 @@ from .const import (
 )
 from .d2_01 import (
     CONF_D2_01_QUERY_ON_START,
+    async_start_measurement_poll,
     async_startup_pass,
     d2_01_targets,
     drop_d2_01_runner,
@@ -238,6 +239,14 @@ async def async_setup_entry(
             ),
             "EnOcean D2-01 start-up state query",
         )
+    # Opt-in only (0 minutes by default: nothing is scheduled or transmitted).
+    # The rows are read at every period: a device added, removed or given a
+    # measurement row later does not reload the entry.
+    stop_measurement_poll = async_start_measurement_poll(
+        hass, entry, gateway, lambda: configured_rows(entry)
+    )
+    if stop_measurement_poll is not None:
+        entry.async_on_unload(stop_measurement_poll)
     return True
 
 
@@ -370,7 +379,8 @@ def _async_entry_updated(entry: ConfigEntry):
     Three kinds of change reach the listener:
 
     * a setting other than the device rows changed (availability, D2-01
-      start-up query): the entry is reloaded, exactly as before;
+      start-up query, measurement read period): the entry is reloaded,
+      exactly as before;
     * the subentries changed (the *Add device* subentry flow, a reconfigure,
       a rename or a delete from the integration page): the ``ui_devices``
       mirror is rewritten and the entities of an added or rewritten subentry

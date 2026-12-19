@@ -85,7 +85,7 @@
           "declare_profile": "Profil eines vorhandenen Geräts deklarieren",
           "manage": "UI-Geräte verwalten",
           "settings": "Verfügbarkeit und stumme Geräte",
-          "actuators": "D2-01-Aktoren: Statusabfrage beim Start",
+          "actuators": "D2-01-Aktoren: Statusabfrage und Messwertabfrage",
           "simulation": "Simulierte Telegramme (nur Administratoren)",
           "import_yaml": "YAML-Geräte importieren"
         }
@@ -121,14 +121,16 @@
       },
       "actuators": {
         "title": "D2-01-Aktoren",
-        "description": "Optional, standardmäßig aus. Wenn aktiviert, wird jeder der {count} konfigurierten D2-01-Aktorkanäle (Relais, die mit gerichteten D2-Befehlen gesteuert werden; Ubiwizz-Zeilen, die einen Taster emulieren, sind nicht betroffen) nach jedem Start oder Neuladen einmal mit einer Actuator Status Query (CMD 0x3) nach seinem Status gefragt, damit Schalter „unbekannt“ verlassen, ohne auf das nächste Telegramm zu warten. Abfragen werden nacheinander gesendet, mindestens 250 ms auseinander, und nie wiederholt; der Aktor muss innerhalb des 300-ms-Fensters der EEP-Spezifikation antworten. Die Schaltfläche „Status aktualisieren“ jedes Aktors sendet dieselbe Abfrage auf Anforderung, unabhängig von dieser Einstellung.",
+        "description": "Optional, standardmäßig aus. Wenn aktiviert, wird jeder der {count} konfigurierten D2-01-Aktorkanäle (Relais, die mit gerichteten D2-Befehlen gesteuert werden; Ubiwizz-Zeilen, die einen Taster emulieren, sind nicht betroffen) nach jedem Start oder Neuladen einmal mit einer Actuator Status Query (CMD 0x3) nach seinem Status gefragt, damit Schalter „unbekannt“ verlassen, ohne auf das nächste Telegramm zu warten. Abfragen werden nacheinander gesendet, mindestens 250 ms auseinander, und nie wiederholt; der Aktor muss innerhalb des 300-ms-Fensters der EEP-Spezifikation antworten. Die Schaltfläche „Status aktualisieren“ jedes Aktors sendet dieselbe Abfrage auf Anforderung, unabhängig von dieser Einstellung.\n\nMesswertabfrage, ebenfalls standardmäßig aus: {metering_count} dieser Kanäle gehören zu einem messenden Aktor (ein Profil, das Energie oder Leistung auf Abfrage meldet, mit seiner Leistungs-/Energiesensor-Zeile). Manche, etwa die NodOn ASP-2-1-01, senden ihre Messwerte nie von sich aus. Bei einem Intervall über 0 wird jeder von ihnen in diesem Abstand mit einer Actuator Measurement Query (CMD 0x6) je Messgröße, die sein Profil meldet (Energie, Leistung), abgefragt, und einmal etwa 3 Sekunden nach jedem EIN/AUS-Befehl, den Home Assistant an ihn sendet; es gilt dieselbe Disziplin: eine Abfrage nach der anderen, nie wiederholt.",
         "data": {
           "d2_01_query_on_start": "Jeden D2-01-Aktor nach dem Start einmal abfragen",
-          "d2_01_feedback_check": "Status nach D2-01-Befehlen prüfen"
+          "d2_01_feedback_check": "Status nach D2-01-Befehlen prüfen",
+          "d2_01_measurement_poll_minutes": "Messwerte messender Aktoren abfragen alle (Minuten)"
         },
         "data_description": {
           "d2_01_query_on_start": "Sendet nach jedem Start oder Neuladen eine Funkabfrage pro Aktorkanal. Lassen Sie es aus, wenn diese Integration nie von sich aus senden soll.",
-          "d2_01_feedback_check": "Standardmäßig aus. Nach einem gerichteten EIN/AUS-Befehl 1,5 Sekunden auf den gewünschten neuen Status warten, zweimal erneut senden und dann enocean_custom_no_feedback auslösen. Der angezeigte Status kommt weiterhin nur aus Rückmeldungen."
+          "d2_01_feedback_check": "Standardmäßig aus. Nach einem gerichteten EIN/AUS-Befehl 1,5 Sekunden auf den gewünschten neuen Status warten, zweimal erneut senden und dann enocean_custom_no_feedback auslösen. Der angezeigte Status kommt weiterhin nur aus Rückmeldungen.",
+          "d2_01_measurement_poll_minutes": "0 = nie (Standard): Weder die periodische Abfrage noch die Abfrage nach einem Befehl wird gesendet. Von 1 bis 1440: in diesem Abstand eine Abfrage je Messgröße, die das Profil meldet (Energie, Leistung), pro Kanal eines messenden Aktors, dazu eine einzige Abfrage etwa 3 Sekunden nach jedem EIN/AUS-Befehl, den Home Assistant an ihn sendet. Auf eine Änderung über die Taste des Aktors selbst folgt keine Abfrage; die nächste periodische Abfrage erfasst sie. Die 3 Sekunden nach dem Schalten gelesene Leistung ist noch ein vorübergehender Mittelwert (beobachtet an einer NodOn ASP-2-1-01 mit einer 14-W-Lampe: 4 W kurz nach dem Einschalten, 8 W kurz nach dem Ausschalten); die nächste periodische Abfrage liefert den eingeschwungenen Wert."
         }
       },
       "simulation": {
@@ -448,7 +450,7 @@
           },
           "data_description": {
             "catalog_product": "Es werden nur Produkte mit einem nutzbaren Decoder für den Typ dieser Zeile aufgeführt. Lassen Sie Benutzerdefiniert stehen, um das EEP selbst einzugeben, oder lassen Sie das EEP leer, um nur umzubenennen.",
-            "enable_metering": "Wird angeboten, wenn das deklarierte D2-01-Profil des Geräts Energie oder Leistung auf Abfrage meldet (zum Beispiel die NodOn ASP-2-1-01) und es diese Sensoren noch nicht hat. Fügt diesem Gerät eine Leistungs-/Energiesensor-Zeile hinzu; der vorhandene Schalter behält Entität, Unique-ID und Namen. Messwerte kommen, wenn die Schaltfläche „Status aktualisieren“ gedrückt wird: Die Steckdose sendet sie nie von sich aus."
+            "enable_metering": "Wird angeboten, wenn das deklarierte D2-01-Profil des Geräts Energie oder Leistung auf Abfrage meldet (zum Beispiel die NodOn ASP-2-1-01) und es diese Sensoren noch nicht hat. Fügt diesem Gerät eine Leistungs-/Energiesensor-Zeile hinzu; der vorhandene Schalter behält Entität, Unique-ID und Namen. Messwerte kommen, wenn die Schaltfläche „Status aktualisieren“ gedrückt wird, und mit der periodischen Abfrage unter Konfigurieren → D2-01-Aktoren: Die Steckdose sendet sie nie von sich aus."
           }
         }
       },

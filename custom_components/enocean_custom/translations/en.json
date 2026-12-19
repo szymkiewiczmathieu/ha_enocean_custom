@@ -85,7 +85,7 @@
           "declare_profile": "Declare the profile of an existing device",
           "manage": "Manage UI devices",
           "settings": "Availability and silent devices",
-          "actuators": "D2-01 actuators: state query at start-up",
+          "actuators": "D2-01 actuators: state query and measurement read",
           "simulation": "Simulated telegrams (admin only)",
           "import_yaml": "Import YAML devices"
         }
@@ -121,14 +121,16 @@
       },
       "actuators": {
         "title": "D2-01 actuators",
-        "description": "Optional, off by default. When enabled, each of the {count} configured D2-01 actuator channels (relays driven with directed D2 commands; Ubiwizz rows emulating a rocker are not concerned) is asked once for its status after every start-up or reload with one Actuator Status Query (CMD 0x3), so switches leave \"unknown\" without waiting for the next telegram. Queries are sent one at a time, at least 250 ms apart, and never repeated; the actuator must answer within the 300 ms window of the EEP specification. The \"Refresh state\" button of each actuator sends the same query on demand, whatever this setting.",
+        "description": "Optional, off by default. When enabled, each of the {count} configured D2-01 actuator channels (relays driven with directed D2 commands; Ubiwizz rows emulating a rocker are not concerned) is asked once for its status after every start-up or reload with one Actuator Status Query (CMD 0x3), so switches leave \"unknown\" without waiting for the next telegram. Queries are sent one at a time, at least 250 ms apart, and never repeated; the actuator must answer within the 300 ms window of the EEP specification. The \"Refresh state\" button of each actuator sends the same query on demand, whatever this setting.\n\nMeasurement read, also off by default: {metering_count} of these channels belong to a metering actuator (a profile that reports energy or power on query, with its power/energy sensor row). Some of them, such as the NodOn ASP-2-1-01, never send their measurements on their own. With a period above 0, each of them is asked for the measurements its profile reports (energy, power), one Actuator Measurement Query (CMD 0x6) per measurement, every that many minutes, and once about 3 seconds after each ON/OFF command Home Assistant sends to it; the same discipline applies: one query at a time, never repeated.",
         "data": {
           "d2_01_query_on_start": "Query every D2-01 actuator once after start-up",
-          "d2_01_feedback_check": "Verify state after D2-01 commands"
+          "d2_01_feedback_check": "Verify state after D2-01 commands",
+          "d2_01_measurement_poll_minutes": "Read the measurements of metering actuators every (minutes)"
         },
         "data_description": {
           "d2_01_query_on_start": "Transmits one radio query per actuator channel after each start-up or reload. Leave off if you prefer this integration to never transmit on its own.",
-          "d2_01_feedback_check": "Off by default. After a directed ON/OFF command, wait 1.5 seconds for the requested new state; try twice more if needed, then fire enocean_custom_no_feedback. Displayed state remains feedback-only."
+          "d2_01_feedback_check": "Off by default. After a directed ON/OFF command, wait 1.5 seconds for the requested new state; try twice more if needed, then fire enocean_custom_no_feedback. Displayed state remains feedback-only.",
+          "d2_01_measurement_poll_minutes": "0 = never (default): neither the periodic read nor the read after a command is transmitted. From 1 to 1440: every that many minutes, one query per measurement the profile reports (energy, power) for each metering actuator channel, plus one single read about 3 seconds after each ON/OFF command Home Assistant sends to it. A change made with the actuator's own button is not followed by a read; the next periodic read covers it. The power read 3 seconds after switching is still a transient average (observed on a NodOn ASP-2-1-01 with a 14 W lamp: 4 W just after switching on, 8 W just after switching off); the next periodic read brings the settled value."
         }
       },
       "simulation": {
@@ -448,7 +450,7 @@
           },
           "data_description": {
             "catalog_product": "Only products with a usable decoder for this row's type are listed. Leave on Custom to type the EEP yourself, or leave the EEP empty to only rename.",
-            "enable_metering": "Offered when the device's declared D2-01 profile reports energy or power on query (for instance the NodOn ASP-2-1-01) and it has no such sensors yet. Adds one power/energy sensor row to this device; the existing switch keeps its entity, unique ID and name. Readings arrive when the Refresh state button is pressed: the plug never sends them on its own."
+            "enable_metering": "Offered when the device's declared D2-01 profile reports energy or power on query (for instance the NodOn ASP-2-1-01) and it has no such sensors yet. Adds one power/energy sensor row to this device; the existing switch keeps its entity, unique ID and name. Readings arrive when the Refresh state button is pressed, and with the periodic read set under Configure → D2-01 actuators: the plug never sends them on its own."
           }
         }
       },

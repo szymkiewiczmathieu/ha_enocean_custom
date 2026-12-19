@@ -85,7 +85,7 @@
           "declare_profile": "Déclarer le profil d'un équipement existant",
           "manage": "Gérer les équipements de l'interface",
           "settings": "Disponibilité et équipements silencieux",
-          "actuators": "Actionneurs D2-01 : requête d'état au démarrage",
+          "actuators": "Actionneurs D2-01 : requête d'état et relevé des mesures",
           "simulation": "Télégrammes simulés (administrateur uniquement)",
           "import_yaml": "Importer les équipements YAML"
         }
@@ -121,14 +121,16 @@
       },
       "actuators": {
         "title": "Actionneurs D2-01",
-        "description": "Optionnel, désactivé par défaut. Lorsque c'est activé, chacun des {count} canaux d'actionneur D2-01 configurés (relais pilotés par commandes D2 adressées ; les lignes Ubiwizz émulant un interrupteur ne sont pas concernées) reçoit une seule requête d'état (Actuator Status Query, CMD 0x3) après chaque démarrage ou rechargement, pour que les interrupteurs sortent de « inconnu » sans attendre le prochain télégramme. Les requêtes sont envoyées une par une, espacées d'au moins 250 ms, et jamais répétées ; l'actionneur doit répondre dans la fenêtre de 300 ms de la spécification EEP. Le bouton « Actualiser l'état » de chaque actionneur envoie la même requête à la demande, quel que soit ce réglage.",
+        "description": "Optionnel, désactivé par défaut. Lorsque c'est activé, chacun des {count} canaux d'actionneur D2-01 configurés (relais pilotés par commandes D2 adressées ; les lignes Ubiwizz émulant un interrupteur ne sont pas concernées) reçoit une seule requête d'état (Actuator Status Query, CMD 0x3) après chaque démarrage ou rechargement, pour que les interrupteurs sortent de « inconnu » sans attendre le prochain télégramme. Les requêtes sont envoyées une par une, espacées d'au moins 250 ms, et jamais répétées ; l'actionneur doit répondre dans la fenêtre de 300 ms de la spécification EEP. Le bouton « Actualiser l'état » de chaque actionneur envoie la même requête à la demande, quel que soit ce réglage.\n\nRelevé des mesures, lui aussi désactivé par défaut : {metering_count} de ces canaux appartiennent à un actionneur à mesure (profil qui rapporte l'énergie ou la puissance sur requête, avec sa ligne capteur puissance/énergie). Certains, comme la NodOn ASP-2-1-01, n'envoient jamais leurs mesures d'eux-mêmes. Avec une période supérieure à 0, chacun reçoit une requête de mesure (Actuator Measurement Query, CMD 0x6) par grandeur que son profil rapporte (énergie, puissance) à chaque période, et une seule fois environ 3 secondes après chaque commande ON/OFF que Home Assistant lui envoie ; même discipline : une requête à la fois, jamais répétée.",
         "data": {
           "d2_01_query_on_start": "Interroger chaque actionneur D2-01 une fois après le démarrage",
-          "d2_01_feedback_check": "Vérifier l'état après les commandes D2-01"
+          "d2_01_feedback_check": "Vérifier l'état après les commandes D2-01",
+          "d2_01_measurement_poll_minutes": "Relever les mesures des actionneurs à mesure toutes les (minutes)"
         },
         "data_description": {
           "d2_01_query_on_start": "Émet une requête radio par canal d'actionneur après chaque démarrage ou rechargement. Laissez désactivé si vous préférez que cette intégration n'émette jamais de sa propre initiative.",
-          "d2_01_feedback_check": "Désactivé par défaut. Après une commande ON/OFF adressée, attend 1,5 s le nouvel état demandé, essaie encore deux fois, puis émet enocean_custom_no_feedback. L'état affiché reste fondé uniquement sur le retour radio."
+          "d2_01_feedback_check": "Désactivé par défaut. Après une commande ON/OFF adressée, attend 1,5 s le nouvel état demandé, essaie encore deux fois, puis émet enocean_custom_no_feedback. L'état affiché reste fondé uniquement sur le retour radio.",
+          "d2_01_measurement_poll_minutes": "0 = jamais (défaut) : ni le relevé périodique ni le relevé après commande ne sont émis. De 1 à 1440 : à chaque période, une requête par grandeur que le profil rapporte (énergie, puissance) pour chaque canal d'actionneur à mesure, plus un relevé unique environ 3 secondes après chaque commande ON/OFF que Home Assistant lui envoie. Un changement fait avec le bouton de l'actionneur lui-même n'est pas suivi d'un relevé ; le relevé périodique suivant le couvre. La puissance lue 3 secondes après une commutation est encore une moyenne transitoire (observé sur une NodOn ASP-2-1-01 avec une lampe de 14 W : 4 W juste après l'allumage, 8 W juste après l'extinction) ; le relevé périodique suivant apporte la valeur stabilisée."
         }
       },
       "simulation": {
@@ -448,7 +450,7 @@
           },
           "data_description": {
             "catalog_product": "Seuls les produits disposant d'un décodeur utilisable pour le type de cette ligne sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même, ou laissez l'EEP vide pour seulement renommer.",
-            "enable_metering": "Proposé lorsque le profil D2-01 déclaré de l’appareil rapporte l’énergie ou la puissance sur requête (par exemple la NodOn ASP-2-1-01) et qu’il n’a pas encore ces capteurs. Ajoute une ligne capteur puissance/énergie à cet appareil ; l’interrupteur existant conserve son entité, son unique ID et son nom. Les mesures arrivent lorsque le bouton Actualiser l’état est pressé : la prise ne les envoie jamais d’elle-même."
+            "enable_metering": "Proposé lorsque le profil D2-01 déclaré de l’appareil rapporte l’énergie ou la puissance sur requête (par exemple la NodOn ASP-2-1-01) et qu’il n’a pas encore ces capteurs. Ajoute une ligne capteur puissance/énergie à cet appareil ; l’interrupteur existant conserve son entité, son unique ID et son nom. Les mesures arrivent lorsque le bouton Actualiser l’état est pressé, et avec le relevé périodique réglé sous Configurer → Actionneurs D2-01 : la prise ne les envoie jamais d’elle-même."
           }
         }
       },

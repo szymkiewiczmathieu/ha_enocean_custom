@@ -40,12 +40,16 @@ from .const import (
 )
 from .d2_01 import (
     CONF_D2_01_FEEDBACK_CHECK,
+    CONF_D2_01_MEASUREMENT_POLL_MINUTES,
     CONF_D2_01_QUERY_ON_START,
+    MEASUREMENT_POLL_MAX_MINUTES,
     D201Target,
+    d2_01_measurement_targets,
     d2_01_targets,
     get_d2_01_runner,
     is_measurement_row,
     measurement_companion_rows,
+    measurement_poll_minutes,
     measurement_row_collides,
 )
 from .device_catalog import (
@@ -755,51 +759,77 @@ class EnOceanOptionsFlow(OptionsFlow):
         )
 
     async def async_step_actuators(self, user_input=None):
-        """Edit the D2-01 actuator settings: the opt-in start-up state query.
+        """Edit the D2-01 actuator settings; every one of them is opt-in.
 
-        Off by default. When enabled, every D2-01 actuator channel (``switch``
-        rows with ``switch_type: default``) is asked once for its status after
-        each start-up or reload, one query at a time; saving reloads the entry
-        and therefore runs the first pass. Nothing else transmits on its own.
+        * Start-up state query, off by default: every D2-01 actuator channel
+          (``switch`` rows with ``switch_type: default``) is asked once for its
+          status after each start-up or reload, one query at a time; saving
+          reloads the entry and therefore runs the first pass.
+        * Command feedback check, off by default.
+        * Measurement read period in minutes, 0 (disabled) by default: the
+          measurements of the metering actuators are read every that many
+          minutes, and once about three seconds after each ON/OFF command
+          sent to one of them (``d2_01.py``).
+
+        Nothing else transmits on its own. The rows are never touched.
         """
-        current = self.config_entry.options.get(CONF_D2_01_QUERY_ON_START) is True
-        if user_input is None:
-            return self.async_show_form(
-                step_id="actuators",
-                data_schema=vol.Schema(
-                    {
-                        vol.Required(
-                            CONF_D2_01_QUERY_ON_START, default=current
-                        ): selector.BooleanSelector(),
-                        vol.Required(
-                            CONF_D2_01_FEEDBACK_CHECK,
-                            default=self.config_entry.options.get(
-                                CONF_D2_01_FEEDBACK_CHECK
-                            )
-                            is True,
-                        ): selector.BooleanSelector(),
-                    }
-                ),
-                description_placeholders={
-                    "count": str(
-                        len(
-                            d2_01_targets(
-                                valid_ui_devices(
-                                    stored_ui_rows(self.config_entry.options)
-                                )
-                            )
-                        )
-                    )
-                },
+        options = self.config_entry.options
+        rows = valid_ui_devices(stored_ui_rows(options))
+        if user_input is not None:
+            # The form always submits the period; a caller that leaves it out
+            # keeps the stored one.
+            minutes = _exact_int(
+                user_input.get(
+                    CONF_D2_01_MEASUREMENT_POLL_MINUTES,
+                    measurement_poll_minutes(options),
+                )
             )
-        updated_options = dict(self.config_entry.options)
-        updated_options[CONF_D2_01_QUERY_ON_START] = (
-            user_input.get(CONF_D2_01_QUERY_ON_START) is True
+            if minutes is not None and 0 <= minutes <= MEASUREMENT_POLL_MAX_MINUTES:
+                updated_options = dict(options)
+                updated_options[CONF_D2_01_QUERY_ON_START] = (
+                    user_input.get(CONF_D2_01_QUERY_ON_START) is True
+                )
+                updated_options[CONF_D2_01_FEEDBACK_CHECK] = (
+                    user_input.get(CONF_D2_01_FEEDBACK_CHECK) is True
+                )
+                updated_options[CONF_D2_01_MEASUREMENT_POLL_MINUTES] = minutes
+                return self.async_create_entry(title="", data=updated_options)
+        return self.async_show_form(
+            step_id="actuators",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_D2_01_QUERY_ON_START,
+                        default=options.get(CONF_D2_01_QUERY_ON_START) is True,
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_D2_01_FEEDBACK_CHECK,
+                        default=options.get(CONF_D2_01_FEEDBACK_CHECK) is True,
+                    ): selector.BooleanSelector(),
+                    vol.Required(
+                        CONF_D2_01_MEASUREMENT_POLL_MINUTES,
+                        default=measurement_poll_minutes(options),
+                    ): selector.NumberSelector(
+                        selector.NumberSelectorConfig(
+                            min=0,
+                            max=MEASUREMENT_POLL_MAX_MINUTES,
+                            step=1,
+                            unit_of_measurement="min",
+                            mode=selector.NumberSelectorMode.BOX,
+                        )
+                    ),
+                }
+            ),
+            errors=(
+                {}
+                if user_input is None
+                else {CONF_D2_01_MEASUREMENT_POLL_MINUTES: "invalid_exact_integer"}
+            ),
+            description_placeholders={
+                "count": str(len(d2_01_targets(rows))),
+                "metering_count": str(len(d2_01_measurement_targets(rows))),
+            },
         )
-        updated_options[CONF_D2_01_FEEDBACK_CHECK] = (
-            user_input.get(CONF_D2_01_FEEDBACK_CHECK) is True
-        )
-        return self.async_create_entry(title="", data=updated_options)
 
     async def async_step_simulation(self, user_input=None):
         """Enable admin-only receive-chain simulations, off by default."""

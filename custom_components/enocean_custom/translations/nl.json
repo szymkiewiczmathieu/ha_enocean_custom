@@ -85,7 +85,7 @@
           "declare_profile": "Het profiel van een bestaand apparaat declareren",
           "manage": "UI-apparaten beheren",
           "settings": "Beschikbaarheid en stille apparaten",
-          "actuators": "D2-01-actoren: statusopvraag bij het opstarten",
+          "actuators": "D2-01-actoren: statusopvraag en meetwaarden uitlezen",
           "simulation": "Gesimuleerde telegrammen (alleen beheerders)",
           "import_yaml": "YAML-apparaten importeren"
         }
@@ -121,14 +121,16 @@
       },
       "actuators": {
         "title": "D2-01-actoren",
-        "description": "Optioneel, standaard uit. Wanneer ingeschakeld, wordt elk van de {count} geconfigureerde D2-01-actorkanalen (relais aangestuurd met gerichte D2-commando's; Ubiwizz-rijen die een drukknop emuleren vallen hier niet onder) na elke start of herlaad één keer om zijn status gevraagd met een Actuator Status Query (CMD 0x3), zodat schakelaars \"onbekend\" verlaten zonder op het volgende telegram te wachten. Opvragen worden één voor één verzonden, minstens 250 ms uit elkaar, en nooit herhaald; de actor moet binnen het 300 ms-venster van de EEP-specificatie antwoorden. De knop \"Status vernieuwen\" van elke actor verzendt dezelfde opvraag op verzoek, ongeacht deze instelling.",
+        "description": "Optioneel, standaard uit. Wanneer ingeschakeld, wordt elk van de {count} geconfigureerde D2-01-actorkanalen (relais aangestuurd met gerichte D2-commando's; Ubiwizz-rijen die een drukknop emuleren vallen hier niet onder) na elke start of herlaad één keer om zijn status gevraagd met een Actuator Status Query (CMD 0x3), zodat schakelaars \"onbekend\" verlaten zonder op het volgende telegram te wachten. Opvragen worden één voor één verzonden, minstens 250 ms uit elkaar, en nooit herhaald; de actor moet binnen het 300 ms-venster van de EEP-specificatie antwoorden. De knop \"Status vernieuwen\" van elke actor verzendt dezelfde opvraag op verzoek, ongeacht deze instelling.\n\nMeetwaarden uitlezen, eveneens standaard uit: {metering_count} van deze kanalen horen bij een metende actor (een profiel dat energie of vermogen op verzoek rapporteert, met zijn vermogens-/energiesensorrij). Sommige, zoals de NodOn ASP-2-1-01, verzenden hun metingen nooit uit zichzelf. Met een interval boven 0 krijgt elk daarvan om de zoveel minuten één opvraag (Actuator Measurement Query, CMD 0x6) per grootheid die zijn profiel rapporteert (energie, vermogen), en één keer ongeveer 3 seconden na elk AAN/UIT-commando dat Home Assistant ernaar verzendt; dezelfde discipline geldt: één opvraag tegelijk, nooit herhaald.",
         "data": {
           "d2_01_query_on_start": "Elke D2-01-actor één keer opvragen na het opstarten",
-          "d2_01_feedback_check": "Status controleren na D2-01-commando's"
+          "d2_01_feedback_check": "Status controleren na D2-01-commando's",
+          "d2_01_measurement_poll_minutes": "Metingen van metende actoren uitlezen elke (minuten)"
         },
         "data_description": {
           "d2_01_query_on_start": "Verzendt na elke start of herlaad één radio-opvraag per actorkanaal. Laat uit als u liever hebt dat deze integratie nooit op eigen initiatief zendt.",
-          "d2_01_feedback_check": "Standaard uit. Wacht na een gericht AAN/UIT-commando 1,5 seconden op de gevraagde nieuwe status, probeer daarna nog tweemaal en vuur daarna enocean_custom_no_feedback. De getoonde status blijft uitsluitend op terugmelding gebaseerd."
+          "d2_01_feedback_check": "Standaard uit. Wacht na een gericht AAN/UIT-commando 1,5 seconden op de gevraagde nieuwe status, probeer daarna nog tweemaal en vuur daarna enocean_custom_no_feedback. De getoonde status blijft uitsluitend op terugmelding gebaseerd.",
+          "d2_01_measurement_poll_minutes": "0 = nooit (standaard): noch de periodieke uitlezing, noch de uitlezing na een commando wordt verzonden. Van 1 tot 1440: om de zoveel minuten één opvraag per grootheid die het profiel rapporteert (energie, vermogen) voor elk kanaal van een metende actor, plus één enkele uitlezing ongeveer 3 seconden na elk AAN/UIT-commando dat Home Assistant ernaar verzendt. Een wijziging met de knop van de actor zelf wordt niet door een uitlezing gevolgd; de volgende periodieke uitlezing dekt die. Het vermogen dat 3 seconden na het schakelen wordt gelezen, is nog een voorbijgaand gemiddelde (waargenomen op een NodOn ASP-2-1-01 met een lamp van 14 W: 4 W vlak na het inschakelen, 8 W vlak na het uitschakelen); de volgende periodieke uitlezing geeft de gestabiliseerde waarde."
         }
       },
       "simulation": {
@@ -448,7 +450,7 @@
           },
           "data_description": {
             "catalog_product": "Alleen producten met een bruikbare decoder voor het type van deze rij worden getoond. Laat op Aangepast staan om het EEP zelf in te typen, of laat het EEP leeg om alleen te hernoemen.",
-            "enable_metering": "Aangeboden wanneer het gedeclareerde D2-01-profiel van het apparaat energie of vermogen op verzoek rapporteert (bijvoorbeeld de NodOn ASP-2-1-01) en het die sensoren nog niet heeft. Voegt één vermogens-/energiesensorrij aan dit apparaat toe; de bestaande schakelaar behoudt zijn entiteit, unieke ID en naam. Metingen komen binnen wanneer op de knop Status vernieuwen wordt gedrukt: de stekker verzendt ze nooit uit zichzelf."
+            "enable_metering": "Aangeboden wanneer het gedeclareerde D2-01-profiel van het apparaat energie of vermogen op verzoek rapporteert (bijvoorbeeld de NodOn ASP-2-1-01) en het die sensoren nog niet heeft. Voegt één vermogens-/energiesensorrij aan dit apparaat toe; de bestaande schakelaar behoudt zijn entiteit, unieke ID en naam. Metingen komen binnen wanneer op de knop Status vernieuwen wordt gedrukt, en met de periodieke uitlezing onder Configureren → D2-01-actoren: de stekker verzendt ze nooit uit zichzelf."
           }
         }
       },
