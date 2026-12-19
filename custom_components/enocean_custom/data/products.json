@@ -10,12 +10,14 @@
       "model": "ASP-2-1-00 (Smart Plug)",
       "eep": "D2-01-0A",
       "platforms": ["switch"],
-      "channels": [0],
+      "channels": [1],
       "teach_in": "ute",
       "support": "manual",
       "evidence": [
-        "NodOn ASP-2-1-x0 User Guide (EnOcean Alliance product page)"
-      ]
+        "NodOn ASP-2-1-x0 User Guide (EnOcean Alliance product page)",
+        "Radio capture of one plug, 2026-12-18 (docs/nodon-asp-pairing.md)"
+      ],
+      "notes": "Captured: the single output answers as I/O channel 1, while the UTE request carries DB5 0x01, the plug's number of channels. Associate the plug through the UTE association with Output 2 (channel 1); this recipe only declares the profile on an existing row."
     },
     "nodon_asp_2_1_01": {
       "manufacturer": "NodOn",
@@ -26,9 +28,10 @@
       "teach_in": "ute",
       "support": "manual",
       "evidence": [
-        "NodOn ASP-2-1-x1 User Guide (EnOcean Alliance product page)"
+        "NodOn ASP-2-1-x1 User Guide (EnOcean Alliance product page)",
+        "Radio capture of one plug, 2026-12-18 (docs/nodon-asp-pairing.md)"
       ],
-      "notes": "Instantaneous power and accumulated energy metering per EEP D2-01-0B is not decoded by this release; the row still works as a plain switch."
+      "notes": "Captured: the single output answers as I/O channel 0. Energy (Wh) and power (W) are reported on query only (CMD 0x6 / CMD 0x7): the UTE association creates both sensors, and an existing row gets them from the device's Reconfigure form (Enable consumption metering)."
     },
     "nodon_sin_2_2_01": {
       "manufacturer": "NodOn",

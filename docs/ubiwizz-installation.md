@@ -12,7 +12,7 @@ that a radio ID identifies a product.
 | Ubiwizz UBID1507C              | `ubiwizz_ubid1507c`, `D2-01-12`, channels `0` and `1`  | Two default `switch` entities with channel-specific D2 feedback.     |
 | HOPPE/Ubiwizz connected handle | `F6-10-00`, `sensor` with `device_class: windowhandle` | Reports `closed`, `open`, `tilt`, or `unknown`.                      |
 | Magnetic/contact transmitter   | `D5-00-01`, `sensor` with `device_class: contact`      | Reports `open` or `closed`; 1BS teach-in values do not change state. |
-| Existing NodOn SmartPlug       | `D2-01-0A`, channel `0`                                | Existing switch path only; the Ubiwizz guided flow refuses this EEP. |
+| NodOn ASP SmartPlug            | `D2-01-0A` on channel `1`, `D2-01-0B` on channel `0`   | Since 2.19.0 the same UTE flow associates both plugs; see [nodon-asp-pairing.md](nodon-asp-pairing.md). |
 
 The UBID1507C profile must be selected explicitly. It is **not** inferred from
 a D2 telegram, EURID, QR label, or the `D2-01-12` EEP. The official material
@@ -330,7 +330,10 @@ sensor:
    on one channel does not affect the other.
 3. Confirm closed, open, and tilt telegrams for every handle before relying on
    an automation. Unsupported values intentionally report `unknown`.
-4. Keep NodOn `D2-01-0A` at channel `0` and out of the Ubiwizz guided flow.
+4. Associate a NodOn ASP plug with its own procedure
+   ([nodon-asp-pairing.md](nodon-asp-pairing.md)): the `D2-01-0A` plug answers
+   on channel `1`, the metering `D2-01-0B` plug on channel `0`, and the plug is
+   reset before its single association press.
 5. For relay control, treat ESP3 `OK` as dongle transport evidence only. Validate
    the physical result and power-cycle behavior separately on safe hardware.
 6. Keep local association and mains work outside routine Home Assistant

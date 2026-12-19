@@ -9,7 +9,7 @@ and compatible). It provides configuration-entry and YAML setup, guided device
 learning, diagnostics, native rocker triggers, automation blueprints and
 bounded actuator control without cloud services or telemetry.
 
-**Current release:** [v2.18.1](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
+**Current release:** [v2.19.0](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
 
 ![EnOcean admin panel: gateway health, device cards and signal gauges](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
 
@@ -27,6 +27,7 @@ bounded actuator control without cloud services or telemetry.
 - [Supported devices](#supported-devices)
 - [Known limitations](#known-limitations)
 - [Ubiwizz UBID1507C](#ubiwizz-ubid1507c)
+- [NodOn ASP-2-1-x0 smart plugs](#nodon-asp-2-1-x0-smart-plugs)
 - [Device subentries, migration and rollback](#device-subentries-migration-and-rollback)
 - [Removing devices or the integration](#removing-devices-or-the-integration)
 - [Troubleshooting](#troubleshooting)
@@ -116,11 +117,11 @@ rollback](#device-subentries-migration-and-rollback).
 
 Use **Configure** on the integration for everything that involves radio or a
 guided procedure: learn a device from its next telegram, add a QR/ID, pair an
-actuator, associate a Ubiwizz module from its UTE request, declare the profile
-of an existing device, manage UI-backed devices, or import eligible YAML
-`binary_sensor` and `switch` rows. Those flows write the same device rows and
-end up in the same subentries. YAML remains supported and can coexist with
-UI-managed devices.
+actuator, associate a Ubiwizz module or a NodOn ASP smart plug from its UTE
+request, declare the profile of an existing device, manage UI-backed devices,
+or import eligible YAML `binary_sensor` and `switch` rows. Those flows write
+the same device rows and end up in the same subentries. YAML remains supported
+and can coexist with UI-managed devices.
 
 **Declare the profile of an existing device** records an EEP on a row whose
 profile is unknown or was only asserted by hand. The existing entity keeps its
@@ -198,6 +199,12 @@ existing row keeps the sender ID it already has.
   selected output before the switch row is saved. Its profile comes from the
   module's own request. The flow never broadcasts UTE and never sends a D2
   relay command.
+  Since 2.19.0 the same flow, under the same conditions, also answers the two
+  NodOn ASP smart plugs: `D2-01-0A` (ASP-2-1-00) and `D2-01-0B` (ASP-2-1-01,
+  metering), manufacturer `0x046`. Both send DB5 `0x01`, their number of
+  channels: it is accepted for either selected output and never used to
+  choose one. No other D2-01 TYPE is answered. See
+  [NodOn ASP-2-1-x0 smart plugs](#nodon-asp-2-1-x0-smart-plugs).
   A separate **passive radio test** listens for one telegram from an EURID and
   sends nothing at all.
 - **ESP3 `OK` is transport evidence, not device evidence.** Switch and light
@@ -235,6 +242,20 @@ own four-byte sender ID.
   The only local setting an actuator reports back, local control, is shown
   read-only as `d2_local_control_enabled`; see Known limitations for why the
   local-settings write (CMD 0x2) is not offered.
+- **Metering D2-01 actuators can be read on a schedule.** Some of them, such
+  as the NodOn ASP-2-1-01 smart plug, never send their power or energy on
+  their own: the sensors only change when a query is answered. Besides the
+  **Refresh state** button, **Configure → D2-01 actuators** has a read period
+  in minutes, `0` (never) by default. From `1` to `1440`, every D2-01 channel
+  with a metering profile and its power/energy sensor row is asked for its
+  energy and power at that period (CMD 0x6 only, no status query), and once
+  about 3 seconds after each ON/OFF command Home Assistant sends to it. The
+  queries go through the same queue as above: one at a time, at least 250 ms
+  apart, never repeated. The read that follows a command is not a settled
+  value, because the plug reports a running average: a 14 W lamp read 4 W
+  three seconds after switching on and 8 W three seconds after switching
+  off, and 14 W from 19 seconds on. A change made with the actuator's
+  own button is picked up by the next periodic read.
 - **Availability** mirrors the serial worker: when the dongle stops, every
   entity becomes unavailable and a Repair issue is raised; availability returns
   when the link is back (the integration reconnects on its own) or after a
@@ -246,7 +267,8 @@ own four-byte sender ID.
   stop command. A climate row sends its control frame at its command
   frequency, and an A5-20-04 valve is additionally answered once after each
   of its own status telegrams (see Known limitations). The D2-01 start-up
-  query above is off by default. Nothing else is: no teach-in is ever
+  query and the D2-01 measurement read above are off by default. Nothing
+  else is: no teach-in is ever
   answered automatically, and a simulated telegram never makes the radio
   transmit.
 - **Silence detection is optional.** Under **Configure → Availability and
@@ -498,6 +520,9 @@ automation from the blueprint and fill in the inputs.
 - **Relays with real feedback.** Ubiwizz UBID1507C and NodOn D2-01 actuators are
   switched with directed D2 commands and only report `on`/`off` after their own
   status telegram, so dashboards never show a state the relay did not confirm.
+- **Consumption of a plugged-in appliance.** A NodOn ASP-2-1-01 smart plug
+  gets a power (W) and an energy (Wh) sensor next to its switch; set a read
+  period under **Configure → D2-01 actuators** to keep them up to date.
 - **Door and window contacts.** D5-00-01 contacts and A5-14-01 window sensors
   feed presence, security and ventilation automations.
 - **Roller shutters with position feedback.** Declare D2-05-00 TYPE 0x00 on a
@@ -514,9 +539,9 @@ In short: F6-02-01/02 rockers, F6-05-02 smoke detectors, F6-10-00 handles,
 D5-00-01 contacts, A5-14-01 window sensors, A5-12-01 meters, 8-bit A5
 temperature/humidity profiles with a manual scale, D2-14-30/41 multi-sensors,
 the generic EEP.xml sensor decoder, A5-38-08 dimmer commands, A5-20-04 valves
-(YAML), D2-01 actuators (D2-01-0A/0B/08/12), D2-01-0C pilot-wire mode selects,
-and D2-05-00 TYPE 0x00 roller
-shutters. A5-20-01 and A5-20-06 valves
+(YAML), D2-01 actuators (D2-01-0A/0B/08/12, with power and energy read on
+query for a metering TYPE such as D2-01-0B), D2-01-0C pilot-wire mode selects,
+and D2-05-00 TYPE 0x00 roller shutters. A5-20-01 and A5-20-06 valves
 are also implemented but **experimental and not validated on real
 hardware**: YAML-only, refused without an explicit `experimental_valve_ack:
 true`, see [docs/device-intelligence.md](docs/device-intelligence.md#experimental-valve-strategies-a5-20-01-and-a5-20-06).
@@ -561,6 +586,12 @@ true`, see [docs/device-intelligence.md](docs/device-intelligence.md#experimenta
   EEP 2.6.7 pp. 133-134), so a change could neither be limited to one setting
   nor verified. Only the local-control flag the actuator reports in its own
   status (CMD 0x4) is exposed, read-only.
+- **Metering D2-01 actuators are read, not subscribed to.** Because CMD 0x5
+  is not written, an actuator that does not report on its own (the NodOn
+  ASP-2-1-01 for instance) only updates its power and energy sensors when
+  it answers a query: the **Refresh state** button or the optional read
+  period. Between two reads the sensors keep their last value, and the read
+  taken 3 seconds after a command is a transient average.
 - **Secure (encrypted) telegrams, Smart Ack and Remote Management are not
   supported.** Secure telegrams are parsed as opaque frames and ignored.
 - **The 868 MHz band allows about 1 % transmit duty cycle.** Avoid automations
@@ -644,6 +675,43 @@ enabled repeater makes the USB 300 retransmit every telegram it hears, which
 extends coverage from a central location but adds radio traffic; leave it off
 unless a far device needs it.
 
+## NodOn ASP-2-1-x0 smart plugs
+
+Since 2.19.0 the two NodOn EnOcean smart plugs are associated through the same
+guided flow as the Ubiwizz module, **Configure → Associate a Ubiwizz or NodOn
+ASP module from its UTE request**. The plug announces its own profile; you
+choose the output:
+
+| Plug | EEP it announces | Output to select | Consumption |
+| --- | --- | --- | --- |
+| ASP-2-1-01, with metering | `D2-01-0B` | **Output 1 (channel 0)** | Power (W) and energy (Wh) sensors, created with the switch |
+| ASP-2-1-00, without metering | `D2-01-0A` | **Output 2 (channel 1)** | None |
+
+1. Plug it in about one metre from the dongle and reset it: hold its button
+   about 5 seconds, until the LED turns orange.
+2. In Home Assistant, enter the plug's EURID and the output, then arm the
+   listener.
+3. Only then hold the plug's button about 2 seconds, until the LED turns red.
+   Do it once.
+
+The reset is not optional. The plug's request does not say whether it is a
+teach-in or a deletion: a plug that already knows the gateway is
+disassociated by the very same exchange, and then ignores every command. A
+reset leaves it with no association, so the one exchange can only be a
+teach-in. Home Assistant saves the device only after the selected output has
+answered a read-only status query.
+
+The metering plug never sends its measurements on its own. Press **Refresh
+state**, or set the read period described under
+[How data is updated](#how-data-is-updated). A metering plug that was
+configured before 2.19, or added by hand, gets its sensors from its
+**Reconfigure** form: tick **Enable consumption metering**; the switch keeps
+its entity and unique ID.
+
+Read [NodOn ASP-2-1-x0 smart plugs: pairing](docs/nodon-asp-pairing.md) for
+the full procedure, the failure messages, the captured telegrams and what is
+not proven yet.
+
 ## Device subentries, migration and rollback
 
 **What changed in 2.11.0.** Each radio device (one four-byte EnOcean sender)
@@ -672,7 +740,10 @@ are also kept in the entry's `ui_devices` option, exactly where 2.10.x stores
 them. The guided flows under *Configure* keep reading and writing that list,
 and the integration keeps the two in step (a device added from the
 integration page shows up in *Manage UI devices*, a device removed under
-*Configure* loses its subentry, and so on).
+*Configure* loses its subentry, and so on). Since 2.19.0 the two are also
+aligned at every start-up without dropping a row: a row that only one of
+them holds is added to the other, and where both hold a different version of
+the same row the subentry's is kept.
 
 **Rollback.** The recommended way back is to restore the Home Assistant
 backup taken before the upgrade; Home Assistant has no "un-migrate".
@@ -736,6 +807,12 @@ because their subentry still exists. Delete them again from the device page.
   Normal until the actuator answers with its status telegram. If it never does, the module is not paired with the dongle's Base ID: run the guided pairing or UTE association.
 - **A D2-01 switch stays `unknown` after a restart**
   Press its **Refresh state** button, or enable **Configure → D2-01 actuators** to ask every D2-01 actuator once after each start-up. If the button leaves it `unknown`, the actuator did not answer within 300 ms: check pairing, range (signal strength sensor) and that the row's channel matches the actuator's output.
+- **The power and energy of a metering plug never change**
+  The plug only answers queries. Press **Refresh state**, or set **Configure → D2-01 actuators → Read the measurements of metering actuators every (minutes)** above 0. No **Power** or **Energy** entity on the device: open it, choose **Reconfigure** and tick **Enable consumption metering** (offered when its declared profile reports on query, such as `D2-01-0B`).
+- **The power shown right after switching a metering plug looks wrong**
+  The read taken about 3 seconds after a command is a running average that still mixes the load before and after the switch (a 14 W lamp read 4 W after switching on, 8 W after switching off). The next periodic read brings the settled value; do not trigger an automation on that first figure.
+- **A NodOn ASP plug answers the association but the device is not saved, or it ignores commands afterwards**
+  Its UTE exchange toggles the association: a plug that already knew the gateway has just been disassociated. Reset it (hold the button about 5 seconds until the LED turns orange), keep it about one metre from the dongle, check the output (channel 0 for the metering ASP-2-1-01, channel 1 for the ASP-2-1-00) and run the association once more. See [docs/nodon-asp-pairing.md](docs/nodon-asp-pairing.md).
 - **"Add device" says the ID is already configured**
   That sender already has a subentry (one per EnOcean ID). Open that device to reconfigure it, or use **Configure → Add a device** to add another channel/row to the same sender.
 - **"Configure → Add a device" says "A teach-in window is already in progress"**

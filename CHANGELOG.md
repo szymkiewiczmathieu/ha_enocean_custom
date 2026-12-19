@@ -1,5 +1,99 @@
 # Changelog
 
+## 2.19.0 - 2026-12-19
+
+### Features
+
+- **NodOn ASP-2-1-00 and ASP-2-1-01 smart plugs can be associated.** The
+  guided UTE association (**Configure → Associate a Ubiwizz or NodOn ASP
+  module from its UTE request**) now also answers the request of these two
+  plugs: `D2-01-0A` (ASP-2-1-00) and `D2-01-0B` (ASP-2-1-01, with metering),
+  manufacturer `0x046`. Radio captures of both plugs show that they send the
+  same DB5 value, `0x01`, which is their number of channels, while the
+  metering plug answers on I/O channel 0 and the other one on channel 1. The
+  output is therefore chosen in the form (Output 1 for the ASP-2-1-01, Output
+  2 for the ASP-2-1-00) and DB5 `0x01` is accepted for either, never used to
+  pick one. Channels 0 and 1 are both valid for the two profiles. The relay
+  pairing wizard, written for the Ubiwizz UBID1507C, sends these plugs to the
+  UTE association instead. The new guide
+  [docs/nodon-asp-pairing.md](docs/nodon-asp-pairing.md) gives the procedure:
+  reset the plug first, arm the listener, then press once. The reset matters
+  because the plug's request does not say whether it is a teach-in or a
+  deletion; a plug that already knows the gateway is disassociated by the
+  same exchange.
+- **Power and energy sensors for metering D2-01 actuators.** When an
+  association succeeds on a profile that reports energy or power on query
+  (the ASP-2-1-01), its **Power** (W) and **Energy** (Wh) sensors are created
+  together with the switch, on the same device. A device configured earlier
+  gets them from its **Reconfigure** form: tick **Enable consumption
+  metering**. The existing switch keeps its entity, unique ID and name.
+  Sensors that an earlier, lost configuration row left in the entity registry
+  are attached again with their entity ID and history instead of being
+  refused as duplicates.
+- **Optional periodic measurement read.** Such a plug never sends its
+  measurements on its own; it only answers a query. **Configure → D2-01
+  actuators** has a new read period in minutes, `0` (never) by default. From
+  `1` to `1440`, every D2-01 channel with a metering profile and its
+  power/energy sensor row is asked for its energy and power at that period,
+  and once about 3 seconds after each ON/OFF command Home Assistant sends to
+  it. The reads use the existing query queue: one command at a time, at least
+  250 ms apart, never repeated, and no status query is added. A plug
+  associated later, or given its sensors later, is read from the next period
+  without a reload. This replaces an automation that presses **Refresh state**
+  on a schedule.
+  The read that follows a command is not a settled value, because the plug
+  reports a running average: a 14 W lamp read 4 W about 3 seconds after
+  switching on, 8 W about 3 seconds after switching off, and 14 W from 19
+  seconds on. The next periodic read brings the settled value. A change made
+  with the plug's own button is not followed by a read; the next periodic
+  read picks it up.
+- **An unanswered UTE request says why in the debug log.** With debug logging
+  on, a request heard during an association that is not answered is logged
+  with the name of the check it failed (sender, flags, EEP, manufacturer,
+  DB5, freshness) and the values of its fields. The sender ID is never
+  logged.
+
+### Fixes
+
+- **A row held by a device subentry only is no longer dropped by the next
+  guided flow.** The guided flows under **Configure** write the `ui_devices`
+  option, and the device subentries are rebuilt from it. Where the two had
+  diverged (a storage edit, an interrupted write), associating any other
+  device removed the rows the option did not hold, with their entities: this
+  is how the power and energy sensors of a metering plug disappeared on one
+  installation. Each start-up now aligns the two stores without dropping a
+  row: a row that only one of them holds is added to the other, and where
+  both hold a different version of the same row the subentry's is kept.
+  Stores that already agree are not written. Every path that creates a
+  measurement row writes both.
+
+### Compatibility
+
+- No `unique_id`, `entity_id`, device or state of an existing entity changes,
+  and the config entry version is unchanged. A metering plug keeps the
+  identities `<sender>-<channel>` (switch), `<sender>-powersensor` and
+  `<sender>-energy`.
+- Nothing new is transmitted with the default settings: the measurement read
+  is off until a period is set, and no request is answered outside an
+  association you started.
+- The association of Ubiwizz modules is unchanged. A grid of 31 104 UTE
+  requests is replayed against a transcription of the 2.18.1 filter: every
+  request that does not declare one of the two NodOn profiles gets exactly
+  the outcome it had.
+- Saving the measurement read period reloads the integration, like the other
+  settings of that form.
+
+### Not verified on hardware
+
+- One plug of each model was captured, on one installation. Association,
+  status, switching, and the energy and power answers are proven on them;
+  another hardware revision may number its output differently.
+- The periodic read sends the measurement queries without a status query
+  before them. Every captured measurement query was answered on its own, but
+  always shortly after a status query.
+- The read period and the read after a command were exercised with simulated
+  telegrams only, not yet on the installation the captures come from.
+
 ## 2.18.1 - 2026-12-18
 
 ### Fixes

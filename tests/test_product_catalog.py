@@ -41,6 +41,9 @@ try:  # The bare unit-test environment has no Home Assistant installed.
         recipes_for_platform,
     )
     from custom_components.enocean_custom.identity import ui_device_entity_identities
+    from custom_components.enocean_custom.nodon import (
+        NODON_ASP_OBSERVED_OUTPUT_CHANNEL,
+    )
     from custom_components.enocean_custom.schema import CONF_UI_DEVICES
 
     HA_AVAILABLE = True
@@ -96,6 +99,25 @@ class CatalogFileTests(unittest.TestCase):
         self.assertEqual(PRODUCT_RECIPES["nexelec_insafe_plus"].eep, "D2-14-30")
         self.assertEqual(PRODUCT_RECIPES["hoppe_secusignal"].eep, "F6-10-00")
         self.assertEqual(PRODUCT_RECIPES["nodon_sin_2_2_01"].eep, "D2-01-12")
+
+    def test_nodon_plug_recipes_carry_the_captured_output(self):
+        # nodon.py records what the two plugs answered on the air: the
+        # ASP-2-1-00 as I/O channel 1, the metering ASP-2-1-01 as channel 0.
+        # The recipes must say the same, and no longer deny the metering.
+        for recipe_id, eep in (
+            ("nodon_asp_2_1_00", "D2-01-0A"),
+            ("nodon_asp_2_1_01", "D2-01-0B"),
+        ):
+            with self.subTest(recipe=recipe_id):
+                recipe = PRODUCT_RECIPES[recipe_id]
+                self.assertEqual(recipe.eep, eep)
+                self.assertEqual(
+                    recipe.channels, (NODON_ASP_OBSERVED_OUTPUT_CHANNEL[eep],)
+                )
+                self.assertEqual(recipe.teach_in, "ute")
+        self.assertEqual(PRODUCT_RECIPES["nodon_asp_2_1_00"].channels, (1,))
+        self.assertEqual(PRODUCT_RECIPES["nodon_asp_2_1_01"].channels, (0,))
+        self.assertNotIn("not decoded", PRODUCT_RECIPES["nodon_asp_2_1_01"].notes)
 
     def test_pending_valve_recipes_are_not_yet_selectable(self):
         # M2 (A5-20-01 / A5-20-06) is a later, experimental item; until it

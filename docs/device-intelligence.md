@@ -175,14 +175,32 @@ for its next telegram. `d2_01.py` transcribes the relevant parts of EEP 2.6.7
 | Actuator Set Local, CMD 0x2 | EEP 2.6.7 pp. 133-134 | **Not implemented.** The message rewrites every local setting at once with no "keep" value and has "Response Timing: None"; only the local-control flag echoed in CMD 0x4 is exposed, read-only. |
 | Actuator Set Measurement, CMD 0x5 | EEP 2.6.7 p. 136 | **Not implemented**: changes the actuator's autonomous reporting, no read-back. |
 
-Triggers: the per-channel **Refresh state** button (on demand) and the
+Triggers: the per-channel **Refresh state** button (on demand), the
 `d2_01_query_on_start` entry option (one pass after each start-up, off by
-default). Both run through one serialized runner per entry: one ESP3 command
-in flight, at least 250 ms between writes, at most one query per device and
-channel per pass. Rows emulating a rocker (`switch_type: RPS`, every Ubiwizz
+default) and, since 2.19.0, the `d2_01_measurement_poll_minutes` entry option
+(`0`, the default, is off; `1` to `1440` minutes). That last one is a
+measurement read: at every period one pass sends the CMD 0x6 queries of every
+channel entitled to them and no CMD 0x3; one more such read follows each
+ON/OFF command sent to one of those channels, 3 s after the command
+(`POST_COMMAND_READ_DELAY_SECONDS`), restarted by a newer command so that a
+burst is followed by a single read. A period that falls while the previous
+pass is still running, or while the dongle is unavailable, is skipped. All
+three run through one serialized runner per entry: one ESP3 command in flight,
+at least 250 ms between writes, at most one query per device and channel per
+pass, no retry. Rows emulating a rocker (`switch_type: RPS`, every Ubiwizz
 UBID1507C profile row) are not D2 actuators from this integration's point of
-view and are never queried. Hardware validation of the CMD 0x3/0x4 exchange on
-the NodOn ASP-2-1-00 and on a UTE-associated UBID1507C is still pending.
+view and are never queried.
+
+Hardware evidence, one plug of each model captured on 2026-12-18
+([nodon-asp-pairing.md](nodon-asp-pairing.md)): the CMD 0x3/0x4 exchange on a
+NodOn ASP-2-1-00 (`D2-01-0A`, which answers as I/O channel 1) and on an
+ASP-2-1-01 (`D2-01-0B`, channel 0), and the CMD 0x6/0x7 exchange on the
+ASP-2-1-01 (`D2 07 20 00 00 00 0A` = 10 Wh, `D2 07 60 00 00 00 0E` = 14 W).
+That plug sends no CMD 0x7 on its own, and its power answer is a running
+average: 4 W about 3 s after a 14 W lamp is switched on, 8 W about 3 s after
+it is switched off, 14 W from 19 s on. Still pending: the measurement-only
+pass (CMD 0x6 without a CMD 0x3 before it) on a real plug, and the CMD
+0x3/0x4 exchange on a UTE-associated UBID1507C.
 
 ### D2-01-0C pilot wire
 
@@ -258,11 +276,14 @@ Rules, enforced by `user_profiles.py` and covered by `tests/test_user_profiles.p
 This bounded inventory records manufacturer documentation, not radio identity,
 implementation support, or hardware certification. A captured EURID is never
 attributed to NodOn from an EEP alone, and ESP3 `OK` remains transport
-acceptance rather than proof that a load switched.
+acceptance rather than proof that a load switched. The two SmartPlug rows
+additionally rest on radio captures of one plug of each model
+([nodon-asp-pairing.md](nodon-asp-pairing.md)).
 
 | Documented product or family                        | EEP / documented function                                                              | Status here                                              | Required evidence before a stronger claim                            |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| ASP-2-1-00 / ASP-2-1-10 / ASP-2-1-01 SmartPlug      | `D2-01-0A`; one-channel switching, local control, status, and power-failure parameters | Manual `switch`, channel `0` only; no consumption entity | Captured fixture and safe-load commissioning with matching feedback. |
+| ASP-2-1-00 SmartPlug                                | `D2-01-0A`; one-channel switching and status                                           | UTE association since 2.19.0; the captured plug answers as I/O channel `1`; channels `0` and `1` accepted; no consumption entity | Captured on one plug: association, status, switching. Other hardware revisions and the ASP-2-1-10 variant are not captured. |
+| ASP-2-1-01 SmartPlug with metering                  | `D2-01-0B`; switching, energy and power on query                                       | UTE association since 2.19.0; the captured plug answers as I/O channel `0`; power (W) and energy (Wh) sensors read with CMD `0x6`, on demand or at the opt-in period | Captured on one plug: association, status, switching, CMD `0x7` answers. The measurement-only periodic pass is not captured. |
 | CWS-2-1-01 wall switch                              | `F6-02-01` rocker                                                                      | Manual binary-sensor or switch mapping                   | Captured RPS fixture and decoder test.                               |
 | CCS-2-1-01 card switch                              | `F6-04-01` card insertion/removal                                                      | Unsupported                                              | Telegram fixture and decoder test.                                   |
 | SIN-2-FP-01 pilot-wire module                       | `D2-01-0C` heating modes and telemetry                                                 | Six-mode select and existing W/Wh sensors; protocol-tested, not hardware-validated | Real CMD `0x8`/`0x9`/`0xA` exchange and physical mode verification. |
@@ -360,7 +381,7 @@ convenience, never proof**.
 | Recipe | EEP | Platform | Selectable today |
 | --- | --- | --- | --- |
 | NodOn ASP-2-1-00 (Smart Plug) | `D2-01-0A` | `switch` | yes |
-| NodOn ASP-2-1-01 (Smart Plug + Metering) | `D2-01-0B` | `switch` | yes (metering not decoded) |
+| NodOn ASP-2-1-01 (Smart Plug + Metering) | `D2-01-0B` | `switch` | yes; power and energy sensors are added from the device's *Reconfigure* form (*Enable consumption metering*) |
 | NodOn SIN-2-2-01 (dual switch micromodule) | `D2-01-12` | `switch` | yes |
 | NodOn SIN-2-RS-01 (roller shutter module) | `D2-05-00` | `cover` | yes, as an operator assertion; no hardware validation is implied |
 | NodOn CWS-2-1-01 (wireless wall switch) | `F6-02-01` | `binary_sensor` | yes, informational only (RPS declares no EEP) |
