@@ -661,6 +661,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._captured_id: list[int] | None = None
         self._radio_metadata: dict[str, Any] | None = None
         self._window_started_at: float | None = None
+        self._learn_task: asyncio.Task[None] | None = None
         self._pending_platform: str | None = None
         self._pending_name: str | None = None
         self._pending_manual_eep: str = ""
@@ -2334,7 +2335,14 @@ class EnOceanOptionsFlow(OptionsFlow):
         )
 
     async def async_step_learn(self, user_input=None):
-        """Wait for the next unknown EnOcean sender."""
+        """Wait for the next unknown EnOcean sender.
+
+        Home Assistant runs this step again whenever the flow is read while
+        the progress screen is up; the frontend of 2026.12 reads it right
+        after showing it. As long as our own window is still open that is
+        answered with the same progress screen. Only a window that really
+        closed without a capture is a timeout.
+        """
         manager = get_learn_manager(self.hass)
         if manager.capture_is_fresh_for(self._window_started_at):
             self._captured_id = manager.captured
@@ -2343,15 +2351,30 @@ class EnOceanOptionsFlow(OptionsFlow):
             manager.captured_metadata = None
             manager.captured_at = None
             self._window_started_at = None
+            self._learn_task = None
             return self.async_show_progress_done(next_step_id="device_form")
         if self._window_started_at is not None:
+            task = self._learn_task
+            if (
+                task is not None
+                and manager.is_active
+                and manager.window_started_at == self._window_started_at
+            ):
+                return self._show_learn_progress(task)
             # Our own window expired or was closed without a capture.
             self._window_started_at = None
+            self._learn_task = None
             return self.async_show_progress_done(next_step_id="learn_timeout")
         if not manager.start(LEARN_TIMEOUT_DEFAULT, owner=_FLOW_OWNER):
             return self.async_abort(reason="learn_in_progress")
         self._window_started_at = manager.window_started_at
-        task = self.hass.async_create_task(manager.wait())
+        self._learn_task = self.hass.async_create_task(
+            manager.wait(), "EnOcean learn window"
+        )
+        return self._show_learn_progress(self._learn_task)
+
+    def _show_learn_progress(self, task: asyncio.Task[None]):
+        """Return the listening screen bound to the window's own task."""
         return self.async_show_progress(
             step_id="learn",
             progress_action="waiting_for_device",
