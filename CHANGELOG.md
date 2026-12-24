@@ -1,5 +1,72 @@
 # Changelog
 
+## 2.20.0 - 2026-12-24
+
+A UX release: one obvious way to add a device, screens that say what they
+heard and what to do next, and a panel that answers "is everything fine?" in
+the language of the user. No entity, unique ID, automation or radio behaviour
+changes; every device and automation from 2.19.0 keeps working untouched.
+
+### Features
+
+- **The Configure menu is grouped by intent: 4 entries instead of 12.**
+  **Add a device**, **Repair or check a device**, **Remove a device** and
+  **Settings** each carry one line of explanation; the expert flows (QR code,
+  UTE association, relay pairing, profile declaration, YAML import, radio
+  test, repeater diagnostic) are one level down, under the entry they belong
+  to. The repair descriptions that cite menu paths were updated to the new
+  labels.
+- **The listening window explains itself.** While waiting, the screen says
+  the dongle is listening; when nothing new is heard, it reports what the
+  dongle did receive (message count, and whether the only senders were
+  already-configured devices, naming them) and offers to listen again, enter
+  the ID instead, or pick another method. A device that only talks when
+  pressed, a flat battery and a dongle that hears nothing at all each get
+  their own answer screen.
+- **The add-device form asks "what is it?" in plain words.** Device types are
+  translated (wall switch, window handle, motion sensor, relay, dimmer,
+  plug...) instead of raw platform names, the twelve technical lines moved
+  below the one question that matters, and the QR/ID error says exactly what
+  a valid ID looks like.
+- **Dongle, pairing and removal screens say what to check.** The detect and
+  manual-path screens explain the by-id path and USB pass-through, the
+  invalid-path error lists the causes, progress screens (listening, UTE
+  request, pairing, radio test) have titles instead of bare spinners, and
+  removal says that only Home Assistant changes — the device itself is not
+  reset.
+- **The panel follows the Home Assistant language (English and French).**
+  "Open commissioning", "Show IDs", "Observed transmitter", "Silent for 16h"
+  and friends are gone; German and Dutch keep English, as before.
+- **The Devices tab lists only your devices.** The 60+ transmitters of the
+  neighbourhood no longer bury the 40 configured ones: they live in the
+  **Add** tab, newest first, named "already configured: <name>" when known.
+  **Add this device** works while IDs are masked (an opaque server-side
+  reference replaces the raw address), and its pre-fill reaches both the
+  panel and **Configure → Add a device → Enter its ID or scan its QR code**
+  for ten minutes.
+- **Device health reads as a verdict, not an alarm.** A wall switch that only
+  talks when pressed no longer turns orange after 6 hours or red after 24;
+  each card states what is fine or what to check (battery, mounting, range),
+  a **Needs attention** filter collects the real problems, and a compact
+  status band leaves the first mobile screen to the devices.
+- **Docs and tooling.** `docs/admin-panel.md` and the README panel sections
+  match the new panel; `scripts/panel_preview.html` can render multi-channel
+  modules, fault states and both languages for review without a live system.
+
+### Fixes
+
+- **"Add a device" closed at once with "Invalid flow specified" on Home
+  Assistant 2026.12.** The 2026.12 frontend re-reads an options flow right
+  after showing a progress step; up to 2.19.0 the listening step treated any
+  second read as an expired window and aborted. The listening step now
+  answers a re-read by keeping the window open; the UTE, radio test and
+  actuator-pairing steps already tolerated it. Verified against HA 2026.7.3
+  and 2026.12.3.
+- **French wording made consistent.** Informal and formal address are no
+  longer mixed, "équipement" becomes "appareil", and calques such as
+  "commissioning" or "expéditeur inconnu" are replaced; German and Dutch
+  strings keep key-for-key parity with English.
+
 ## 2.19.0 - 2026-12-19
 
 ### Features
