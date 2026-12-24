@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import re
+import secrets
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -28,6 +31,10 @@ MAX_PAYLOAD_BYTES = 24
 # learn window and is never persisted.
 ADOPTION_TTL_SECONDS = 600.0
 _SENDER_TEXT = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){3}")
+# A reference is what the admin panel holds instead of a masked sender ID: a
+# keyed digest that names one heard sender without revealing its ID.
+REFERENCE_LENGTH = 16
+_REFERENCE_TEXT = re.compile(r"[0-9a-f]{16}")
 
 
 def parse_sender_text(value: Any) -> int | None:
@@ -39,6 +46,13 @@ def parse_sender_text(value: Any) -> int | None:
     if not isinstance(value, str) or _SENDER_TEXT.fullmatch(value) is None:
         return None
     return int(value.replace(":", ""), 16)
+
+
+def parse_reference_text(value: Any) -> str | None:
+    """Return an exact 16-digit lowercase hex reference, else None."""
+    if not isinstance(value, str) or _REFERENCE_TEXT.fullmatch(value) is None:
+        return None
+    return value
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +144,12 @@ class DeviceInbox:
         self._configured_ids = configured_ids
         self._entries: OrderedDict[int, InboxEntry] = OrderedDict()
         self._adoption: tuple[int, float] | None = None
+        # Drawn for each inbox, kept in memory only: a reference means nothing
+        # after a reload and cannot be turned back into a sender ID.
+        self._reference_key = secrets.token_bytes(32)
+        # The inbox starts empty: a sender absent from it was not heard since
+        # this moment, which is not the same as never heard.
+        self.since = datetime.now(UTC)
 
     def observe(self, observation: PacketObservation) -> None:
         """Update one observation on Home Assistant's event-loop thread."""
@@ -177,6 +197,26 @@ class DeviceInbox:
         """Return a shallow copy of current sender observations for the admin panel."""
         return list(self._entries.items())
 
+    def reference(self, sender_id: int) -> str:
+        """Return the opaque handle the panel uses for one sender."""
+        digest = hmac.new(
+            self._reference_key, sender_id.to_bytes(4, "big"), hashlib.sha256
+        )
+        return digest.hexdigest()[:REFERENCE_LENGTH]
+
+    def sender_for_reference(self, reference: Any) -> int | None:
+        """Return the currently heard sender a reference names, else None.
+
+        Only senders in the inbox are compared, so a reference can never
+        name a sender this gateway did not hear.
+        """
+        if parse_reference_text(reference) is None:
+            return None
+        for sender_id in self._entries:
+            if hmac.compare_digest(self.reference(sender_id), reference):
+                return sender_id
+        return None
+
     @property
     def observed_senders_count(self) -> int:
         """Return the sole privacy-safe diagnostic view."""
@@ -210,6 +250,7 @@ class DeviceInbox:
         """Drop every sender observation on unload/reload."""
         self._entries.clear()
         self._adoption = None
+        self.since = datetime.now(UTC)
 
 
 def get_device_inbox(hass) -> DeviceInbox | None:

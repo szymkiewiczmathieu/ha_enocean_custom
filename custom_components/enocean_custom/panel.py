@@ -32,7 +32,7 @@ from .enocean_library.protocol.constants import RORG
 from .enocean_library.protocol.d2 import parse_d2_01_actuator_status
 from .enocean_library.utils import combine_hex, to_hex_string
 from .identity import ui_device_entity_identities
-from .inbox import packet_observation, parse_sender_text
+from .inbox import packet_observation, parse_reference_text, parse_sender_text
 from .runtime import get_gateway
 
 PANEL_URL_PATH: Final = "enocean_custom"
@@ -314,10 +314,16 @@ def build_panel_snapshot(
     nearby: list[dict[str, Any]] = []
     if inbox is not None:
         for sender, observation in inbox.observations():
+            sender_rows = by_sender.get(sender)
             nearby.append(
                 {
                     "sender": _format_sender(sender, anonymize),
-                    "configured": sender in by_sender,
+                    # Names this transmitter while its ID stays masked, so one
+                    # can be followed between two snapshots and picked.
+                    "ref": inbox.reference(sender),
+                    "configured": sender_rows is not None,
+                    # The name the user gave it, when it is already theirs.
+                    "name": sender_rows[0]["name"] if sender_rows else None,
                     "rorgs": sorted(f"0x{rorg:02X}" for rorg in observation.rorgs),
                     **_observation_payload(observation, anonymize),
                 }
@@ -353,6 +359,9 @@ def build_panel_snapshot(
                 gateway.last_packet_at.isoformat() if gateway.last_packet_at else None
             ),
             "last_error": diagnostics.get("last_error"),
+            # Since when the passive inbox has been filling: lets the panel
+            # tell "not heard yet" from "silent for hours".
+            "listening_since": inbox.since.isoformat() if inbox is not None else None,
         },
         "stream": {
             "enabled": bool(monitor and monitor.enabled),
@@ -454,11 +463,31 @@ def _sender_text(value: Any) -> str:
     return value
 
 
+def _reference_text(value: Any) -> str:
+    """Accept exactly one reference as handed out by the panel snapshot."""
+    if parse_reference_text(value) is None:
+        raise vol.Invalid("ref must be a reference from the panel snapshot")
+    return value
+
+
+def _one_adoption_target(message: dict[str, Any]) -> dict[str, Any]:
+    """Require the transmitter to be named once: by its ID or by reference."""
+    if ("sender" in message) == ("ref" in message):
+        raise vol.Invalid("exactly one of sender or ref is required")
+    return message
+
+
 @websocket_api.websocket_command(
-    {
-        vol.Required("type"): PANEL_ADOPT_COMMAND,
-        vol.Required("sender"): _sender_text,
-    }
+    vol.All(
+        vol.Schema(
+            {
+                vol.Required("type"): PANEL_ADOPT_COMMAND,
+                vol.Optional("sender"): _sender_text,
+                vol.Optional("ref"): _reference_text,
+            }
+        ),
+        _one_adoption_target,
+    )
 )
 @websocket_api.require_admin
 @callback
@@ -466,8 +495,10 @@ def ws_adopt(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
     """Pre-fill the manual add form with one observed, unconfigured sender.
 
     Radio-silent and non-persistent: no learn window is opened and nothing is
-    paired. The sender is re-validated here even though the command schema
-    already checked it, so the handler is safe when called directly.
+    paired. The transmitter is named either by its revealed ID or by the
+    reference the snapshot gave for it, which works while IDs are masked. Both
+    are re-validated here even though the command schema already checked
+    them, so the handler is safe when called directly.
     """
     context = _loaded_panel_context(hass)
     if context is None:
@@ -478,10 +509,20 @@ def ws_adopt(hass: HomeAssistant, connection: Any, msg: dict[str, Any]) -> None:
         )
         return
     _entry, gateway = context
-    sender = parse_sender_text(msg.get("sender"))
     inbox = gateway.inbox
-    if sender is None or inbox is None:
-        refusal: str | None = "invalid_sender"
+    refusal: str | None
+    if inbox is None:
+        refusal = "invalid_sender"
+    elif "ref" in msg and "sender" not in msg:
+        if parse_reference_text(msg["ref"]) is None:
+            refusal = "invalid_sender"
+        elif (sender := inbox.sender_for_reference(msg["ref"])) is None:
+            # Evicted, or handed out before the integration was reloaded.
+            refusal = "sender_not_observed"
+        else:
+            refusal = inbox.request_adoption(sender)
+    elif (sender := parse_sender_text(msg.get("sender"))) is None:
+        refusal = "invalid_sender"
     else:
         refusal = inbox.request_adoption(sender)
     if refusal is not None:

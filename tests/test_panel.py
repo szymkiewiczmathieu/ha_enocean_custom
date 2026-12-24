@@ -40,6 +40,7 @@ from custom_components.enocean_custom.inbox import (
     ADOPTION_TTL_SECONDS,
     DeviceInbox,
     PacketObservation,
+    parse_reference_text,
     parse_sender_text,
     pending_adoption_code,
 )
@@ -127,6 +128,67 @@ class SenderTextTests(unittest.TestCase):
         self.assertIsNone(inbox.request_adoption(0x01020304))
         inbox.clear()
         self.assertIsNone(inbox.pending_adoption())
+
+
+MALFORMED_REFERENCES = (
+    "",
+    "0123456789abcde",
+    "0123456789abcdef0",
+    "0123456789ABCDEF",
+    "0123456789abcdeg",
+    " 0123456789abcdef",
+    "0123456789abcdef\n",
+    "01:02:03:04",
+    "••:••:••:••",
+    "<script>alert(1)</script>",
+    None,
+    0x0123456789ABCDEF,
+    ["0123456789abcdef"],
+)
+
+
+class ReferenceTests(unittest.TestCase):
+    """The handle the panel holds for a transmitter whose ID is masked."""
+
+    def test_only_an_exact_sixteen_digit_lowercase_hex_reference_is_accepted(self):
+        self.assertEqual(parse_reference_text("0123456789abcdef"), "0123456789abcdef")
+        for value in MALFORMED_REFERENCES:
+            with self.subTest(value=value):
+                self.assertIsNone(parse_reference_text(value))
+
+    def test_reference_names_one_heard_sender_without_revealing_it(self):
+        inbox = DeviceInbox(set)
+        inbox.observe(PacketObservation(SENDER, RORG.RPS, -61, 0, None))
+        inbox.observe(PacketObservation(0x01020304, RORG.RPS, -70, 0, None))
+        first = inbox.reference(SENDER)
+        second = inbox.reference(0x01020304)
+        self.assertRegex(first, r"\A[0-9a-f]{16}\Z")
+        self.assertNotEqual(first, second)
+        self.assertEqual(inbox.reference(SENDER), first)
+        self.assertEqual(inbox.sender_for_reference(first), SENDER)
+        self.assertEqual(inbox.sender_for_reference(second), 0x01020304)
+        # Nothing of the ID is readable in the reference.
+        for fragment in ("058f2233", "058F2233", "05:8f", "8f22"):
+            self.assertNotIn(fragment, first)
+
+    def test_reference_only_resolves_to_a_sender_this_inbox_heard(self):
+        inbox = DeviceInbox(set)
+        inbox.observe(PacketObservation(SENDER, RORG.RPS, -61, 0, None))
+        # Well formed, but never handed out: a sender that was not heard.
+        self.assertIsNone(inbox.sender_for_reference(inbox.reference(0x0A0B0C0D)))
+        for value in MALFORMED_REFERENCES:
+            with self.subTest(value=value):
+                self.assertIsNone(inbox.sender_for_reference(value))
+        inbox.clear()
+        self.assertIsNone(inbox.sender_for_reference(inbox.reference(SENDER)))
+
+    def test_reference_key_is_drawn_for_each_inbox_and_never_shared(self):
+        first, second = DeviceInbox(set), DeviceInbox(set)
+        for inbox in (first, second):
+            inbox.observe(PacketObservation(SENDER, RORG.RPS, -61, 0, None))
+        self.assertNotEqual(first.reference(SENDER), second.reference(SENDER))
+        # A reference handed out before a reload names nothing afterwards.
+        self.assertIsNone(second.sender_for_reference(first.reference(SENDER)))
 
 
 class MonitorTests(unittest.TestCase):
@@ -312,6 +374,48 @@ class PanelFixture(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(revealed["gateway"]["base_id"], "FF:87:CA:00")
         self.assertEqual(revealed["devices"][0]["sender"], "05:8F:22:33")
 
+    async def test_nearby_rows_carry_a_reference_and_the_name_already_given(self):
+        masked = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=True
+        )
+        revealed = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=False
+        )
+        by_sender = {row["sender"]: row for row in revealed["nearby"]}
+        mine, unknown = by_sender["05:8F:22:33"], by_sender["01:02:03:04"]
+        # A transmitter that is already the user's is shown under its name.
+        self.assertIs(mine["configured"], True)
+        self.assertEqual(mine["name"], "Bedroom shutter")
+        self.assertIs(unknown["configured"], False)
+        self.assertIsNone(unknown["name"])
+        # The reference is the same whether IDs are masked or not, and it is
+        # all the masked view gives to tell two transmitters apart.
+        self.assertEqual(mine["ref"], self.gateway.inbox.reference(SENDER))
+        self.assertEqual(unknown["ref"], self.gateway.inbox.reference(0x01020304))
+        self.assertNotEqual(mine["ref"], unknown["ref"])
+        self.assertEqual(
+            sorted(row["ref"] for row in masked["nearby"]),
+            sorted(row["ref"] for row in revealed["nearby"]),
+        )
+        for row in masked["nearby"]:
+            self.assertEqual(row["sender"], "••:••:••:••")
+            self.assertRegex(row["ref"], r"\A[0-9a-f]{16}\Z")
+
+    async def test_snapshot_says_since_when_the_inbox_has_been_listening(self):
+        before = self.gateway.inbox.since
+        payload = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=True
+        )
+        self.assertEqual(payload["gateway"]["listening_since"], before.isoformat())
+        self.gateway.inbox.clear()
+        self.assertGreaterEqual(self.gateway.inbox.since, before)
+        self.gateway.inbox = None
+        payload = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=True
+        )
+        self.assertIsNone(payload["gateway"]["listening_since"])
+        self.assertEqual(payload["nearby"], [])
+
     async def test_snapshot_unit_is_additive_and_not_an_identifier(self):
         self.hass.states.async_set(
             "cover.bedroom_shutter", "21.4", {"unit_of_measurement": "°C"}
@@ -386,6 +490,81 @@ class PanelFixture(unittest.IsolatedAsyncioTestCase):
             {"id": message_id, "type": "enocean_custom/adopt", "sender": sender},
         )
         return connection.send_message.call_args.args[0]
+
+    def _adopt_reference(self, connection, reference, message_id=22):
+        panel.ws_adopt(
+            self.hass,
+            connection,
+            {"id": message_id, "type": "enocean_custom/adopt", "ref": reference},
+        )
+        return connection.send_message.call_args.args[0]
+
+    async def test_adopt_command_schema_names_the_transmitter_exactly_once(self):
+        schema = panel.ws_adopt._ws_schema
+        base = {"id": 1, "type": "enocean_custom/adopt"}
+        reference = self.gateway.inbox.reference(0x01020304)
+        self.assertEqual(schema({**base, "ref": reference})["ref"], reference)
+        self.assertNotIn("sender", schema({**base, "ref": reference}))
+        with self.assertRaises(panel.vol.Invalid):
+            schema({**base, "ref": reference, "sender": "01:02:03:04"})
+        with self.assertRaises(panel.vol.Invalid):
+            schema({**base, "ref": reference, "extra": 1})
+        for value in MALFORMED_REFERENCES:
+            with self.subTest(value=value), self.assertRaises(panel.vol.Invalid):
+                schema({**base, "ref": value})
+
+    async def test_adopt_by_reference_prefills_the_form_while_ids_stay_masked(self):
+        masked = panel.build_panel_snapshot(
+            self.hass, self.entry, self.gateway, anonymize=True
+        )
+        (row,) = [row for row in masked["nearby"] if not row["configured"]]
+        self.assertEqual(row["sender"], "••:••:••:••")
+        result = self._adopt_reference(self._connection(), row["ref"])
+        self.assertTrue(result["success"])
+        self.assertEqual(
+            result["result"],
+            {
+                "adoption_url": "/config/integrations/integration/enocean_custom",
+                "prefilled": True,
+            },
+        )
+        # The answer does not carry the ID either: only the form shows it.
+        self.assertNotIn("01:02:03:04", repr(result))
+        self.assertEqual(pending_adoption_code(self.hass), "01:02:03:04")
+        manager = get_learn_manager(self.hass)
+        self.assertFalse(manager.is_active)
+        self.assertIsNone(manager.owner)
+
+    async def test_adopt_by_reference_refuses_configured_unknown_and_forged(self):
+        inbox = self.gateway.inbox
+        other = DeviceInbox(set)
+        other.observe(PacketObservation(0x01020304, RORG.RPS, -70, 0, None))
+        for reference, code in (
+            (inbox.reference(SENDER), "sender_already_configured"),
+            (inbox.reference(0x0A0B0C0D), "sender_not_observed"),
+            (other.reference(0x01020304), "sender_not_observed"),
+            ("0123456789abcdef", "sender_not_observed"),
+            ("<img src=x onerror=alert(1)>", "invalid_sender"),
+            ("01:02:03:04", "invalid_sender"),
+            (None, "invalid_sender"),
+        ):
+            with self.subTest(reference=reference):
+                result = self._adopt_reference(self._connection(), reference)
+                self.assertFalse(result["success"])
+                self.assertEqual(result["error"]["code"], code)
+                self.assertNotIn("<", result["error"]["message"])
+                self.assertNotIn(str(reference), result["error"]["message"])
+                self.assertIsNone(pending_adoption_code(self.hass))
+
+    async def test_adopt_by_reference_requires_admin_and_a_loaded_gateway(self):
+        reference = self.gateway.inbox.reference(0x01020304)
+        with self.assertRaises(Unauthorized):
+            self._adopt_reference(self._connection(admin=False), reference)
+        self.assertIsNone(pending_adoption_code(self.hass))
+        self.entry.runtime_data = None
+        result = self._adopt_reference(self._connection(), reference)
+        self.assertFalse(result["success"])
+        self.assertEqual(result["error"]["code"], "gateway_not_loaded")
 
     async def test_adopt_command_schema_rejects_every_malformed_sender(self):
         schema = panel.ws_adopt._ws_schema
