@@ -89,7 +89,7 @@ from .device_intelligence import (
     reconcile_commissioning_metadata,
     safe_metadata,
 )
-from .device_rows import stored_ui_rows
+from .device_rows import configured_rows, stored_ui_rows
 from .enocean_library.protocol.constants import PACKET, RORG
 from .enocean_library.protocol.d2 import is_matching_d2_01_feedback
 from .enocean_library.protocol.packet import (
@@ -154,6 +154,9 @@ _TROUBLESHOOT_MENU: Final = (
     "init",
 )
 _PREFERENCES_MENU: Final = ("settings", "actuators", "simulation", "init")
+# What a listening window that heard nothing new offers next: listen again,
+# type the ID instead, or go back to the list of ways to add a device.
+_LEARN_TIMEOUT_MENU: Final = ("learn", "qr_code", "add_device")
 _CONF_CATALOG_PRODUCT = "catalog_product"
 _CATALOG_CUSTOM = "__custom__"
 _CONF_ACTUATOR_TYPE = "actuator_type"
@@ -662,6 +665,9 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._radio_metadata: dict[str, Any] | None = None
         self._window_started_at: float | None = None
         self._learn_task: asyncio.Task[None] | None = None
+        self._window_opened_at: datetime | None = None
+        self._window_packets_at_start: int | None = None
+        self._learn_summary: dict[str, str] | None = None
         self._pending_platform: str | None = None
         self._pending_name: str | None = None
         self._pending_manual_eep: str = ""
@@ -2361,13 +2367,18 @@ class EnOceanOptionsFlow(OptionsFlow):
                 and manager.window_started_at == self._window_started_at
             ):
                 return self._show_learn_progress(task)
-            # Our own window expired or was closed without a capture.
+            # Our own window expired or was closed without a capture. What
+            # the dongle heard meanwhile is summed up now, once: traffic that
+            # arrives while the result screen is open does not belong to it.
             self._window_started_at = None
             self._learn_task = None
+            self._learn_summary = self._learn_window_summary()
             return self.async_show_progress_done(next_step_id="learn_timeout")
         if not manager.start(LEARN_TIMEOUT_DEFAULT, owner=_FLOW_OWNER):
             return self.async_abort(reason="learn_in_progress")
         self._window_started_at = manager.window_started_at
+        self._window_opened_at = datetime.now(UTC)
+        self._window_packets_at_start = self._received_radio_packets()
         self._learn_task = self.hass.async_create_task(
             manager.wait(), "EnOcean learn window"
         )
@@ -2382,8 +2393,68 @@ class EnOceanOptionsFlow(OptionsFlow):
         )
 
     async def async_step_learn_timeout(self, user_input=None):
-        """Abort after no unknown sender was heard before the timeout."""
-        return self.async_abort(reason="learn_timeout")
+        """Say what was heard while listening, and offer what to do next.
+
+        The window only captures a sender Home Assistant does not know yet, so
+        using a device that is already configured ends here. Three screens
+        tell the cases apart: a configured device was heard (it is named),
+        nothing at all reached the dongle, or messages arrived but none from
+        a new device. Read-only: nothing is sent and nothing is saved.
+        """
+        summary = self._learn_summary or self._learn_window_summary()
+        if summary["known"] != UNKNOWN_PLACEHOLDER:
+            step_id = "learn_heard_known"
+        elif summary["packets"] == "0":
+            step_id = "learn_heard_nothing"
+        else:
+            step_id = "learn_timeout"
+        return self.async_show_menu(
+            step_id=step_id,
+            menu_options=list(_LEARN_TIMEOUT_MENU),
+            description_placeholders=summary,
+        )
+
+    async def async_step_learn_heard_known(self, user_input=None):
+        """Show the result screen again when the flow is read."""
+        return await self.async_step_learn_timeout()
+
+    async def async_step_learn_heard_nothing(self, user_input=None):
+        """Show the result screen again when the flow is read."""
+        return await self.async_step_learn_timeout()
+
+    def _received_radio_packets(self) -> int | None:
+        """Return the dongle's received-packet counter, if it can be read."""
+        try:
+            count = get_gateway(self.hass).received_radio_packets
+        except (AttributeError, KeyError, ValueError):
+            return None
+        return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+    def _learn_window_summary(self) -> dict[str, str]:
+        """Describe the radio traffic of the listening window that just ended."""
+        opened_at = self._window_opened_at
+        before = self._window_packets_at_start
+        after = self._received_radio_packets()
+        packets = (
+            str(max(0, after - before))
+            if before is not None and after is not None
+            else UNKNOWN_PLACEHOLDER
+        )
+        names: list[str] = []
+        inbox = get_device_inbox(self.hass)
+        if inbox is not None and opened_at is not None:
+            configured: dict[int, str] = {}
+            for row in configured_rows(self.config_entry):
+                configured.setdefault(combine_hex(row["id"]), row["name"])
+            for sender, observation in inbox.observations():
+                name = configured.get(sender)
+                if name is not None and observation.last_seen >= opened_at:
+                    names.append(name)
+        return {
+            "timeout": str(LEARN_TIMEOUT_DEFAULT),
+            "packets": packets,
+            "known": ", ".join(sorted(names)) if names else UNKNOWN_PLACEHOLDER,
+        }
 
     def _declared_generic_eep(self) -> str | None:
         """Return the declared EEP when the generic sensor decoder covers it."""

@@ -1003,12 +1003,22 @@ async def _assert_options_flow_add_and_delete_device() -> None:
                 raise AssertionError(
                     f"learn step did not report a timeout: {timed_out}"
                 )
+            # 2.20.0: an expired window no longer aborts with one sentence. It
+            # shows what was heard and offers what to do next.
             timeout_result = await timeout_flow.async_step_learn_timeout(None)
             if (
-                timeout_result["type"] != FlowResultType.ABORT
-                or timeout_result["reason"] != "learn_timeout"
+                timeout_result["type"] != FlowResultType.MENU
+                or timeout_result["step_id"] != "learn_timeout"
+                or list(timeout_result["menu_options"])
+                != ["learn", "qr_code", "add_device"]
+                or set(timeout_result["description_placeholders"])
+                != {"timeout", "packets", "known"}
             ):
-                raise AssertionError("learn timeout did not abort the flow")
+                raise AssertionError(
+                    f"learn timeout did not offer what to do next: {timeout_result}"
+                )
+            if learn.get_learn_manager(hass).is_active:
+                raise AssertionError("the expired learn window was left open")
 
             # -- learn step captures an unknown sender -> device_form -> device_details.
             add_flow = _bind_options_flow(hass, entry)

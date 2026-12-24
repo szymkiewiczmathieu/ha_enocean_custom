@@ -139,6 +139,33 @@
           "simulation": "Allow the simulate action for your tests. Off by default; it never transmits radio."
         }
       },
+      "learn_timeout": {
+        "title": "No new device was heard",
+        "description": "Home Assistant listened for {timeout} seconds. The dongle received {packets} radio message(s), but none came from a device it does not know yet. Nothing was changed and nothing was sent by radio.\n\nThose messages came from devices declared in YAML, or were incomplete. Use the device you want to add once more, closer to the dongle.\n\nA relay, a dimmer or a plug does not transmit when you press it: it has to be paired. Choose another method.",
+        "menu_options": {
+          "learn": "Listen again",
+          "qr_code": "Enter its ID or scan its QR code instead",
+          "add_device": "Choose another method"
+        }
+      },
+      "learn_heard_known": {
+        "title": "This device is already added",
+        "description": "During the {timeout} seconds of listening, Home Assistant heard: **{known}**. These devices are already configured, and listening only keeps a device it does not know yet. Nothing was changed and nothing was sent by radio.\n\nIf that is the device you used, there is nothing to add: find it in the device list of the integration. To add another output of the same module, enter its ID instead.\n\nIf you wanted to add another device, it was not heard ({packets} radio message(s) received in all): bring it closer to the dongle and listen again.",
+        "menu_options": {
+          "learn": "Listen again",
+          "qr_code": "Enter its ID or scan its QR code instead",
+          "add_device": "Choose another method"
+        }
+      },
+      "learn_heard_nothing": {
+        "title": "Nothing reached the dongle",
+        "description": "Home Assistant listened for {timeout} seconds and the dongle received no radio message at all. Nothing was changed and nothing was sent by radio.\n\n- Bring the device closer to the dongle and use it again.\n- Battery device: check the battery. Solar device: leave it in the light for a few minutes.\n- A relay, a dimmer or a plug does not transmit when you press it: it has to be paired. Choose another method.\n- If no EnOcean device is ever heard, check the dongle: the EnOcean panel in the sidebar shows whether it receives messages.",
+        "menu_options": {
+          "learn": "Listen again",
+          "qr_code": "Enter its ID or scan its QR code instead",
+          "add_device": "Choose another method"
+        }
+      },
       "declare_profile": {
         "title": "Declare a profile",
         "description": "Choose a device whose profile is still unknown or only asserted manually. A declared profile is an operator assertion, never hardware proof. Example: a smoke detector added as a plain smoke binary sensor becomes an F6-05-02 detector with alarm and low-battery entities while keeping its existing entity.",
@@ -379,7 +406,7 @@
       }
     },
     "progress": {
-      "waiting_for_device": "Press the button on the device now. Waiting up to 60 seconds for an unknown EnOcean sender.",
+      "waiting_for_device": "Make the device transmit now: press one of its buttons, open and close the window for a contact, or press the small learn button of a sensor. Home Assistant listens for 60 seconds and continues by itself as soon as it hears a device it does not know yet. Nothing is sent by radio.\n\nIf other EnOcean installations transmit nearby, the first unknown device heard may be one of theirs: the next screen shows how strong its signal is, so you can tell.",
       "pairing_actuator": "Pairing in progress for up to {timeout} seconds. Commands are sent repeatedly; keep the module in pairing mode.",
       "waiting_for_ute_request": "Waiting up to {timeout} seconds for the exact module UTE request. Home Assistant will answer only a matching request within the protocol deadline.",
       "verifying_ute_association": "The UTE response was accepted. Checking the selected output with read-only D2 status queries for up to about {timeout} seconds; the module may remain silent until it leaves association mode. Nothing is saved without its response.",
@@ -408,7 +435,6 @@
       "invalid_ubiwizz_repeater": "Choose exactly D2-01-01 or D2-01-12 and repeater level 1 or 2."
     },
     "abort": {
-      "learn_timeout": "No unknown EnOcean sender was heard before the timeout.",
       "no_ui_devices": "No UI-managed devices to remove.",
       "no_undeclared_devices": "Every UI device already declares a profile.",
       "no_commissionable_devices": "No UI-managed default relay on channel 0 or 1 without contradictory radio/product evidence is available to identify for assisted commissioning.",
@@ -416,7 +442,7 @@
       "commissioning_relay_unconfirmed": "The required physical D2-01-12 relay confirmation was not given. No radio was sent and options were left unchanged.",
       "commissioning_asp_not_supported": "A NodOn ASP-2-1-x0 plug is associated through \"Associate a Ubiwizz module or a NodOn smart plug\", not through this relay wizard. No radio was sent and options were left unchanged.",
       "delete_cancelled": "Removal cancelled.",
-      "learn_in_progress": "A teach-in window is already in progress.",
+      "learn_in_progress": "Home Assistant is already listening for a device: another EnOcean window is open (maybe in another browser tab), or the enocean_custom.learn action is running. Listening stops by itself within a few minutes at most. Close the other window or wait, then start again.",
       "device_form_missing": "The device form session expired; start again.",
       "yaml_managed": "This EnOcean ID is also configured in YAML. Remove the YAML configuration before deleting its UI device.",
       "no_yaml_devices_to_import": "No YAML devices remain to import.",

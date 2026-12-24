@@ -787,10 +787,13 @@ because their subentry still exists. Delete them again from the device page.
 - **I added a device but nothing happens.** Press the physical button once and
   check the entity again. Battery-less devices only report when used, and they
   stay `unknown` until their first telegram.
-- **"Configure → Add a device" times out or says a window is already in
-  progress.** You do not need it to add a device: use **+ Add device** on the
-  integration page and type the ID. See the two entries on this page named after
-  those messages if you do want radio learning.
+- **Radio learning finds nothing, or says Home Assistant is already
+  listening.** Since 2.20.0 the screen that follows 60 seconds of listening
+  without a new device says how many radio messages the dongle received
+  meanwhile and names the already-configured devices it heard, then offers to
+  listen again, to type the ID instead or to choose another method. You do not
+  need radio learning to add a device: **+ Add device** on the integration page
+  takes the ID directly.
 - **"Add device" says the ID is already configured.** The device exists:
   open it and use **Reconfigure**.
 - **All entities are unavailable.** Check that the dongle is plugged in; the
@@ -820,7 +823,9 @@ because their subentry still exists. Delete them again from the device page.
   Its UTE exchange toggles the association: a plug that already knew the gateway has just been disassociated. Reset it (hold the button about 5 seconds until the LED turns orange), keep it about one metre from the dongle, check the output (channel 0 for the metering ASP-2-1-01, channel 1 for the ASP-2-1-00) and run the association once more. See [docs/nodon-asp-pairing.md](docs/nodon-asp-pairing.md).
 - **"Add device" says the ID is already configured**
   That sender already has a subentry (one per EnOcean ID). Open that device to reconfigure it, or use **Configure → Add a device** to add another channel/row to the same sender.
-- **"Configure → Add a device" says "A teach-in window is already in progress"**
+- **The listening screen closes at once with "Invalid flow specified" (Home Assistant 2026.12, integration 2.19.0 or older)**
+  That frontend reads a flow again right after showing a progress screen, and up to 2.19.0 the listening step took any second read for an expired window. 2.20.0 keeps listening. On an older version, add the device with **+ Add device** on the integration page instead.
+- **"Add a device" says Home Assistant is already listening for a device** (up to 2.19.0: "A teach-in window is already in progress")
   Up to 2.16.8 the admin panel caused this itself: **Open commissioning** and every **Adopt** button silently started a hidden 60-second learning window, so the dialog you opened next was always refused, and clicking again restarted the window ([#14](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/14)). Update the integration and reload the browser tab (or restart the mobile app) so the new panel script is loaded; the panel no longer starts any learning window. On an older version, do not go through the panel: open **Settings → Devices & services → EnOcean Custom** directly, wait one minute, then choose **Configure → Add a device**.
   Otherwise, only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` action (check your automations and scripts for it). Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
 - **The panel's Adopt button says sender IDs are masked, or the Add device form is not pre-filled**

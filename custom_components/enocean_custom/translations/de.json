@@ -139,6 +139,33 @@
           "simulation": "Die Simulationsaktion für Ihre Tests erlauben. Standardmäßig aus; sendet nie Funk."
         }
       },
+      "learn_timeout": {
+        "title": "Kein neues Gerät gehört",
+        "description": "Home Assistant hat {timeout} Sekunden gelauscht. Der Dongle hat {packets} Funknachricht(en) empfangen, aber keine stammte von einem Gerät, das es noch nicht kennt. Nichts wurde geändert, nichts wurde per Funk gesendet.\n\nDiese Nachrichten kamen von in YAML deklarierten Geräten oder waren unvollständig. Betätigen Sie das hinzuzufügende Gerät noch einmal, näher am Dongle.\n\nEin Relais, ein Dimmer oder ein Zwischenstecker sendet beim Drücken nicht: Es muss gekoppelt werden. Wählen Sie eine andere Methode.",
+        "menu_options": {
+          "learn": "Erneut lauschen",
+          "qr_code": "Stattdessen ID oder QR-Code eingeben",
+          "add_device": "Andere Methode wählen"
+        }
+      },
+      "learn_heard_known": {
+        "title": "Dieses Gerät ist bereits hinzugefügt",
+        "description": "Während der {timeout} Sekunden hat Home Assistant gehört: **{known}**. Diese Geräte sind bereits konfiguriert, und das Lauschen übernimmt nur ein Gerät, das es noch nicht kennt. Nichts wurde geändert, nichts wurde per Funk gesendet.\n\nWenn das das betätigte Gerät ist, gibt es nichts hinzuzufügen: Sie finden es in der Geräteliste der Integration. Um einen weiteren Ausgang desselben Moduls hinzuzufügen, geben Sie stattdessen seine ID ein.\n\nWenn Sie ein anderes Gerät hinzufügen wollten, wurde es nicht gehört (insgesamt {packets} Funknachricht(en) empfangen): Bringen Sie es näher an den Dongle und lauschen Sie erneut.",
+        "menu_options": {
+          "learn": "Erneut lauschen",
+          "qr_code": "Stattdessen ID oder QR-Code eingeben",
+          "add_device": "Andere Methode wählen"
+        }
+      },
+      "learn_heard_nothing": {
+        "title": "Nichts hat den Dongle erreicht",
+        "description": "Home Assistant hat {timeout} Sekunden gelauscht, und der Dongle hat keine einzige Funknachricht empfangen. Nichts wurde geändert, nichts wurde per Funk gesendet.\n\n- Bringen Sie das Gerät näher an den Dongle und betätigen Sie es erneut.\n- Batteriegerät: Batterie prüfen. Solargerät: einige Minuten ins Licht legen.\n- Ein Relais, ein Dimmer oder ein Zwischenstecker sendet beim Drücken nicht: Es muss gekoppelt werden. Wählen Sie eine andere Methode.\n- Wenn nie ein EnOcean-Gerät gehört wird, prüfen Sie den Dongle: Das EnOcean-Panel in der Seitenleiste zeigt, ob er Nachrichten empfängt.",
+        "menu_options": {
+          "learn": "Erneut lauschen",
+          "qr_code": "Stattdessen ID oder QR-Code eingeben",
+          "add_device": "Andere Methode wählen"
+        }
+      },
       "declare_profile": {
         "title": "Profil deklarieren",
         "description": "Wählen Sie ein Gerät, dessen Profil noch unbekannt ist oder nur manuell behauptet wurde. Ein deklariertes Profil ist eine Aussage des Bedieners, nie ein Hardwarenachweis. Beispiel: Ein als einfacher Rauch-Binärsensor hinzugefügter Rauchmelder wird zu einem F6-05-02-Melder mit Alarm- und Batterie-schwach-Entitäten und behält dabei seine vorhandene Entität.",
@@ -379,7 +406,7 @@
       }
     },
     "progress": {
-      "waiting_for_device": "Drücken Sie jetzt die Taste am Gerät. Es wird bis zu 60 Sekunden auf einen unbekannten EnOcean-Sender gewartet.",
+      "waiting_for_device": "Lassen Sie das Gerät jetzt senden: Drücken Sie eine seiner Tasten, öffnen und schließen Sie bei einem Kontakt das Fenster oder drücken Sie die kleine Lerntaste eines Sensors. Home Assistant lauscht 60 Sekunden und macht von selbst weiter, sobald es ein Gerät hört, das es noch nicht kennt. Es wird nichts per Funk gesendet.\n\nWenn in der Nähe andere EnOcean-Installationen senden, kann das erste gehörte unbekannte Gerät eines von ihnen sein: Der nächste Bildschirm zeigt die Signalstärke, damit Sie das beurteilen können.",
       "pairing_actuator": "Kopplung läuft bis zu {timeout} Sekunden. Befehle werden wiederholt gesendet; halten Sie das Modul im Kopplungsmodus.",
       "waiting_for_ute_request": "Es wird bis zu {timeout} Sekunden auf die exakte UTE-Anfrage des Moduls gewartet. Home Assistant antwortet nur auf eine passende Anfrage innerhalb der Protokollfrist.",
       "verifying_ute_association": "Die UTE-Antwort wurde akzeptiert. Der gewählte Ausgang wird etwa {timeout} Sekunden lang mit schreibgeschützten D2-Statusabfragen geprüft; das Modul kann bis zum Verlassen des Verknüpfungsmodus stumm bleiben. Ohne seine Antwort wird nichts gespeichert.",
@@ -408,7 +435,6 @@
       "invalid_ubiwizz_repeater": "Wählen Sie genau D2-01-01 oder D2-01-12 und Repeater-Stufe 1 oder 2."
     },
     "abort": {
-      "learn_timeout": "Vor der Zeitüberschreitung wurde kein unbekannter EnOcean-Sender gehört.",
       "no_ui_devices": "Keine UI-verwalteten Geräte zum Entfernen.",
       "no_undeclared_devices": "Jedes UI-Gerät deklariert bereits ein Profil.",
       "no_commissionable_devices": "Kein UI-verwaltetes Standardrelais auf Kanal 0 oder 1 ohne widersprüchliche Funk-/Produktnachweise steht für die assistierte Inbetriebnahme zur Identifizierung bereit.",
@@ -416,7 +442,7 @@
       "commissioning_relay_unconfirmed": "Die erforderliche physische Bestätigung des D2-01-12-Relais wurde nicht gegeben. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
       "commissioning_asp_not_supported": "Eine NodOn-Steckdose ASP-2-1-x0 wird über „Ubiwizz-Modul oder NodOn-Zwischenstecker zuordnen“ verknüpft, nicht über diesen Relais-Assistenten. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
       "delete_cancelled": "Entfernen abgebrochen.",
-      "learn_in_progress": "Ein Einlernfenster ist bereits aktiv.",
+      "learn_in_progress": "Home Assistant lauscht bereits auf ein Gerät: Ein anderes EnOcean-Fenster ist geöffnet (vielleicht in einem anderen Browser-Tab), oder die Aktion enocean_custom.learn läuft. Das Lauschen endet von selbst nach höchstens einigen Minuten. Schließen Sie das andere Fenster oder warten Sie, und beginnen Sie dann erneut.",
       "device_form_missing": "Die Geräteformular-Sitzung ist abgelaufen; beginnen Sie erneut.",
       "yaml_managed": "Diese EnOcean-ID ist auch in YAML konfiguriert. Entfernen Sie die YAML-Konfiguration, bevor Sie ihr UI-Gerät löschen.",
       "no_yaml_devices_to_import": "Es bleiben keine YAML-Geräte zum Importieren.",

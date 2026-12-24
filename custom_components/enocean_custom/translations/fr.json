@@ -139,6 +139,33 @@
           "simulation": "Autoriser l'action de simulation pour vos essais. Désactivé par défaut ; n'émet jamais de radio."
         }
       },
+      "learn_timeout": {
+        "title": "Aucun nouvel appareil entendu",
+        "description": "Home Assistant a écouté pendant {timeout} secondes. Le dongle a reçu {packets} message(s) radio, mais aucun ne venait d'un appareil qu'il ne connaît pas encore. Rien n'a été modifié, rien n'a été émis par radio.\n\nCes messages venaient d'appareils déclarés en YAML, ou étaient incomplets. Actionnez encore une fois l'appareil à ajouter, plus près du dongle.\n\nUn relais, un variateur ou une prise n'émet pas quand on appuie dessus : il faut l'appairer. Choisissez une autre méthode.",
+        "menu_options": {
+          "learn": "Écouter de nouveau",
+          "qr_code": "Saisir plutôt son ID ou son code QR",
+          "add_device": "Choisir une autre méthode"
+        }
+      },
+      "learn_heard_known": {
+        "title": "Cet appareil est déjà ajouté",
+        "description": "Pendant les {timeout} secondes d'écoute, Home Assistant a entendu : **{known}**. Ces appareils sont déjà configurés, et l'écoute ne retient qu'un appareil qu'il ne connaît pas encore. Rien n'a été modifié, rien n'a été émis par radio.\n\nSi c'est bien l'appareil que vous avez actionné, il n'y a rien à ajouter : retrouvez-le dans la liste des appareils de l'intégration. Pour ajouter une autre sortie du même module, saisissez plutôt son ID.\n\nSi vous vouliez en ajouter un autre, il n'a pas été entendu ({packets} message(s) radio reçus en tout) : rapprochez-le du dongle et écoutez de nouveau.",
+        "menu_options": {
+          "learn": "Écouter de nouveau",
+          "qr_code": "Saisir plutôt son ID ou son code QR",
+          "add_device": "Choisir une autre méthode"
+        }
+      },
+      "learn_heard_nothing": {
+        "title": "Rien n'est arrivé jusqu'au dongle",
+        "description": "Home Assistant a écouté pendant {timeout} secondes et le dongle n'a reçu aucun message radio. Rien n'a été modifié, rien n'a été émis par radio.\n\n- Rapprochez l'appareil du dongle et actionnez-le de nouveau.\n- Appareil à pile : vérifiez la pile. Appareil solaire : laissez-le quelques minutes à la lumière.\n- Un relais, un variateur ou une prise n'émet pas quand on appuie dessus : il faut l'appairer. Choisissez une autre méthode.\n- Si aucun appareil EnOcean n'est jamais entendu, vérifiez le dongle : le panneau EnOcean de la barre latérale indique s'il reçoit des messages.",
+        "menu_options": {
+          "learn": "Écouter de nouveau",
+          "qr_code": "Saisir plutôt son ID ou son code QR",
+          "add_device": "Choisir une autre méthode"
+        }
+      },
       "declare_profile": {
         "title": "Déclarer un profil",
         "description": "Choisissez un équipement dont le profil est encore inconnu ou seulement déclaré manuellement. Un profil déclaré est une assertion de l'opérateur, jamais une preuve matérielle. Exemple : un détecteur de fumée ajouté comme simple capteur binaire « fumée » devient un détecteur F6-05-02 avec alarme et pile faible, tout en conservant son entité existante.",
@@ -379,7 +406,7 @@
       }
     },
     "progress": {
-      "waiting_for_device": "Appuyez maintenant sur le bouton de l'équipement. Attente jusqu'à 60 secondes d'un expéditeur EnOcean inconnu.",
+      "waiting_for_device": "Actionnez l'appareil maintenant : appuyez sur un de ses boutons, ouvrez puis refermez la fenêtre pour un contact, ou appuyez sur le petit bouton d'apprentissage d'un capteur. Home Assistant écoute pendant 60 secondes et continue tout seul dès qu'il entend un appareil qu'il ne connaît pas encore. Rien n'est émis par radio.\n\nSi d'autres installations EnOcean émettent à proximité, le premier appareil inconnu entendu peut être l'un des leurs : l'écran suivant indique la force de son signal pour vous permettre de trancher.",
       "pairing_actuator": "Appairage en cours pendant au plus {timeout} secondes. Les commandes sont répétées ; garde le module en mode appairage.",
       "waiting_for_ute_request": "Attente jusqu’à {timeout} secondes de la requête UTE du module exact. Home Assistant répondra uniquement à une requête correspondante, dans le délai protocolaire.",
       "verifying_ute_association": "La réponse UTE a été acceptée. Vérification de la sortie choisie par requêtes d’état D2 en lecture seule pendant environ {timeout} secondes au maximum ; le module peut rester muet jusqu’à sa sortie du mode association. Rien n’est enregistré sans sa réponse.",
@@ -408,7 +435,6 @@
       "invalid_ubiwizz_repeater": "Choisissez exactement D2-01-01 ou D2-01-12 et le niveau répéteur 1 ou 2."
     },
     "abort": {
-      "learn_timeout": "Aucun expéditeur EnOcean inconnu n'a été entendu avant expiration du délai.",
       "no_ui_devices": "Aucun équipement géré depuis l'interface à supprimer.",
       "no_undeclared_devices": "Tous les équipements de l'interface déclarent déjà un profil.",
       "no_commissionable_devices": "Aucun relais default géré par l'interface sur le canal 0 ou 1, sans preuve radio/produit contradictoire, n'est disponible pour l'identification du commissioning assisté.",
@@ -416,7 +442,7 @@
       "commissioning_relay_unconfirmed": "La confirmation physique D2-01-12 requise pour le relais n'a pas été donnée. Aucune radio n'a été émise et les options sont restées inchangées.",
       "commissioning_asp_not_supported": "Une prise NodOn ASP-2-1-x0 s’associe via « Associer un module Ubiwizz ou une prise NodOn », pas par cet assistant relais. Aucune radio n’a été émise et les options sont restées inchangées.",
       "delete_cancelled": "Suppression annulée.",
-      "learn_in_progress": "Une fenêtre d'apprentissage est déjà en cours.",
+      "learn_in_progress": "Home Assistant écoute déjà un appareil : une autre fenêtre EnOcean est ouverte (peut-être dans un autre onglet), ou l'action enocean_custom.learn est en cours. L'écoute s'arrête d'elle-même en quelques minutes au plus. Fermez l'autre fenêtre ou patientez, puis recommencez.",
       "device_form_missing": "La session du formulaire a expiré ; recommencez.",
       "yaml_managed": "Cet ID EnOcean est aussi configuré en YAML. Supprimez la configuration YAML avant de supprimer son équipement de l'interface.",
       "no_yaml_devices_to_import": "Aucun équipement YAML ne reste à importer.",

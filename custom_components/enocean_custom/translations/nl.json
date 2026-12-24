@@ -139,6 +139,33 @@
           "simulation": "De simulatieactie toestaan voor uw tests. Standaard uit; zendt nooit radio."
         }
       },
+      "learn_timeout": {
+        "title": "Geen nieuw apparaat gehoord",
+        "description": "Home Assistant heeft {timeout} seconden geluisterd. De dongle heeft {packets} radiobericht(en) ontvangen, maar geen enkel kwam van een apparaat dat het nog niet kent. Er is niets gewijzigd en niets via radio verzonden.\n\nDie berichten kwamen van in YAML gedeclareerde apparaten of waren onvolledig. Bedien het toe te voegen apparaat nog een keer, dichter bij de dongle.\n\nEen relais, een dimmer of een stekker zendt niet wanneer u erop drukt: die moet worden gekoppeld. Kies een andere methode.",
+        "menu_options": {
+          "learn": "Opnieuw luisteren",
+          "qr_code": "In plaats daarvan de ID of QR-code invoeren",
+          "add_device": "Een andere methode kiezen"
+        }
+      },
+      "learn_heard_known": {
+        "title": "Dit apparaat is al toegevoegd",
+        "description": "Tijdens de {timeout} seconden luisteren heeft Home Assistant gehoord: **{known}**. Deze apparaten zijn al geconfigureerd, en het luisteren neemt alleen een apparaat over dat het nog niet kent. Er is niets gewijzigd en niets via radio verzonden.\n\nAls dat het apparaat is dat u hebt bediend, valt er niets toe te voegen: u vindt het in de apparatenlijst van de integratie. Voer in plaats daarvan de ID in om een andere uitgang van dezelfde module toe te voegen.\n\nAls u een ander apparaat wilde toevoegen, is dat niet gehoord (in totaal {packets} radiobericht(en) ontvangen): breng het dichter bij de dongle en luister opnieuw.",
+        "menu_options": {
+          "learn": "Opnieuw luisteren",
+          "qr_code": "In plaats daarvan de ID of QR-code invoeren",
+          "add_device": "Een andere methode kiezen"
+        }
+      },
+      "learn_heard_nothing": {
+        "title": "Er is niets bij de dongle aangekomen",
+        "description": "Home Assistant heeft {timeout} seconden geluisterd en de dongle heeft geen enkel radiobericht ontvangen. Er is niets gewijzigd en niets via radio verzonden.\n\n- Breng het apparaat dichter bij de dongle en bedien het opnieuw.\n- Apparaat op batterij: controleer de batterij. Apparaat op zonne-energie: leg het enkele minuten in het licht.\n- Een relais, een dimmer of een stekker zendt niet wanneer u erop drukt: die moet worden gekoppeld. Kies een andere methode.\n- Als er nooit een EnOcean-apparaat wordt gehoord, controleer dan de dongle: het EnOcean-paneel in de zijbalk toont of hij berichten ontvangt.",
+        "menu_options": {
+          "learn": "Opnieuw luisteren",
+          "qr_code": "In plaats daarvan de ID of QR-code invoeren",
+          "add_device": "Een andere methode kiezen"
+        }
+      },
       "declare_profile": {
         "title": "Een profiel declareren",
         "description": "Kies een apparaat waarvan het profiel nog onbekend is of alleen handmatig is opgegeven. Een gedeclareerd profiel is een bewering van de operator, nooit hardwarebewijs. Voorbeeld: een rookmelder die als gewone rook-binaire sensor is toegevoegd, wordt een F6-05-02-melder met alarm- en batterij-laag-entiteiten en behoudt zijn bestaande entiteit.",
@@ -379,7 +406,7 @@
       }
     },
     "progress": {
-      "waiting_for_device": "Druk nu op de knop van het apparaat. Er wordt tot 60 seconden gewacht op een onbekende EnOcean-zender.",
+      "waiting_for_device": "Laat het apparaat nu zenden: druk op een van zijn knoppen, open en sluit het raam bij een contact, of druk op de kleine inleerknop van een sensor. Home Assistant luistert 60 seconden en gaat vanzelf verder zodra het een apparaat hoort dat het nog niet kent. Er wordt niets via radio verzonden.\n\nAls er in de buurt andere EnOcean-installaties zenden, kan het eerste onbekende apparaat dat wordt gehoord van hen zijn: het volgende scherm toont de signaalsterkte, zodat u dat kunt beoordelen.",
       "pairing_actuator": "Koppeling bezig, tot {timeout} seconden. Commando's worden herhaaldelijk verzonden; houd de module in de koppelmodus.",
       "waiting_for_ute_request": "Er wordt tot {timeout} seconden gewacht op het exacte UTE-verzoek van de module. Home Assistant antwoordt alleen op een overeenkomend verzoek binnen de protocoltermijn.",
       "verifying_ute_association": "Het UTE-antwoord is geaccepteerd. De gekozen uitgang wordt maximaal ongeveer {timeout} seconden gecontroleerd met alleen-lezen D2-statusverzoeken; de module kan stil blijven totdat hij de koppelmodus verlaat. Zonder zijn antwoord wordt niets opgeslagen.",
@@ -408,7 +435,6 @@
       "invalid_ubiwizz_repeater": "Kies precies D2-01-01 of D2-01-12 en repeaterniveau 1 of 2."
     },
     "abort": {
-      "learn_timeout": "Er is vóór de time-out geen onbekende EnOcean-zender gehoord.",
       "no_ui_devices": "Geen UI-beheerde apparaten om te verwijderen.",
       "no_undeclared_devices": "Elk UI-apparaat declareert al een profiel.",
       "no_commissionable_devices": "Er is geen UI-beheerd standaardrelais op kanaal 0 of 1 zonder tegenstrijdig radio-/productbewijs beschikbaar om te identificeren voor geassisteerde inbedrijfstelling.",
@@ -416,7 +442,7 @@
       "commissioning_relay_unconfirmed": "De vereiste fysieke bevestiging van het D2-01-12-relais is niet gegeven. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
       "commissioning_asp_not_supported": "Een NodOn-stekker ASP-2-1-x0 wordt gekoppeld via \"Een Ubiwizz-module of een NodOn-stekker koppelen\", niet via deze relaiswizard. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
       "delete_cancelled": "Verwijdering geannuleerd.",
-      "learn_in_progress": "Er is al een inleervenster bezig.",
+      "learn_in_progress": "Home Assistant luistert al naar een apparaat: er is een ander EnOcean-venster open (misschien in een ander browsertabblad), of de actie enocean_custom.learn is bezig. Het luisteren stopt vanzelf na hooguit enkele minuten. Sluit het andere venster of wacht, en begin dan opnieuw.",
       "device_form_missing": "De sessie van het apparaatformulier is verlopen; begin opnieuw.",
       "yaml_managed": "Deze EnOcean-ID is ook in YAML geconfigureerd. Verwijder de YAML-configuratie voordat u het UI-apparaat verwijdert.",
       "no_yaml_devices_to_import": "Er zijn geen YAML-apparaten meer om te importeren.",
