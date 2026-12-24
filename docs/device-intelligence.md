@@ -301,8 +301,9 @@ Official manufacturer sources: [ASP SmartPlug support](https://support.nodon.fr/
 
 ## Manual EEP entry
 
-`Add device` → learn, QR label or typed ID → the _Name the captured device_
-step. That step carries an optional **Manual EEP profile** text field, shown
+`Add device` → learn, QR label or typed ID → the _Name the device and say what
+it is_ step (called _Name the captured device_ up to 2.19.0). That step carries
+an optional **EEP profile, if you know it** text field, shown
 **only when neither a radio telegram nor a Product ID has already declared a
 profile**. A declared EEP is never presented as editable, and a manual value
 smuggled into a submission for such a device is ignored: proof is never

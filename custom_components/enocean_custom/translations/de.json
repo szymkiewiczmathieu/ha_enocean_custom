@@ -51,6 +51,60 @@
         "manual": "Eigener Pfad"
       }
     },
+    "device_platform": {
+      "options": {
+        "binary_sensor": "Wandtaster, Fernbedienung, Kontakt oder Melder (binary_sensor)",
+        "climate": "Heizungsregler SRC-D08 (climate)",
+        "cover": "Rollladen (cover)",
+        "light": "Licht oder Dimmer (light)",
+        "sensor": "Temperatur, Feuchte, Leistung oder Fenstergriff (sensor)",
+        "switch": "Relais oder Zwischenstecker (switch)"
+      }
+    },
+    "binary_sensor_device_class": {
+      "options": {
+        "battery": "Batterie schwach",
+        "battery_charging": "Batterie lädt",
+        "carbon_monoxide": "Kohlenmonoxid",
+        "cold": "Kälte",
+        "connectivity": "Verbindung",
+        "door": "Tür",
+        "garage_door": "Garagentor",
+        "gas": "Gas",
+        "glass_break": "Glasbruch",
+        "heat": "Hitze",
+        "light": "Licht",
+        "lock": "Schloss",
+        "moisture": "Feuchtigkeit",
+        "motion": "Bewegung",
+        "moving": "In Bewegung",
+        "occupancy": "Belegung",
+        "opening": "Öffnung",
+        "plug": "Stecker",
+        "power": "Strom",
+        "presence": "Anwesenheit",
+        "problem": "Problem",
+        "running": "Läuft",
+        "safety": "Sicherheit",
+        "smoke": "Rauch",
+        "sound": "Geräusch",
+        "tamper": "Manipulation",
+        "update": "Aktualisierung",
+        "vibration": "Vibration",
+        "window": "Fenster"
+      }
+    },
+    "sensor_device_class": {
+      "options": {
+        "humidity": "Luftfeuchtigkeit",
+        "powersensor": "Leistung (Zähler)",
+        "temperature": "Temperatur",
+        "windowhandle": "Fenstergriff (offen, gekippt, geschlossen)",
+        "contact": "Tür- oder Fensterkontakt (offen, geschlossen)",
+        "shuttercontact": "Tür- oder Fensterkontakt, früherer Name",
+        "eep": "Anderes Profil: EEP unten wählen"
+      }
+    },
     "actuator_type": {
       "options": {
         "relay_d2": "Ubiwizz-Relais — in Betrieb nehmen, dann gerichtete D2-Steuerung verwenden",
@@ -259,27 +313,29 @@
         }
       },
       "qr_code": {
-        "title": "Per QR-Code hinzufügen",
-        "description": "Nur Konfiguration: Dieser funkstille Weg nimmt keinen fabrikneuen Aktor in Betrieb. Bereits in Betrieb genommene Module können ihn nutzen. Verwenden Sie für ein neues Ubiwizz die geführte Kopplung. Vorhandene UI-Standardrelais auf Kanal 0 oder 1 nutzen den separaten assistierten Inbetriebnahmeweg: Er bindet eine exakte physische QR/ID vor jedem Funk und verlangt eine manuelle Bestätigung des Relaisprofils, wenn ein exakter Funknachweis fehlt.",
+        "title": "ID oder QR-Code eingeben",
+        "description": "Geben Sie die auf dem Gerät aufgedruckte ID ein oder fügen Sie den Text seines EnOcean-QR-Codes ein. Wenn Sie das Gerät im EnOcean-Panel ausgewählt haben, ist die ID bereits eingetragen.\n\nDieser Schritt konfiguriert nur Home Assistant und bleibt funkstill: Er koppelt kein fabrikneues Relais, keinen fabrikneuen Dimmer oder Zwischenstecker. Ein bereits gekoppeltes Modul kann so hinzugefügt werden. Verwenden Sie für ein neues Ubiwizz-Modul die geführte Kopplung. Ein hier bereits aufgeführtes Relais (Typ default, Kanal 0 oder 1) wird über den separaten assistierten Weg gekoppelt: Er prüft den exakten QR-Code oder die exakte ID des Moduls vor jedem Funk und verlangt eine Bestätigung des Relaisprofils, wenn ein exakter Funknachweis fehlt.",
         "data": {
-          "qr_code": "Inbetriebnahmecode oder EnOcean-ID"
+          "qr_code": "EnOcean-ID oder Text des QR-Codes"
         }
       },
       "device_form": {
-        "title": "Erfasstes Gerät benennen",
-        "description": "Erfasste EnOcean-ID: {captured_id}\n\nEEP-Profil: {radio_eep}\nHersteller: {radio_manufacturer}\nHerstellerregister: {radio_manufacturer_name}\nHersteller-ID: {radio_manufacturer_id}\nModell: {radio_model}\nNachweis: {radio_evidence}\nUnterstützung: {radio_support}\nKonflikt: {radio_conflict}\nZuletzt gesehen (UTC): {radio_last_seen}\nRSSI: {radio_rssi} dBm\nRepeater-Zähler: {radio_repeater}",
+        "title": "Gerät benennen und Art wählen",
+        "description": "Gerät **{captured_id}**. Signal seiner letzten Nachricht: **{radio_rssi} dBm**, über {radio_repeater} Repeater.\n\nJe näher der Wert an 0 liegt, desto stärker ist das Signal: Bei etwa -50 befindet sich das Gerät direkt beim Dongle, unter -85 ist es weit entfernt und gehört vielleicht einem Nachbarn. Wenn das nicht das Gerät ist, das Sie gerade betätigt haben, schließen Sie dieses Fenster und beginnen Sie erneut.\n\nTechnische Details: EEP-Profil: {radio_eep} · Hersteller: {radio_manufacturer} · Herstellerregister: {radio_manufacturer_name} · Hersteller-ID: {radio_manufacturer_id} · Modell: {radio_model} · Nachweis: {radio_evidence} · Unterstützung: {radio_support} · Konflikt: {radio_conflict} · Zuletzt gesehen (UTC): {radio_last_seen}",
         "data": {
-          "platform": "Typ",
+          "platform": "Was ist es?",
           "name": "Name",
-          "manual_eep": "Manuelles EEP-Profil (optional)"
+          "manual_eep": "EEP-Profil, falls bekannt (optional)"
         },
         "data_description": {
-          "manual_eep": "Leer lassen, um das Profil unbekannt zu belassen. Format XX-XX-XX, z. B. A5-12-01. Ein eingegebenes Profil wird als Aussage des Bedieners erfasst, nie als Nachweis."
+          "platform": "Ein Wandtaster, den man drückt, ist die erste Auswahl. „Relais oder Zwischenstecker“ meint ein Modul, das Home Assistant ein- und ausschaltet.",
+          "name": "Wird in Home Assistant angezeigt, zum Beispiel Taster Flur.",
+          "manual_eep": "Leer lassen, wenn Sie es nicht kennen: Das Profil bleibt unbekannt und kann später angegeben werden. Format XX-XX-XX, zum Beispiel A5-12-01. Ein eingegebenes Profil wird als Ihre Angabe erfasst, nie als Nachweis."
         }
       },
       "device_details": {
         "title": "Gerätedetails",
-        "description": "Erfasste EnOcean-ID: {captured_id}, Name: {name}. Das Hinzufügen per QR konfiguriert nur und sendet keinen Inbetriebnahme-Funk.",
+        "description": "Letzter Schritt für **{name}** ({captured_id}). Die bereits eingetragenen Werte passen für die meisten Geräte. Das Speichern konfiguriert nur Home Assistant: Es wird kein Kopplungstelegramm gesendet.",
         "data": {
           "device_class": "Geräteklasse",
           "eep": "EEP-Profil für den generischen Decoder (Geräteklasse eep)",
@@ -301,6 +357,11 @@
           "min_temp": "Minimaltemperatur",
           "range_from": "Rohwertbereich Anfang",
           "range_to": "Rohwertbereich Ende"
+        },
+        "data_description": {
+          "device_class": "Was das Gerät erkennt oder misst: Das bestimmt Symbol und Wortlaut. Für einen Wandtaster oder eine Fernbedienung leer lassen.",
+          "channel": "Ausgang des Moduls, ab 0 gezählt: 0 ist der erste Ausgang, 1 der zweite. Bei einem Modul mit nur einem Ausgang 0 belassen.",
+          "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde."
         }
       },
       "import_yaml": {
@@ -413,7 +474,7 @@
       "waiting_for_radio_probe": "Es wird bis zu {timeout} Sekunden auf ein vollständiges Telegramm des ausgewählten Moduls gewartet. Diese Diagnose sendet keinen Funkbefehl."
     },
     "error": {
-      "unique_id_exists": "Ein Gerät mit dieser Identität existiert bereits. Das Einlernen führt nie ein vorhandenes Gerät zusammen oder überschreibt es.",
+      "unique_id_exists": "Eine Entität, die dabei entstehen würde, existiert bereits: Dieses Gerät ist mit diesem Typ und Kanal schon konfiguriert. Es wurde nichts geändert. Öffnen Sie das vorhandene Gerät, um es umzubenennen oder neu zu konfigurieren, oder wählen Sie einen anderen Kanal, um einen zweiten Ausgang hinzuzufügen.",
       "invalid_channel_rps": "RPS-Schalter unterstützen nur Kanal 0 oder 1.",
       "invalid_channel": "Der Kanal muss eine exakte ganze Zahl zwischen 0 und 31 sein.",
       "invalid_sender_id": "Die Sender-ID muss aus 4 Hex-Bytes bestehen, z. B. 05:9F:89:34.",
@@ -475,21 +536,23 @@
       "step": {
         "user": {
           "title": "EnOcean-Gerät hinzufügen",
-          "description": "Nur Konfiguration, kein Funk: Geben Sie die EnOcean-ID des Geräts als AA:BB:CC:DD ein oder fügen Sie sein Inbetriebnahme-Etikett der EnOcean Alliance ein, wählen Sie, wie Home Assistant es darstellen soll, und benennen Sie es. Das Gerät wird zu einem eigenen Eintrag unter dieser Integration; seine Entitäten werden sofort erstellt, ohne die anderen Geräte neu zu laden. Einlernfenster, Ubiwizz-UTE-Zuordnung und geführte D2-Kopplung bleiben unter Konfigurieren.",
+          "description": "Geben Sie dem Gerät einen Namen und wählen Sie, was es ist. Hier wird nichts gekoppelt: Nur Home Assistant wird konfiguriert.\n\nEin Relais, ein Dimmer oder ein Zwischenstecker, der noch nie mit diesem Dongle gekoppelt wurde? Nutzen Sie stattdessen **Konfigurieren → Gerät hinzufügen**.",
           "data": {
             "name": "Name",
-            "qr_code": "EnOcean-ID oder Inbetriebnahme-Etikett",
-            "platform": "Typ",
-            "manual_eep": "Manuelles EEP-Profil (optional)"
+            "qr_code": "EnOcean-ID des Geräts",
+            "platform": "Was ist es?",
+            "manual_eep": "EEP-Profil, falls bekannt (optional)"
           },
           "data_description": {
-            "qr_code": "Vier Hex-Bytes (05:8F:22:33) oder ein ANSI-MH10.8.2-Etikett mit 30S- und 1P-Containern. Eine 48-Bit-EURID wird abgelehnt statt gekürzt.",
-            "manual_eep": "Format XX-XX-XX, z. B. F6-10-00. Wird ignoriert, wenn das Etikett bereits ein Profil deklariert. Ein eingegebenes Profil wird als Aussage des Bedieners erfasst, nie als Nachweis."
+            "name": "Wird in Home Assistant angezeigt, zum Beispiel Taster Flur.",
+            "qr_code": "Bereits eingetragen, wenn Sie vom Tab Add des EnOcean-Panels kommen. Andernfalls übernehmen Sie die auf dem Gerät aufgedruckte ID: acht Zeichen in vier Paaren, zum Beispiel 05:8F:22:33. Der vollständige Text des EnOcean-QR-Codes vom Etikett funktioniert ebenfalls (ANSI MH10.8.2, 30S und 1P); eine 48-Bit-ID wird abgelehnt statt gekürzt.",
+            "platform": "Ein Wandtaster, den man drückt, ist die erste Auswahl. „Relais oder Zwischenstecker“ meint ein Modul, das Home Assistant ein- und ausschaltet.",
+            "manual_eep": "Leer lassen, wenn Sie es nicht kennen: Sie können es später über „Gerät neu konfigurieren“ angeben. Format XX-XX-XX, zum Beispiel F6-10-00. Wird ignoriert, wenn das Etikett bereits ein Profil deklariert. Ein eingegebenes Profil wird als Ihre Angabe erfasst, nie als Nachweis."
           }
         },
         "details": {
           "title": "Gerätedetails",
-          "description": "EnOcean-ID: {captured_id}, Name: {name}, Typ: {platform}.\n\nEEP-Profil: {radio_eep}\nHersteller: {radio_manufacturer}\nHerstellerregister: {radio_manufacturer_name}\nHersteller-ID: {radio_manufacturer_id}\nModell: {radio_model}\nNachweis: {radio_evidence}\nUnterstützung: {radio_support}\nKonflikt: {radio_conflict}",
+          "description": "Letzter Schritt für **{name}** ({captured_id}). Die bereits eingetragenen Werte passen für die meisten Geräte.\n\nTechnische Details: Typ {platform} · EEP-Profil: {radio_eep} · Hersteller: {radio_manufacturer} · Herstellerregister: {radio_manufacturer_name} · Hersteller-ID: {radio_manufacturer_id} · Modell: {radio_model} · Nachweis: {radio_evidence} · Unterstützung: {radio_support} · Konflikt: {radio_conflict}",
           "data": {
             "device_class": "Geräteklasse",
             "eep": "EEP-Profil für den generischen Decoder (Geräteklasse eep)",
@@ -511,6 +574,11 @@
             "min_temp": "Minimaltemperatur",
             "range_from": "Rohwertbereich Anfang",
             "range_to": "Rohwertbereich Ende"
+          },
+          "data_description": {
+            "device_class": "Was das Gerät erkennt oder misst: Das bestimmt Symbol und Wortlaut. Für einen Wandtaster oder eine Fernbedienung leer lassen.",
+            "channel": "Ausgang des Moduls, ab 0 gezählt: 0 ist der erste Ausgang, 1 der zweite. Bei einem Modul mit nur einem Ausgang 0 belassen.",
+            "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde."
           }
         },
         "reconfigure": {
@@ -544,7 +612,7 @@
         "invalid_raw_range": "Anfang und Ende des Rohwertbereichs müssen sich unterscheiden.",
         "invalid_command_frequency": "Die Befehlshäufigkeit muss eine gültige positive Dauer von mindestens einer Sekunde sein.",
         "eep_unsupported": "Die Geräteklasse eep braucht ein Profil, das der generische Decoder abdeckt: Wählen Sie eines aus der Liste oder lassen Sie es durch ein 4BS-Einlernen deklarieren.",
-        "unique_id_exists": "Ein Gerät mit dieser Identität existiert bereits. Das Einlernen führt nie ein vorhandenes Gerät zusammen oder überschreibt es.",
+        "unique_id_exists": "Eine Entität, die dabei entstehen würde, existiert bereits: Dieses Gerät ist mit diesem Typ und Kanal schon konfiguriert. Es wurde nichts geändert. Öffnen Sie das vorhandene Gerät, um es umzubenennen oder neu zu konfigurieren, oder wählen Sie einen anderen Kanal, um einen zweiten Ausgang hinzuzufügen.",
         "profile_changes_identity": "Dieses Profil würde die vorhandene Entität in eine andere Entitätsklasse verwandeln. Entfernen Sie das Gerät und fügen Sie es stattdessen mit dem Profil neu hinzu."
       },
       "abort": {

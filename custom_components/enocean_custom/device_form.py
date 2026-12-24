@@ -134,6 +134,24 @@ def manual_eep_offered(radio_metadata: dict[str, Any] | None) -> bool:
     return not metadata_declares_eep(radio_metadata)
 
 
+# Selector translation keys (strings.json ``selector``). The stored value is
+# still the Home Assistant platform or class; only what the form displays is
+# translated, with a few words saying which device each choice is for.
+PLATFORM_TRANSLATION_KEY = "device_platform"
+BINARY_SENSOR_CLASS_TRANSLATION_KEY = "binary_sensor_device_class"
+SENSOR_CLASS_TRANSLATION_KEY = "sensor_device_class"
+
+
+def platform_selector() -> selector.SelectSelector:
+    """Return the "what is it?" chooser used by every add-device form."""
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=list(UI_DEVICE_PLATFORMS),
+            translation_key=PLATFORM_TRANSLATION_KEY,
+        )
+    )
+
+
 def device_form_schema(
     radio_metadata: dict[str, Any] | None,
     *,
@@ -148,11 +166,7 @@ def device_form_schema(
     """
     if pending_platform is not None:
         schema: dict[Any, Any] = {
-            vol.Required(CONF_PLATFORM, default=pending_platform): (
-                selector.SelectSelector(
-                    selector.SelectSelectorConfig(options=list(UI_DEVICE_PLATFORMS))
-                )
-            ),
+            vol.Required(CONF_PLATFORM, default=pending_platform): platform_selector(),
             vol.Required(CONF_NAME, default=pending_name): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),
@@ -163,9 +177,7 @@ def device_form_schema(
             vol.Required(
                 CONF_PLATFORM,
                 **({"default": recommendation} if recommendation else {}),
-            ): selector.SelectSelector(
-                selector.SelectSelectorConfig(options=list(UI_DEVICE_PLATFORMS))
-            ),
+            ): platform_selector(),
             vol.Required(CONF_NAME): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
             ),
@@ -191,7 +203,8 @@ def device_details_schema(
     if platform == "binary_sensor":
         schema_dict[vol.Optional(CONF_DEVICE_CLASS)] = selector.SelectSelector(
             selector.SelectSelectorConfig(
-                options=[item.value for item in BinarySensorDeviceClass]
+                options=[item.value for item in BinarySensorDeviceClass],
+                translation_key=BINARY_SENSOR_CLASS_TRANSLATION_KEY,
             )
         )
     elif platform == "switch":
@@ -241,7 +254,8 @@ def device_details_schema(
             )
         ] = selector.SelectSelector(
             selector.SelectSelectorConfig(
-                options=[*SENSOR_TYPES, GENERIC_SENSOR_DEVICE_CLASS]
+                options=[*SENSOR_TYPES, GENERIC_SENSOR_DEVICE_CLASS],
+                translation_key=SENSOR_CLASS_TRANSLATION_KEY,
             )
         )
         eep_options = [

@@ -37,6 +37,7 @@ from .device_form import (
     device_details_schema,
     identity_collisions,
     manual_eep_offered,
+    platform_selector,
     validate_device_details,
 )
 from .device_intelligence import (
@@ -92,9 +93,7 @@ def _user_schema(
         ),
         vol.Required(
             CONF_PLATFORM, **({"default": recommendation} if recommendation else {})
-        ): selector.SelectSelector(
-            selector.SelectSelectorConfig(options=list(UI_DEVICE_PLATFORMS))
-        ),
+        ): platform_selector(),
         vol.Optional(CONF_MANUAL_EEP, default=manual_eep): selector.TextSelector(
             selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
         ),

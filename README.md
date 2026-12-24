@@ -86,11 +86,14 @@ battery-powered button, a contact or a temperature sensor:
    counter goes up, so you know it is the right one.
 3. Select **Add this device**, then **+ Add device** on the page that opens:
    the ID is already filled in.
-4. Choose **Binary sensor** (door contact, rocker, smoke detector) or **Switch**,
-   and give it a name.
-5. Pick the matching device class on the next screen. Leave the optional **EEP**
-   field empty unless you know the exact profile, or pick a **Product** recipe if
-   yours is listed.
+4. Give it a name and answer **What is it?**: *Wall switch, remote, contact or
+   detector (binary_sensor)* for anything you press or that detects something,
+   *Relay or plug (switch)* for a module that Home Assistant turns on and off.
+   Leave **EEP profile** empty unless you know it; you can set it later with
+   **Reconfigure**.
+5. On the next screen, pick what the device detects (door, window, smoke,
+   motion…) so that Home Assistant shows the right icon and words. Leave it
+   empty for a wall switch or a remote.
 6. Save, then use the device once and check that the new entity updates.
 
 Nothing is sent over the radio during these steps. If you already know the ID

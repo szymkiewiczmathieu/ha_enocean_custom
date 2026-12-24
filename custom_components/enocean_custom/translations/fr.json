@@ -51,6 +51,60 @@
         "manual": "Chemin personnalisé"
       }
     },
+    "device_platform": {
+      "options": {
+        "binary_sensor": "Interrupteur mural, télécommande, contact ou détecteur (binary_sensor)",
+        "climate": "Régulateur de chauffage SRC-D08 (climate)",
+        "cover": "Volet roulant (cover)",
+        "light": "Éclairage ou variateur (light)",
+        "sensor": "Température, humidité, puissance ou poignée de fenêtre (sensor)",
+        "switch": "Relais ou prise (switch)"
+      }
+    },
+    "binary_sensor_device_class": {
+      "options": {
+        "battery": "Pile faible",
+        "battery_charging": "Batterie en charge",
+        "carbon_monoxide": "Monoxyde de carbone",
+        "cold": "Froid",
+        "connectivity": "Connectivité",
+        "door": "Porte",
+        "garage_door": "Porte de garage",
+        "gas": "Gaz",
+        "glass_break": "Bris de vitre",
+        "heat": "Chaleur",
+        "light": "Lumière",
+        "lock": "Serrure",
+        "moisture": "Humidité",
+        "motion": "Mouvement",
+        "moving": "En mouvement",
+        "occupancy": "Occupation",
+        "opening": "Ouverture",
+        "plug": "Prise",
+        "power": "Alimentation",
+        "presence": "Présence",
+        "problem": "Problème",
+        "running": "En marche",
+        "safety": "Sécurité",
+        "smoke": "Fumée",
+        "sound": "Son",
+        "tamper": "Sabotage",
+        "update": "Mise à jour",
+        "vibration": "Vibration",
+        "window": "Fenêtre"
+      }
+    },
+    "sensor_device_class": {
+      "options": {
+        "humidity": "Humidité",
+        "powersensor": "Puissance (compteur)",
+        "temperature": "Température",
+        "windowhandle": "Poignée de fenêtre (ouverte, entrouverte, fermée)",
+        "contact": "Contact de porte ou de fenêtre (ouvert, fermé)",
+        "shuttercontact": "Contact de porte ou de fenêtre, ancien nom",
+        "eep": "Autre profil : choisissez son EEP ci-dessous"
+      }
+    },
     "actuator_type": {
       "options": {
         "relay_d2": "Relais Ubiwizz — commissioning puis contrôle D2 dirigé",
@@ -259,27 +313,29 @@
         }
       },
       "qr_code": {
-        "title": "Ajouter par code QR",
-        "description": "Configuration uniquement : ce parcours reste silencieux en radio et ne commissionne pas un actionneur neuf d'usine. Il convient aux modules déjà commissionnés. Pour un nouvel Ubiwizz, utilisez le parcours guidé. Les relais default existants de l'interface sur le canal 0 ou 1 utilisent le commissioning assisté séparé : il lie un QR/ID physique exact avant toute radio et exige une confirmation manuelle du profil relais en l'absence de preuve radio exacte.",
+        "title": "Saisir l'ID ou le code QR",
+        "description": "Saisissez l'ID imprimé sur l'appareil, ou collez le texte de son code QR EnOcean. Si vous avez choisi l'appareil dans le panneau EnOcean, son ID est déjà rempli.\n\nCette étape configure seulement Home Assistant et reste silencieuse en radio : elle n'appaire pas un relais, un variateur ou une prise sortant d'usine. Un module déjà appairé peut être ajouté ainsi. Pour un module Ubiwizz neuf, utilisez l'appairage guidé. Un relais déjà présent dans la liste (type default, canal 0 ou 1) s'appaire par le parcours assisté séparé : il vérifie le code QR ou l'ID exact du module avant toute émission radio, et vous demande de confirmer le profil du relais quand la preuve radio exacte manque.",
         "data": {
-          "qr_code": "Code de commissioning ou ID EnOcean"
+          "qr_code": "ID EnOcean ou texte du code QR"
         }
       },
       "device_form": {
-        "title": "Nommer l'équipement capturé",
-        "description": "ID EnOcean capturé : {captured_id}\n\nProfil EEP : {radio_eep}\nFabricant : {radio_manufacturer}\nRegistre fabricant : {radio_manufacturer_name}\nIdentifiant fabricant : {radio_manufacturer_id}\nModèle : {radio_model}\nNiveau de preuve : {radio_evidence}\nPrise en charge : {radio_support}\nConflit : {radio_conflict}\nDernière réception (UTC) : {radio_last_seen}\nRSSI : {radio_rssi} dBm\nNombre de répéteurs : {radio_repeater}",
+        "title": "Nommez l'appareil et dites ce que c'est",
+        "description": "Appareil **{captured_id}**. Signal de son dernier message : **{radio_rssi} dBm**, via {radio_repeater} répéteur(s).\n\nPlus la valeur est proche de 0, plus le signal est fort : vers -50 l'appareil est tout près du dongle ; en dessous de -85 il est loin, et c'est peut-être celui d'un voisin. Si ce n'est pas l'appareil que vous venez d'actionner, fermez cette fenêtre et recommencez.\n\nDétails techniques : Profil EEP : {radio_eep} · Fabricant : {radio_manufacturer} · Registre fabricant : {radio_manufacturer_name} · Identifiant fabricant : {radio_manufacturer_id} · Modèle : {radio_model} · Niveau de preuve : {radio_evidence} · Prise en charge : {radio_support} · Conflit : {radio_conflict} · Dernière réception (UTC) : {radio_last_seen}",
         "data": {
-          "platform": "Type",
+          "platform": "Qu'est-ce que c'est ?",
           "name": "Nom",
-          "manual_eep": "Profil EEP manuel (facultatif)"
+          "manual_eep": "Profil EEP, si vous le connaissez (facultatif)"
         },
         "data_description": {
-          "manual_eep": "Laisser vide pour conserver un profil inconnu. Format XX-XX-XX, ex. A5-12-01. Un profil saisi est enregistré comme une déclaration de l'opérateur, jamais comme une preuve."
+          "platform": "Un interrupteur mural sur lequel on appuie, c'est le premier choix. « Relais ou prise » désigne un module que Home Assistant allume et éteint.",
+          "name": "Affiché dans Home Assistant, par exemple Interrupteur entrée.",
+          "manual_eep": "Laissez vide si vous ne le connaissez pas : le profil reste inconnu et vous pourrez l'indiquer plus tard. Format XX-XX-XX, par exemple A5-12-01. Un profil saisi est noté comme votre déclaration, jamais comme une preuve."
         }
       },
       "device_details": {
         "title": "Détails de l'équipement",
-        "description": "ID EnOcean capturé : {captured_id}, nom : {name}. L'ajout QR configure uniquement et n'émet aucune radio de commissioning.",
+        "description": "Dernière étape pour **{name}** ({captured_id}). Les valeurs déjà remplies conviennent à la plupart des appareils. L'enregistrement configure seulement Home Assistant : aucun télégramme d'appairage n'est émis.",
         "data": {
           "device_class": "Classe d'appareil",
           "eep": "Profil EEP pour le décodeur générique (classe eep)",
@@ -301,6 +357,11 @@
           "min_temp": "Température minimale",
           "range_from": "Début de la plage brute",
           "range_to": "Fin de la plage brute"
+        },
+        "data_description": {
+          "device_class": "Ce que l'appareil détecte ou mesure : cela règle l'icône et les mots affichés. Laissez vide pour un interrupteur mural ou une télécommande.",
+          "channel": "Sortie du module, comptée à partir de 0 : 0 est la première sortie, 1 la seconde. Gardez 0 pour un module à une seule sortie.",
+          "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon."
         }
       },
       "import_yaml": {
@@ -413,7 +474,7 @@
       "waiting_for_radio_probe": "Attente d'un télégramme complet du module sélectionné pendant {timeout} secondes au maximum. Ce diagnostic n'envoie aucune commande radio."
     },
     "error": {
-      "unique_id_exists": "Un équipement avec cette identité existe déjà. Le mode apprentissage ne fusionne ni n'écrase jamais un équipement existant.",
+      "unique_id_exists": "Une entité que cet ajout créerait existe déjà : cet appareil est déjà configuré avec ce type et ce canal. Rien n'a été modifié. Ouvrez l'appareil existant pour le renommer ou le reconfigurer, ou choisissez un autre canal pour ajouter une seconde sortie.",
       "invalid_channel_rps": "Un interrupteur RPS n'accepte que le canal 0 ou 1.",
       "invalid_channel": "Le canal doit être un entier exact entre 0 et 31.",
       "invalid_sender_id": "L'ID émetteur doit être 4 octets hex, ex. 05:9F:89:34.",
@@ -475,21 +536,23 @@
       "step": {
         "user": {
           "title": "Ajouter un appareil EnOcean",
-          "description": "Configuration seule, sans radio : saisissez l'identifiant EnOcean de l'appareil au format AA:BB:CC:DD ou collez son étiquette de mise en service EnOcean Alliance, choisissez comment Home Assistant doit l'exposer et nommez-le. L'appareil devient sa propre entrée sous cette intégration ; ses entités sont créées immédiatement, sans recharger les autres appareils. Les fenêtres d'apprentissage, l'association UTE Ubiwizz et l'appairage D2 guidé restent sous Configurer.",
+          "description": "Donnez un nom à l'appareil et dites ce que c'est. Rien n'est appairé ici : seul Home Assistant est configuré.\n\nUn relais, un variateur ou une prise jamais appairé avec ce dongle ? Passez plutôt par **Configurer → Ajouter un appareil**.",
           "data": {
             "name": "Nom",
-            "qr_code": "Identifiant EnOcean ou étiquette de mise en service",
-            "platform": "Type",
-            "manual_eep": "Profil EEP manuel (optionnel)"
+            "qr_code": "ID EnOcean de l'appareil",
+            "platform": "Qu'est-ce que c'est ?",
+            "manual_eep": "Profil EEP, si vous le connaissez (facultatif)"
           },
           "data_description": {
-            "qr_code": "Quatre octets hexadécimaux (05:8F:22:33) ou une étiquette ANSI MH10.8.2 avec conteneurs 30S et 1P. Un EURID 48 bits est refusé plutôt que tronqué.",
-            "manual_eep": "Format XX-XX-XX, par exemple F6-10-00. Ignoré lorsque l'étiquette déclare déjà un profil. Un profil saisi est enregistré comme une assertion de l'opérateur, jamais comme une preuve."
+            "name": "Affiché dans Home Assistant, par exemple Interrupteur entrée.",
+            "qr_code": "Déjà rempli si vous venez de l'onglet Ajouter du panneau EnOcean. Sinon, recopiez l'ID imprimé sur l'appareil : huit caractères en quatre paires, par exemple 05:8F:22:33. Le texte complet du code QR EnOcean de l'étiquette convient aussi (ANSI MH10.8.2, 30S et 1P) ; un ID de 48 bits est refusé plutôt que tronqué.",
+            "platform": "Un interrupteur mural sur lequel on appuie, c'est le premier choix. « Relais ou prise » désigne un module que Home Assistant allume et éteint.",
+            "manual_eep": "Laissez vide si vous ne le connaissez pas : vous pourrez l'indiquer plus tard avec Reconfigurer. Format XX-XX-XX, par exemple F6-10-00. Ignoré si l'étiquette déclare déjà un profil. Un profil saisi est noté comme votre déclaration, jamais comme une preuve."
           }
         },
         "details": {
           "title": "Détails de l'appareil",
-          "description": "Identifiant EnOcean : {captured_id}, nom : {name}, type : {platform}.\n\nProfil EEP : {radio_eep}\nFabricant : {radio_manufacturer}\nRegistre fabricant : {radio_manufacturer_name}\nID fabricant : {radio_manufacturer_id}\nModèle : {radio_model}\nPreuve : {radio_evidence}\nSupport : {radio_support}\nConflit : {radio_conflict}",
+          "description": "Dernière étape pour **{name}** ({captured_id}). Les valeurs déjà remplies conviennent à la plupart des appareils.\n\nDétails techniques : type {platform} · Profil EEP : {radio_eep} · Fabricant : {radio_manufacturer} · Registre fabricant : {radio_manufacturer_name} · Identifiant fabricant : {radio_manufacturer_id} · Modèle : {radio_model} · Niveau de preuve : {radio_evidence} · Prise en charge : {radio_support} · Conflit : {radio_conflict}",
           "data": {
             "device_class": "Classe d'appareil",
             "eep": "Profil EEP pour le décodeur générique (classe eep)",
@@ -511,6 +574,11 @@
             "min_temp": "Température minimale",
             "range_from": "Début de la plage brute",
             "range_to": "Fin de la plage brute"
+          },
+          "data_description": {
+            "device_class": "Ce que l'appareil détecte ou mesure : cela règle l'icône et les mots affichés. Laissez vide pour un interrupteur mural ou une télécommande.",
+            "channel": "Sortie du module, comptée à partir de 0 : 0 est la première sortie, 1 la seconde. Gardez 0 pour un module à une seule sortie.",
+            "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon."
           }
         },
         "reconfigure": {
@@ -544,7 +612,7 @@
         "invalid_raw_range": "Le début et la fin de la plage brute doivent être différents.",
         "invalid_command_frequency": "La fréquence des commandes doit être une durée positive valide d'au moins une seconde.",
         "eep_unsupported": "La classe d'appareil eep exige un profil couvert par le décodeur générique : choisissez-en un dans la liste, ou laissez un teach-in 4BS le déclarer.",
-        "unique_id_exists": "Un équipement avec cette identité existe déjà. Le mode apprentissage ne fusionne ni n'écrase jamais un équipement existant.",
+        "unique_id_exists": "Une entité que cet ajout créerait existe déjà : cet appareil est déjà configuré avec ce type et ce canal. Rien n'a été modifié. Ouvrez l'appareil existant pour le renommer ou le reconfigurer, ou choisissez un autre canal pour ajouter une seconde sortie.",
         "profile_changes_identity": "Ce profil transformerait l'entité existante en une autre classe d'entité. Supprimez l'équipement et ajoutez-le de nouveau avec ce profil."
       },
       "abort": {

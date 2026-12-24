@@ -51,6 +51,60 @@
         "manual": "Custom path"
       }
     },
+    "device_platform": {
+      "options": {
+        "binary_sensor": "Wall switch, remote, contact or detector (binary_sensor)",
+        "climate": "Heating controller SRC-D08 (climate)",
+        "cover": "Roller shutter (cover)",
+        "light": "Light or dimmer (light)",
+        "sensor": "Temperature, humidity, power or window handle (sensor)",
+        "switch": "Relay or plug (switch)"
+      }
+    },
+    "binary_sensor_device_class": {
+      "options": {
+        "battery": "Battery low",
+        "battery_charging": "Battery charging",
+        "carbon_monoxide": "Carbon monoxide",
+        "cold": "Cold",
+        "connectivity": "Connectivity",
+        "door": "Door",
+        "garage_door": "Garage door",
+        "gas": "Gas",
+        "glass_break": "Glass break",
+        "heat": "Heat",
+        "light": "Light",
+        "lock": "Lock",
+        "moisture": "Moisture",
+        "motion": "Motion",
+        "moving": "Moving",
+        "occupancy": "Occupancy",
+        "opening": "Opening",
+        "plug": "Plug",
+        "power": "Power",
+        "presence": "Presence",
+        "problem": "Problem",
+        "running": "Running",
+        "safety": "Safety",
+        "smoke": "Smoke",
+        "sound": "Sound",
+        "tamper": "Tamper",
+        "update": "Update",
+        "vibration": "Vibration",
+        "window": "Window"
+      }
+    },
+    "sensor_device_class": {
+      "options": {
+        "humidity": "Humidity",
+        "powersensor": "Power (meter)",
+        "temperature": "Temperature",
+        "windowhandle": "Window handle (open, tilted, closed)",
+        "contact": "Door or window contact (open, closed)",
+        "shuttercontact": "Door or window contact, former name",
+        "eep": "Another profile: choose its EEP below"
+      }
+    },
     "actuator_type": {
       "options": {
         "relay_d2": "Ubiwizz relay — commission, then use directed D2 control",
@@ -259,27 +313,29 @@
         }
       },
       "qr_code": {
-        "title": "Add via QR code",
-        "description": "Configuration only: this radio-silent path does not commission a factory-fresh actuator. Already-commissioned modules can use it. For a new Ubiwizz use guided pairing. Existing UI default relays on channel 0 or 1 use the separate assisted commissioning path: it binds an exact physical QR/ID before any radio and requires a manual relay-profile confirmation when exact radio evidence is absent.",
+        "title": "Enter the ID or the QR code",
+        "description": "Type the ID printed on the device, or paste the text of its EnOcean QR code. If you picked the device in the EnOcean panel, its ID is already filled in.\n\nThis only configures Home Assistant and stays radio-silent: it does not pair a factory-new relay, dimmer or plug. A module that is already paired can be added this way. For a new Ubiwizz module use the guided pairing. A relay already listed here (default type, channel 0 or 1) is paired with the separate assisted path: it checks the exact QR code or ID of the module before any radio, and asks you to confirm the relay profile when exact radio evidence is missing.",
         "data": {
-          "qr_code": "Commissioning code or EnOcean ID"
+          "qr_code": "EnOcean ID or QR code text"
         }
       },
       "device_form": {
-        "title": "Name the captured device",
-        "description": "Captured EnOcean ID: {captured_id}\n\nEEP profile: {radio_eep}\nManufacturer: {radio_manufacturer}\nManufacturer registry: {radio_manufacturer_name}\nManufacturer ID: {radio_manufacturer_id}\nModel: {radio_model}\nEvidence: {radio_evidence}\nSupport: {radio_support}\nConflict: {radio_conflict}\nLast seen (UTC): {radio_last_seen}\nRSSI: {radio_rssi} dBm\nRepeater count: {radio_repeater}",
+        "title": "Name the device and say what it is",
+        "description": "Device **{captured_id}**. Signal of its last message: **{radio_rssi} dBm**, through {radio_repeater} repeater(s).\n\nThe closer to 0, the stronger the signal: around -50 the device is next to the dongle, below -85 it is far away and may belong to a neighbour. If this is not the device you just used, close this window and start again.\n\nTechnical details: EEP profile: {radio_eep} · Manufacturer: {radio_manufacturer} · Manufacturer registry: {radio_manufacturer_name} · Manufacturer ID: {radio_manufacturer_id} · Model: {radio_model} · Evidence: {radio_evidence} · Support: {radio_support} · Conflict: {radio_conflict} · Last seen (UTC): {radio_last_seen}",
         "data": {
-          "platform": "Type",
+          "platform": "What is it?",
           "name": "Name",
-          "manual_eep": "Manual EEP profile (optional)"
+          "manual_eep": "EEP profile, if you know it (optional)"
         },
         "data_description": {
-          "manual_eep": "Leave empty to keep the profile unknown. Format XX-XX-XX, e.g. A5-12-01. A typed profile is recorded as an operator assertion, never as proof."
+          "platform": "A wall switch you press is the first choice. Relay or plug means a module that Home Assistant switches on and off.",
+          "name": "Shown in Home Assistant, for example Hallway switch.",
+          "manual_eep": "Leave empty if you do not know it: the profile stays unknown and you can set it later. Format XX-XX-XX, for example A5-12-01. A typed profile is recorded as your statement, never as proof."
         }
       },
       "device_details": {
         "title": "Device details",
-        "description": "Captured EnOcean ID: {captured_id}, name: {name}. QR add configures only and sends no commissioning radio.",
+        "description": "Last step for **{name}** ({captured_id}). The values already filled in suit most devices. Saving only configures Home Assistant: no pairing telegram is sent.",
         "data": {
           "device_class": "Device class",
           "eep": "EEP profile for the generic decoder (device class eep)",
@@ -301,6 +357,11 @@
           "min_temp": "Minimum temperature",
           "range_from": "Raw range start",
           "range_to": "Raw range end"
+        },
+        "data_description": {
+          "device_class": "What the device detects or measures: it sets the icon and the wording. Leave empty for a wall switch or a remote.",
+          "channel": "Output of the module, counted from 0: 0 is the first output, 1 the second. Keep 0 for a module with a single output.",
+          "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one."
         }
       },
       "import_yaml": {
@@ -413,7 +474,7 @@
       "waiting_for_radio_probe": "Waiting up to {timeout} seconds for one complete telegram from the selected module. This diagnostic sends no radio command."
     },
     "error": {
-      "unique_id_exists": "A device with this identity already exists. Teach-in never merges or overwrites an existing device.",
+      "unique_id_exists": "An entity this would create already exists: this device is already configured with the same type and channel. Nothing was changed. Open the existing device to rename or reconfigure it, or choose another channel to add a second output.",
       "invalid_channel_rps": "RPS switches only support channel 0 or 1.",
       "invalid_channel": "Channel must be an exact integer between 0 and 31.",
       "invalid_sender_id": "Sender ID must be 4 hex bytes, e.g. 05:9F:89:34.",
@@ -475,21 +536,23 @@
       "step": {
         "user": {
           "title": "Add an EnOcean device",
-          "description": "Configuration only, no radio: enter the device's EnOcean ID as AA:BB:CC:DD or paste its EnOcean Alliance commissioning label, choose how Home Assistant should expose it and name it. The device becomes its own entry under this integration; its entities are created immediately, without reloading the other devices. Teach-in windows, Ubiwizz UTE association and guided D2 pairing stay under Configure.",
+          "description": "Give the device a name and say what it is. Nothing is paired here: only Home Assistant is configured.\n\nA relay, a dimmer or a plug that was never paired with this dongle? Use **Configure → Add a device** instead.",
           "data": {
             "name": "Name",
-            "qr_code": "EnOcean ID or commissioning label",
-            "platform": "Type",
-            "manual_eep": "Manual EEP profile (optional)"
+            "qr_code": "EnOcean ID of the device",
+            "platform": "What is it?",
+            "manual_eep": "EEP profile, if you know it (optional)"
           },
           "data_description": {
-            "qr_code": "Four hex bytes (05:8F:22:33) or an ANSI MH10.8.2 label with 30S and 1P containers. A 48-bit EURID is refused rather than truncated.",
-            "manual_eep": "Format XX-XX-XX, e.g. F6-10-00. Ignored when the label already declares a profile. A typed profile is recorded as an operator assertion, never as proof."
+            "name": "Shown in Home Assistant, for example Hallway switch.",
+            "qr_code": "Already filled in if you come from the Add tab of the EnOcean panel. Otherwise copy the ID printed on the device: eight characters in four pairs, such as 05:8F:22:33. The full text of the EnOcean QR code on the label works too (ANSI MH10.8.2, 30S and 1P); a 48-bit ID is refused rather than truncated.",
+            "platform": "A wall switch you press is the first choice. Relay or plug means a module that Home Assistant switches on and off.",
+            "manual_eep": "Leave empty if you do not know it: you can set it later with Reconfigure. Format XX-XX-XX, for example F6-10-00. Ignored when the label already declares a profile. A typed profile is recorded as your statement, never as proof."
           }
         },
         "details": {
           "title": "Device details",
-          "description": "EnOcean ID: {captured_id}, name: {name}, type: {platform}.\n\nEEP profile: {radio_eep}\nManufacturer: {radio_manufacturer}\nManufacturer registry: {radio_manufacturer_name}\nManufacturer ID: {radio_manufacturer_id}\nModel: {radio_model}\nEvidence: {radio_evidence}\nSupport: {radio_support}\nConflict: {radio_conflict}",
+          "description": "Last step for **{name}** ({captured_id}). The values already filled in suit most devices.\n\nTechnical details: type {platform} · EEP profile: {radio_eep} · Manufacturer: {radio_manufacturer} · Manufacturer registry: {radio_manufacturer_name} · Manufacturer ID: {radio_manufacturer_id} · Model: {radio_model} · Evidence: {radio_evidence} · Support: {radio_support} · Conflict: {radio_conflict}",
           "data": {
             "device_class": "Device class",
             "eep": "EEP profile for the generic decoder (device class eep)",
@@ -511,6 +574,11 @@
             "min_temp": "Minimum temperature",
             "range_from": "Raw range start",
             "range_to": "Raw range end"
+          },
+          "data_description": {
+            "device_class": "What the device detects or measures: it sets the icon and the wording. Leave empty for a wall switch or a remote.",
+            "channel": "Output of the module, counted from 0: 0 is the first output, 1 the second. Keep 0 for a module with a single output.",
+            "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one."
           }
         },
         "reconfigure": {
@@ -544,7 +612,7 @@
         "invalid_raw_range": "Raw range start and end must differ.",
         "invalid_command_frequency": "Command frequency must be a valid positive duration of at least one second.",
         "eep_unsupported": "The eep device class needs a profile covered by the generic decoder: pick one from the list, or let a 4BS teach-in declare it.",
-        "unique_id_exists": "A device with this identity already exists. Teach-in never merges or overwrites an existing device.",
+        "unique_id_exists": "An entity this would create already exists: this device is already configured with the same type and channel. Nothing was changed. Open the existing device to rename or reconfigure it, or choose another channel to add a second output.",
         "profile_changes_identity": "This profile would turn the existing entity into a different entity class. Remove the device and add it again with the profile instead."
       },
       "abort": {

@@ -51,6 +51,60 @@
         "manual": "Aangepast pad"
       }
     },
+    "device_platform": {
+      "options": {
+        "binary_sensor": "Wandschakelaar, afstandsbediening, contact of melder (binary_sensor)",
+        "climate": "Verwarmingsregelaar SRC-D08 (climate)",
+        "cover": "Rolluik (cover)",
+        "light": "Lamp of dimmer (light)",
+        "sensor": "Temperatuur, vochtigheid, vermogen of raamgreep (sensor)",
+        "switch": "Relais of stekker (switch)"
+      }
+    },
+    "binary_sensor_device_class": {
+      "options": {
+        "battery": "Batterij bijna leeg",
+        "battery_charging": "Batterij laadt op",
+        "carbon_monoxide": "Koolmonoxide",
+        "cold": "Kou",
+        "connectivity": "Verbinding",
+        "door": "Deur",
+        "garage_door": "Garagedeur",
+        "gas": "Gas",
+        "glass_break": "Glasbreuk",
+        "heat": "Hitte",
+        "light": "Licht",
+        "lock": "Slot",
+        "moisture": "Vocht",
+        "motion": "Beweging",
+        "moving": "In beweging",
+        "occupancy": "Bezetting",
+        "opening": "Opening",
+        "plug": "Stekker",
+        "power": "Stroom",
+        "presence": "Aanwezigheid",
+        "problem": "Probleem",
+        "running": "Actief",
+        "safety": "Veiligheid",
+        "smoke": "Rook",
+        "sound": "Geluid",
+        "tamper": "Sabotage",
+        "update": "Update",
+        "vibration": "Trilling",
+        "window": "Raam"
+      }
+    },
+    "sensor_device_class": {
+      "options": {
+        "humidity": "Luchtvochtigheid",
+        "powersensor": "Vermogen (meter)",
+        "temperature": "Temperatuur",
+        "windowhandle": "Raamgreep (open, gekanteld, gesloten)",
+        "contact": "Deur- of raamcontact (open, gesloten)",
+        "shuttercontact": "Deur- of raamcontact, vroegere naam",
+        "eep": "Ander profiel: kies hieronder de EEP"
+      }
+    },
     "actuator_type": {
       "options": {
         "relay_d2": "Ubiwizz-relais — in bedrijf stellen, daarna gerichte D2-besturing gebruiken",
@@ -259,27 +313,29 @@
         }
       },
       "qr_code": {
-        "title": "Toevoegen via QR-code",
-        "description": "Alleen configuratie: dit radiostille pad stelt geen fabrieksnieuwe actor in bedrijf. Al in bedrijf gestelde modules kunnen het gebruiken. Gebruik voor een nieuwe Ubiwizz de begeleide koppeling. Bestaande UI-standaardrelais op kanaal 0 of 1 gebruiken het aparte geassisteerde inbedrijfstellingspad: dat bindt een exacte fysieke QR/ID vóór enige radio en vereist een handmatige bevestiging van het relaisprofiel wanneer exact radiobewijs ontbreekt.",
+        "title": "De ID of de QR-code invoeren",
+        "description": "Typ de ID die op het apparaat staat, of plak de tekst van de EnOcean-QR-code. Hebt u het apparaat in het EnOcean-paneel gekozen, dan is de ID al ingevuld.\n\nDeze stap configureert alleen Home Assistant en blijft radiostil: hij koppelt geen fabrieksnieuw relais, geen fabrieksnieuwe dimmer of stekker. Een al gekoppelde module kan zo worden toegevoegd. Gebruik voor een nieuwe Ubiwizz-module de begeleide koppeling. Een relais dat hier al in de lijst staat (type default, kanaal 0 of 1) koppelt u via het aparte geassisteerde pad: dat controleert de exacte QR-code of ID van de module vóór enige radio en vraagt u het relaisprofiel te bevestigen wanneer exact radiobewijs ontbreekt.",
         "data": {
-          "qr_code": "Inbedrijfstellingscode of EnOcean-ID"
+          "qr_code": "EnOcean-ID of tekst van de QR-code"
         }
       },
       "device_form": {
-        "title": "Geef het vastgelegde apparaat een naam",
-        "description": "Vastgelegde EnOcean-ID: {captured_id}\n\nEEP-profiel: {radio_eep}\nFabrikant: {radio_manufacturer}\nFabrikantenregister: {radio_manufacturer_name}\nFabrikant-ID: {radio_manufacturer_id}\nModel: {radio_model}\nBewijs: {radio_evidence}\nOndersteuning: {radio_support}\nConflict: {radio_conflict}\nLaatst gezien (UTC): {radio_last_seen}\nRSSI: {radio_rssi} dBm\nAantal repeaters: {radio_repeater}",
+        "title": "Geef het apparaat een naam en kies wat het is",
+        "description": "Apparaat **{captured_id}**. Signaal van het laatste bericht: **{radio_rssi} dBm**, via {radio_repeater} repeater(s).\n\nHoe dichter bij 0, hoe sterker het signaal: rond -50 staat het apparaat vlak bij de dongle, onder -85 is het ver weg en is het misschien van een buur. Is dit niet het apparaat dat u net hebt bediend, sluit dan dit venster en begin opnieuw.\n\nTechnische details: EEP-profiel: {radio_eep} · Fabrikant: {radio_manufacturer} · Fabrikantenregister: {radio_manufacturer_name} · Fabrikant-ID: {radio_manufacturer_id} · Model: {radio_model} · Bewijs: {radio_evidence} · Ondersteuning: {radio_support} · Conflict: {radio_conflict} · Laatst gezien (UTC): {radio_last_seen}",
         "data": {
-          "platform": "Type",
+          "platform": "Wat is het?",
           "name": "Naam",
-          "manual_eep": "Handmatig EEP-profiel (optioneel)"
+          "manual_eep": "EEP-profiel, als u het kent (optioneel)"
         },
         "data_description": {
-          "manual_eep": "Laat leeg om het profiel onbekend te houden. Formaat XX-XX-XX, bijv. A5-12-01. Een getypt profiel wordt vastgelegd als een bewering van de operator, nooit als bewijs."
+          "platform": "Een wandschakelaar waarop u drukt is de eerste keuze. 'Relais of stekker' is een module die Home Assistant in- en uitschakelt.",
+          "name": "Wordt in Home Assistant getoond, bijvoorbeeld Schakelaar gang.",
+          "manual_eep": "Laat leeg als u het niet kent: het profiel blijft onbekend en u kunt het later opgeven. Formaat XX-XX-XX, bijvoorbeeld A5-12-01. Een getypt profiel wordt vastgelegd als uw opgave, nooit als bewijs."
         }
       },
       "device_details": {
         "title": "Apparaatgegevens",
-        "description": "Vastgelegde EnOcean-ID: {captured_id}, naam: {name}. Toevoegen via QR configureert alleen en verzendt geen inbedrijfstellingsradio.",
+        "description": "Laatste stap voor **{name}** ({captured_id}). De al ingevulde waarden passen bij de meeste apparaten. Opslaan configureert alleen Home Assistant: er wordt geen koppeltelegram verzonden.",
         "data": {
           "device_class": "Apparaatklasse",
           "eep": "EEP-profiel voor de generieke decoder (apparaatklasse eep)",
@@ -301,6 +357,11 @@
           "min_temp": "Minimumtemperatuur",
           "range_from": "Begin van het ruwe bereik",
           "range_to": "Einde van het ruwe bereik"
+        },
+        "data_description": {
+          "device_class": "Wat het apparaat detecteert of meet: dit bepaalt het pictogram en de woorden. Laat leeg voor een wandschakelaar of een afstandsbediening.",
+          "channel": "Uitgang van de module, geteld vanaf 0: 0 is de eerste uitgang, 1 de tweede. Laat 0 staan voor een module met één uitgang.",
+          "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd."
         }
       },
       "import_yaml": {
@@ -413,7 +474,7 @@
       "waiting_for_radio_probe": "Er wordt tot {timeout} seconden gewacht op één volledig telegram van de geselecteerde module. Deze diagnose verzendt geen radiocommando."
     },
     "error": {
-      "unique_id_exists": "Er bestaat al een apparaat met deze identiteit. Inleren voegt nooit een bestaand apparaat samen en overschrijft het nooit.",
+      "unique_id_exists": "Een entiteit die hierdoor zou ontstaan, bestaat al: dit apparaat is al geconfigureerd met dit type en kanaal. Er is niets gewijzigd. Open het bestaande apparaat om het te hernoemen of opnieuw te configureren, of kies een ander kanaal om een tweede uitgang toe te voegen.",
       "invalid_channel_rps": "RPS-schakelaars ondersteunen alleen kanaal 0 of 1.",
       "invalid_channel": "Het kanaal moet een exact geheel getal tussen 0 en 31 zijn.",
       "invalid_sender_id": "De zender-ID moet uit 4 hex-bytes bestaan, bijv. 05:9F:89:34.",
@@ -475,21 +536,23 @@
       "step": {
         "user": {
           "title": "Een EnOcean-apparaat toevoegen",
-          "description": "Alleen configuratie, geen radio: voer de EnOcean-ID van het apparaat in als AA:BB:CC:DD of plak zijn inbedrijfstellingslabel van de EnOcean Alliance, kies hoe Home Assistant het moet tonen en geef het een naam. Het apparaat wordt een eigen item onder deze integratie; zijn entiteiten worden onmiddellijk aangemaakt, zonder de andere apparaten te herladen. Inleervensters, Ubiwizz-UTE-koppeling en begeleide D2-koppeling blijven onder Configureren.",
+          "description": "Geef het apparaat een naam en kies wat het is. Hier wordt niets gekoppeld: alleen Home Assistant wordt geconfigureerd.\n\nEen relais, een dimmer of een stekker die nog nooit met deze dongle is gekoppeld? Gebruik dan **Configureren → Een apparaat toevoegen**.",
           "data": {
             "name": "Naam",
-            "qr_code": "EnOcean-ID of inbedrijfstellingslabel",
-            "platform": "Type",
-            "manual_eep": "Handmatig EEP-profiel (optioneel)"
+            "qr_code": "EnOcean-ID van het apparaat",
+            "platform": "Wat is het?",
+            "manual_eep": "EEP-profiel, als u het kent (optioneel)"
           },
           "data_description": {
-            "qr_code": "Vier hex-bytes (05:8F:22:33) of een ANSI MH10.8.2-label met 30S- en 1P-containers. Een 48-bits EURID wordt geweigerd in plaats van afgekapt.",
-            "manual_eep": "Formaat XX-XX-XX, bijv. F6-10-00. Wordt genegeerd wanneer het label al een profiel declareert. Een getypt profiel wordt vastgelegd als een bewering van de operator, nooit als bewijs."
+            "name": "Wordt in Home Assistant getoond, bijvoorbeeld Schakelaar gang.",
+            "qr_code": "Al ingevuld als u van het tabblad Add van het EnOcean-paneel komt. Neem anders de ID over die op het apparaat staat: acht tekens in vier paren, bijvoorbeeld 05:8F:22:33. De volledige tekst van de EnOcean-QR-code op het etiket werkt ook (ANSI MH10.8.2, 30S en 1P); een 48-bits ID wordt geweigerd in plaats van afgekapt.",
+            "platform": "Een wandschakelaar waarop u drukt is de eerste keuze. 'Relais of stekker' is een module die Home Assistant in- en uitschakelt.",
+            "manual_eep": "Laat leeg als u het niet kent: u kunt het later opgeven via 'Apparaat opnieuw configureren'. Formaat XX-XX-XX, bijvoorbeeld F6-10-00. Wordt genegeerd wanneer het label al een profiel declareert. Een getypt profiel wordt vastgelegd als uw opgave, nooit als bewijs."
           }
         },
         "details": {
           "title": "Apparaatgegevens",
-          "description": "EnOcean-ID: {captured_id}, naam: {name}, type: {platform}.\n\nEEP-profiel: {radio_eep}\nFabrikant: {radio_manufacturer}\nFabrikantenregister: {radio_manufacturer_name}\nFabrikant-ID: {radio_manufacturer_id}\nModel: {radio_model}\nBewijs: {radio_evidence}\nOndersteuning: {radio_support}\nConflict: {radio_conflict}",
+          "description": "Laatste stap voor **{name}** ({captured_id}). De al ingevulde waarden passen bij de meeste apparaten.\n\nTechnische details: type {platform} · EEP-profiel: {radio_eep} · Fabrikant: {radio_manufacturer} · Fabrikantenregister: {radio_manufacturer_name} · Fabrikant-ID: {radio_manufacturer_id} · Model: {radio_model} · Bewijs: {radio_evidence} · Ondersteuning: {radio_support} · Conflict: {radio_conflict}",
           "data": {
             "device_class": "Apparaatklasse",
             "eep": "EEP-profiel voor de generieke decoder (apparaatklasse eep)",
@@ -511,6 +574,11 @@
             "min_temp": "Minimumtemperatuur",
             "range_from": "Begin van het ruwe bereik",
             "range_to": "Einde van het ruwe bereik"
+          },
+          "data_description": {
+            "device_class": "Wat het apparaat detecteert of meet: dit bepaalt het pictogram en de woorden. Laat leeg voor een wandschakelaar of een afstandsbediening.",
+            "channel": "Uitgang van de module, geteld vanaf 0: 0 is de eerste uitgang, 1 de tweede. Laat 0 staan voor een module met één uitgang.",
+            "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd."
           }
         },
         "reconfigure": {
@@ -544,7 +612,7 @@
         "invalid_raw_range": "Het begin en einde van het ruwe bereik moeten verschillen.",
         "invalid_command_frequency": "De commandofrequentie moet een geldige positieve duur van minstens één seconde zijn.",
         "eep_unsupported": "De apparaatklasse eep heeft een profiel nodig dat de generieke decoder dekt: kies er een uit de lijst of laat een 4BS-inleren het declareren.",
-        "unique_id_exists": "Er bestaat al een apparaat met deze identiteit. Inleren voegt nooit een bestaand apparaat samen en overschrijft het nooit.",
+        "unique_id_exists": "Een entiteit die hierdoor zou ontstaan, bestaat al: dit apparaat is al geconfigureerd met dit type en kanaal. Er is niets gewijzigd. Open het bestaande apparaat om het te hernoemen of opnieuw te configureren, of kies een ander kanaal om een tweede uitgang toe te voegen.",
         "profile_changes_identity": "Dit profiel zou de bestaande entiteit in een andere entiteitsklasse veranderen. Verwijder het apparaat en voeg het in plaats daarvan opnieuw toe met het profiel."
       },
       "abort": {
