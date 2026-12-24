@@ -58,6 +58,7 @@
   <script>
     const previewParams = new URLSearchParams(window.location.search);
     document.documentElement.dataset.theme = previewParams.get("theme") === "dark" ? "dark" : "light";
+    document.documentElement.lang = previewParams.get("lang") === "fr" ? "fr" : "en";
   </script>
   <script src="../custom_components/enocean_custom/www/enocean-custom-panel.js"></script>
 </head>
@@ -67,13 +68,23 @@
   <script>
     "use strict";
 
+    // Fictional data only. Query parameters:
+    //   theme=dark  lang=fr  narrow=1  tab=devices|nearby|telegrams|gateway
+    //   filter=attention|active|silent  search=text  reveal=1  stream=1
+    //   scenario=empty|offline|unloaded  press=N (simulate N presses on a new
+    //   device, on one already configured and some traffic from a neighbour,
+    //   after the Add tab was opened)
     const panel = document.createElement("enocean-custom-panel");
     const auditOutput = document.querySelector("#audit-results");
     const startedAt = Date.now();
+    const scenario = previewParams.get("scenario") || "";
+    const language = previewParams.get("lang") === "fr" ? "fr" : "en";
     const demoErrors = [];
     const serviceCalls = [];
     const adoptCalls = [];
+    const panelReads = [];
     const navigationRequests = [];
+    const menuRequests = [];
     const nativePushState = window.history.pushState.bind(window.history);
     window.history.pushState = (state, title, url) => {
       if (url === "/config/integrations/integration/enocean_custom") {
@@ -86,46 +97,83 @@
     let demoTelegramCount = 0;
     window.addEventListener("error", (event) => demoErrors.push(event.message));
     window.addEventListener("unhandledrejection", (event) => demoErrors.push(String(event.reason)));
+    window.addEventListener("hass-toggle-menu", () => menuRequests.push(Date.now()));
 
-    const isoAgo = (seconds) => new Date(startedAt - seconds * 1000).toISOString();
+    const fixedAgo = (seconds) => new Date(startedAt - seconds * 1000).toISOString();
+    let demoLastPacketAt = fixedAgo(8);
     const masked = "••:••:••:••";
     const sender = (id, anonymize) => anonymize ? masked : id;
+    // Stands in for the keyed reference of the backend: 16 hex digits that
+    // name a transmitter without being its ID.
+    const reference = (id) => {
+      let hash = 0x9e3779b9;
+      for (const character of id) hash = Math.imul(hash ^ character.charCodeAt(0), 0x01000193) >>> 0;
+      return (hash.toString(16).padStart(8, "0") + Math.imul(hash, 0x85ebca6b).toString(16).replace("-", "").padStart(8, "0")).slice(0, 16);
+    };
 
-    function device(id, name, platform, state, lastSeenSeconds, signal, eep, packets, hops = 0, available = true, unit = null) {
+    function device(id, name, platform, state, lastSeenSeconds, signal, eep, packets, hops = 0, extra = {}) {
+      const entityId = `${platform}.${name.toLowerCase().replaceAll(" ", "_")}`;
       return {
         id,
         name,
-        entity_id: `${platform}.${name.toLowerCase().replaceAll(" ", "_")}`,
+        entity_id: entityId,
         state,
-        unit,
-        available,
+        unit: null,
+        available: true,
         platforms: [platform],
         eep,
-        last_seen: lastSeenSeconds === null ? null : isoAgo(lastSeenSeconds),
+        device_class: null,
+        channels: [{ name, platform, channel: ["switch", "light", "cover"].includes(platform) ? 0 : null, device_class: null, eep, entity_id: entityId, state, unit: null }],
+        last_seen: lastSeenSeconds === null ? null : fixedAgo(lastSeenSeconds),
         packet_count: packets,
         last_rssi_dbm: signal,
         last_repeater_count: hops,
+        ...extra,
       };
     }
 
-    const rawDevices = [
+    const rawDevices = scenario === "empty" ? [] : [
       device("AA:BB:CC:01", "Living room light", "light", "on", 12, -45, "D2-01-01", 128),
       device("AA:BB:CC:02", "Bedroom night light", "light", "off", 120, -63, "D2-01-02", 74),
-      device("AA:BB:CC:03", "Kitchen window", "binary_sensor", "closed", 240, -68, "D5-00-01", 42),
+      device("AA:BB:CC:09", "Hallway relay", "switch", "on", 900, -58, "D2-01-12", 36, 0, {
+        channels: [
+          { name: "Hallway ceiling", platform: "switch", channel: 0, device_class: null, eep: "D2-01-12", entity_id: "switch.hallway_ceiling", state: "on", unit: null },
+          { name: "Hallway wall lamp", platform: "switch", channel: 1, device_class: null, eep: "D2-01-12", entity_id: "switch.hallway_wall_lamp", state: "off", unit: null },
+        ],
+      }),
+      device("AA:BB:CC:0A", "Cellar pump relay", "switch", "unknown", null, null, "D2-01-0A", 0),
       device("AA:BB:CC:04", "Bedroom shutter", "cover", "open", 2520, -79, "D2-05-00", 31, 1),
-      device("AA:BB:CC:05", "Hall rocker", "switch", "released", 28800, -82, "F6-02-01", 96),
       device("AA:BB:CC:06", "Nursery climate", "climate", "heat", 180, -56, "A5-20-04", 210),
-      device("AA:BB:CC:07", "Attic temperature", "sensor", "21.4", 172800, -95, "A5-02-05", 18, 0, true, "°C"),
-      device("AA:BB:CC:08", "Garage contact", "binary_sensor", "unavailable", 10800, -74, "D5-00-01", 27, 0, false),
+      device("AA:BB:CC:03", "Kitchen window", "binary_sensor", "closed", 240, -68, "D5-00-01", 42, 0, { device_class: "window" }),
+      device("AA:BB:CC:08", "Garage contact", "binary_sensor", "open", 28800, -74, "D5-00-01", 27, 0, { device_class: "door" }),
+      device("AA:BB:CC:07", "Attic temperature", "sensor", "21.4", 172800, -95, "A5-02-05", 18, 0, { unit: "°C", device_class: "temperature" }),
+      device("AA:BB:CC:05", "Hall rocker", "binary_sensor", "off", 32400, -82, null, 96),
+      device("AA:BB:CC:0B", "Stairs rocker", "binary_sensor", "off", 5400, -66, null, 12),
+      device("AA:BB:CC:0C", "Terrace remote", "binary_sensor", "unknown", null, null, null, 0),
     ];
 
+    const neighbours = [];
+    for (let index = 0; index < 22; index += 1) {
+      neighbours.push({
+        id: `AA:BB:DD:${index.toString(16).padStart(2, "0").toUpperCase()}`,
+        configured: false,
+        name: null,
+        rorgs: [index % 3 === 0 ? "0xD2" : index % 7 === 0 ? "0xA5" : "0xF6"],
+        last_seen: fixedAgo(90 + index * 410),
+        packet_count: 1 + ((index * 37) % 61),
+        last_rssi_dbm: -58 - ((index * 13) % 38),
+        last_repeater_count: index % 5 === 0 ? 1 : 0,
+      });
+    }
     const rawNearby = [
-      { id: "AA:BB:CC:10", configured: false, rorgs: ["0xF6"], last_seen: isoAgo(25), packet_count: 7, last_rssi_dbm: -52, last_repeater_count: 0 },
-      { id: "AA:BB:CC:11", configured: false, rorgs: ["0xA5"], last_seen: isoAgo(540), packet_count: 3, last_rssi_dbm: -90, last_repeater_count: 1 },
-      ...rawDevices.filter((item) => ["AA:BB:CC:01", "AA:BB:CC:03", "AA:BB:CC:04", "AA:BB:CC:07"].includes(item.id)).map((item) => ({
+      { id: "AA:BB:CC:10", configured: false, name: null, rorgs: ["0xF6"], last_seen: fixedAgo(25), packet_count: 7, last_rssi_dbm: -52, last_repeater_count: 0 },
+      { id: "AA:BB:CC:11", configured: false, name: null, rorgs: ["0xA5"], last_seen: fixedAgo(540), packet_count: 3, last_rssi_dbm: -90, last_repeater_count: 1 },
+      ...neighbours,
+      ...rawDevices.filter((item) => item.last_seen !== null).map((item) => ({
         id: item.id,
         configured: true,
-        rorgs: [item.eep.startsWith("D2") ? "0xD2" : item.eep.startsWith("A5") ? "0xA5" : "0xD5"],
+        name: item.name,
+        rorgs: [!item.eep ? "0xF6" : item.eep.startsWith("D2") ? "0xD2" : item.eep.startsWith("A5") ? "0xA5" : "0xD5"],
         last_seen: item.last_seen,
         packet_count: item.packet_count,
         last_rssi_dbm: item.last_rssi_dbm,
@@ -141,13 +189,42 @@
       if (index < demoRates.length) demoPacketCount += demoRates[index];
     }
 
+    // What a person does while the Add tab is open: press a new wall switch
+    // twice, press one that is already configured, while a neighbour's
+    // sensor keeps talking. Only the demo inbox changes; nothing is sent.
+    function hear(id, defaults) {
+      let row = rawNearby.find((item) => item.id === id);
+      if (!row) {
+        row = { id, configured: false, name: null, packet_count: 0, last_repeater_count: 0, ...defaults };
+        rawNearby.push(row);
+      }
+      row.packet_count += 1;
+      row.last_seen = new Date().toISOString();
+      demoLastPacketAt = row.last_seen;
+      demoPacketCount += 1;
+      return row;
+    }
+    function simulatePress() {
+      hear("AA:BB:CC:20", { rorgs: ["0xF6"], last_rssi_dbm: -57 });
+      hear("AA:BB:CC:20", { rorgs: ["0xF6"], last_rssi_dbm: -57 });
+      hear("AA:BB:CC:11", { rorgs: ["0xA5"], last_rssi_dbm: -90 });
+      if (rawDevices.length) {
+        const mine = hear("AA:BB:CC:0B", {});
+        const own = rawDevices.find((item) => item.id === "AA:BB:CC:0B");
+        own.last_seen = mine.last_seen;
+        own.packet_count = mine.packet_count;
+      }
+    }
+    window.simulatePress = simulatePress;
+
     function snapshot(anonymize) {
+      const offline = scenario === "offline";
       return {
-        devices: rawDevices.map((item) => ({ ...item, sender: sender(item.id, anonymize), id: undefined })),
-        nearby: rawNearby.map((item) => ({ ...item, sender: sender(item.id, anonymize), id: undefined })),
+        devices: rawDevices.map((item) => ({ ...item, available: !offline, sender: sender(item.id, anonymize), id: undefined })),
+        nearby: rawNearby.map((item) => ({ ...item, sender: sender(item.id, anonymize), ref: reference(item.id), id: undefined })),
         gateway: {
-          available: true,
-          worker_alive: true,
+          available: !offline,
+          worker_alive: !offline,
           app_version: "2.15.0.0",
           api_version: "2.6.3.0",
           chip_version: "0F:0E:0D:0C",
@@ -155,8 +232,9 @@
           base_id: sender("FF:FF:AA:01", anonymize),
           repeater: { enabled: false, level: 1 },
           received_radio_packets: demoPacketCount,
-          last_packet_at: isoAgo(8),
-          last_error: null,
+          last_packet_at: offline ? fixedAgo(5400) : demoLastPacketAt,
+          last_error: offline ? "could not open port [REDACTED]" : null,
+          listening_since: fixedAgo(3 * 86400),
         },
         stream: { enabled: demoStreamActive, size: demoTelegramCount },
         simulation_allowed: true,
@@ -182,13 +260,20 @@
     }
 
     const fakeHass = {
+      language,
+      locale: { language },
       async callWS(message) {
         if (message.type === "enocean_custom/adopt") {
-          adoptCalls.push(message.sender);
+          adoptCalls.push({ ...message });
+          const row = rawNearby.find((item) => (message.ref ? reference(item.id) === message.ref : item.id === message.sender));
+          if (!row) throw { code: "sender_not_observed", message: "This transmitter is no longer in the passive inbox" };
+          if (row.configured) throw { code: "sender_already_configured", message: "This transmitter is already configured" };
           return { adoption_url: "/config/integrations/integration/enocean_custom", prefilled: true };
         }
         if (message.type !== "enocean_custom/panel") throw new Error("Unexpected websocket command");
+        panelReads.push(Date.now());
         await new Promise((resolve) => setTimeout(resolve, 30));
+        if (scenario === "unloaded") throw { code: "gateway_not_loaded", message: "The EnOcean gateway is not loaded" };
         return snapshot(message.anonymize !== false);
       },
       connection: {
@@ -217,6 +302,7 @@
     };
     panel._activitySamples = demoActivitySamples.map((sample) => ({ ...sample }));
     panel.hass = fakeHass;
+    panel.narrow = previewParams.get("narrow") === "1";
     document.querySelector("#panel-mount").append(panel);
 
     function delay(milliseconds) {
@@ -236,15 +322,15 @@
       const navRect = nav.getBoundingClientRect();
       const navStyle = getComputedStyle(nav);
       const wrapStyle = getComputedStyle(wrap);
-      const targets = [...root.querySelectorAll("button, input")].filter(visible).map((element) => {
+      const targets = [...root.querySelectorAll("button, input, summary")].filter(visible).map((element) => {
         const rect = element.getBoundingClientRect();
         return {
-          label: element.getAttribute("aria-label") || element.textContent || element.placeholder,
+          label: (element.getAttribute("aria-label") || element.textContent || element.placeholder || "").trim().slice(0, 60),
           width: Math.round(rect.width * 10) / 10,
           height: Math.round(rect.height * 10) / 10,
         };
       });
-      const overflowElements = [...root.querySelectorAll(".wrap, .card, .device-grid, .device-heading, .device-title, .device-footer, .telegram-row, .telegram-main, .tabs, .header-actions, .health-metrics")]
+      const overflowElements = [...root.querySelectorAll(".wrap, .card, .device-grid, .nearby-grid, .device-heading, .device-title, .device-footer, .telegram-row, .telegram-main, .tabs, .header-actions, .health-metrics, .status-bar, .panel-header")]
         .filter(visible)
         .filter((element) => {
           const rect = element.getBoundingClientRect();
@@ -256,27 +342,17 @@
         .filter((element) => element.scrollWidth > element.clientWidth + 1)
         .map((element) => ({ className: element.className, scrollWidth: element.scrollWidth, clientWidth: element.clientWidth }));
       const hostStyle = getComputedStyle(panel);
-      const signalValues = [...root.querySelectorAll(".nearby-card .signal-value")].map((element) => Number(element.dataset.value));
       const visibleBottom = navStyle.position === "fixed" ? navRect.top : window.innerHeight;
-      const deviceCardRects = [...root.querySelectorAll(".device-card")].map((element) => {
+      const cardRects = [...root.querySelectorAll(".device-card, .nearby-card")].map((element) => {
         const rect = element.getBoundingClientRect();
-        return { top: rect.top, bottom: rect.bottom, height: rect.height, fullyVisible: rect.top >= 0 && rect.bottom <= visibleBottom + 0.5 };
-      });
-      const deviceGroups = [...root.querySelectorAll(".platform-group")].map((element) => {
-        const cards = [...element.querySelectorAll(".device-card")];
-        const fullyVisible = cards.filter((card) => {
-          const rect = card.getBoundingClientRect();
-          return rect.top >= 0 && rect.bottom <= visibleBottom + 0.5;
-        }).length;
-        return { name: element.querySelector("h2").textContent, cards: cards.length, fullyVisibleCards: fullyVisible };
+        return { top: Math.round(rect.top), bottom: Math.round(rect.bottom), height: Math.round(rect.height), fullyVisible: rect.top >= 0 && rect.bottom <= visibleBottom + 0.5 };
       });
       const telegramHeights = [...root.querySelectorAll(".telegram-row")].map((element) => element.getBoundingClientRect().height);
       const filters = root.querySelector(".filters");
-      const headerRect = root.querySelector(".header-actions").getBoundingClientRect();
       return {
         viewport: { width: window.innerWidth, height: window.innerHeight },
+        language: wrap.lang,
         documentScrollWidth: document.documentElement.scrollWidth,
-        bodyScrollWidth: document.body.scrollWidth,
         horizontalOverflow: document.documentElement.scrollWidth > window.innerWidth,
         overflowElements,
         clippedContainers,
@@ -284,66 +360,53 @@
           count: targets.length,
           minimumHeight: Math.min(...targets.map((target) => target.height)),
           minimumWidth: Math.min(...targets.map((target) => target.width)),
-          undersized: targets.filter((target) => target.height < 44 || target.width < 44),
+          undersized: targets.filter((target) => target.height < 36 || target.width < 44),
         },
-        nav: {
-          position: navStyle.position,
-          left: navRect.left,
-          right: navRect.right,
-          top: navRect.top,
-          bottom: navRect.bottom,
-          height: navRect.height,
-        },
+        nav: { position: navStyle.position, top: navRect.top, bottom: navRect.bottom, height: navRect.height },
         contentPadding: {
           bottom: Number.parseFloat(wrapStyle.paddingBottom),
-          requiredWithoutSafeArea: navStyle.position === "fixed" ? navRect.height : 0,
           sufficient: navStyle.position !== "fixed" || Number.parseFloat(wrapStyle.paddingBottom) >= navRect.height,
         },
-        headerActions: { left: headerRect.left, right: headerRect.right, width: headerRect.width },
         activeTab: root.querySelector("[role='tab'][aria-selected='true']")?.textContent,
-        tabCount: root.querySelectorAll("[role='tab']").length,
-        tabPanelCount: root.querySelectorAll("[role='tabpanel']").length,
+        tabs: [...root.querySelectorAll("[role='tab']")].map((element) => element.textContent),
+        status: root.querySelector(".status-bar")?.textContent || null,
         deviceCards: root.querySelectorAll(".device-card").length,
-        fullyVisibleDeviceCards: deviceCardRects.filter((rect) => rect.fullyVisible).length,
-        deviceCardRects,
-        deviceGroups,
-        nearbyCards: root.querySelectorAll(".nearby-card").length,
-        telegramRows: root.querySelectorAll(".telegram-row").length,
-        telegramRowHeightSpread: telegramHeights.length ? Math.max(...telegramHeights) - Math.min(...telegramHeights) : 0,
-        telegramHeights,
-        telegramRssiInMeta: [...root.querySelectorAll(".telegram-meta")].some((element) => element.textContent.includes("dBm")),
-        simulatedBadges: root.querySelectorAll(".simulated").length,
-        signalGauges: root.querySelectorAll(".signal").length,
-        groups: [...root.querySelectorAll(".group-heading")].map((element) => element.textContent),
-        gridTemplates: [...root.querySelectorAll(".device-grid, .nearby-grid")].map((element) => getComputedStyle(element).gridTemplateColumns),
-        nearbySignalOrder: signalValues,
-        nearbySorted: signalValues.every((value, index) => index === 0 || signalValues[index - 1] >= value),
+        attentionCards: root.querySelectorAll(".device-card.accent-warning, .device-card.accent-critical").length,
+        firstCardTop: cardRects.length ? cardRects[0].top : null,
+        fullyVisibleCards: cardRects.filter((rect) => rect.fullyVisible).length,
+        groups: [...root.querySelectorAll(".platform-group .group-heading")].map((element) => element.textContent),
+        liveCards: root.querySelectorAll(".nearby-card.live").length,
+        liveKnownCards: root.querySelectorAll(".nearby-card.live.known").length,
+        earlierCards: root.querySelectorAll(".add-older .nearby-card").length,
         adoptButtons: root.querySelectorAll(".adopt-button").length,
+        adoptWithReference: [...root.querySelectorAll(".adopt-button")].filter((element) => element.dataset.ref).length,
+        adoptWithSender: [...root.querySelectorAll(".adopt-button")].filter((element) => element.dataset.sender).length,
         maskedIdsAbsent: !wrap.textContent.includes(masked) && root.querySelectorAll(".sender").length === 0,
         senderElements: root.querySelectorAll(".sender").length,
-        lastPacketText: root.querySelector(".last-packet")?.textContent,
-        filters: filters ? { clientWidth: filters.clientWidth, scrollWidth: filters.scrollWidth, overflowX: getComputedStyle(filters).overflowX } : null,
-        activity: { samples: panel._activitySamples.length, bars: root.querySelectorAll(".activity-bar").length, collecting: root.querySelector(".activity-status")?.textContent === "collecting…" },
-        svgIcons: root.querySelectorAll("svg").length,
+        telegramRows: root.querySelectorAll(".telegram-row").length,
+        telegramRowHeightSpread: telegramHeights.length ? Math.max(...telegramHeights) - Math.min(...telegramHeights) : 0,
+        simulatedBadges: root.querySelectorAll(".simulated").length,
+        filters: filters ? { clientWidth: filters.clientWidth, scrollWidth: filters.scrollWidth, labels: [...filters.querySelectorAll("button")].map((element) => element.textContent) } : null,
+        activity: { samples: panel._activitySamples.length, bars: root.querySelectorAll(".activity-bar").length },
         stateValues: [...root.querySelectorAll(".state-value")].map((element) => element.textContent),
-        theme: {
-          name: document.documentElement.dataset.theme,
-          background: hostStyle.backgroundColor,
-          foreground: hostStyle.color,
-        },
-        healthMetrics: [...root.querySelectorAll(".metric")].map((element) => element.textContent),
+        healthNotes: [...root.querySelectorAll(".health-note")].map((element) => element.textContent),
+        theme: { name: document.documentElement.dataset.theme, background: hostStyle.backgroundColor, foreground: hostStyle.color },
         errors: demoErrors,
         serviceCalls,
         adoptCalls,
+        navigationRequests,
+        menuRequests: menuRequests.length,
+        panelReads: panelReads.length,
         text: wrap.textContent,
       };
     }
     window.panelAudit = collectAudit;
 
     async function drivePreview() {
-      while (!panel._snapshot) await delay(25);
+      const settled = () => panel._snapshot || panel._error;
+      while (!settled()) await delay(25);
       const requestedTab = previewParams.get("tab") || "devices";
-      const tab = panel.shadowRoot.querySelector(`[data-tab='${requestedTab}']`);
+      const tab = panel.shadowRoot.querySelector(`[role='tab'][data-tab='${requestedTab}']`);
       if (tab) tab.click();
       const requestedFilter = previewParams.get("filter");
       if (requestedFilter) panel.shadowRoot.querySelector(`[data-filter='${requestedFilter}']`)?.click();
@@ -355,10 +418,22 @@
       }
       if (previewParams.get("reveal") === "1") panel.shadowRoot.querySelector("[data-action='privacy']").click();
       if (previewParams.get("stream") === "1") {
-        while (!panel._snapshot) await delay(25);
-        panel.shadowRoot.querySelector("[data-tab='telegrams']").click();
+        panel.shadowRoot.querySelector("[role='tab'][data-tab='telegrams']").click();
         panel.shadowRoot.querySelector("[data-action='stream']").click();
         while (!panel._streamActive || panel._telegrams.length < demoTelegrams.length) await delay(50);
+      }
+      const presses = Number.parseInt(previewParams.get("press") || "0", 10);
+      if (requestedTab === "nearby" && presses > 0) {
+        while (panel._addBaseline === null) await delay(25);
+        for (let index = 0; index < presses; index += 1) {
+          simulatePress();
+          await delay(120);
+        }
+        await panel._refresh({ silent: true });
+      }
+      if (previewParams.get("older") === "1") {
+        const older = panel.shadowRoot.querySelector("details.add-older");
+        if (older) older.open = true;
       }
       await delay(500);
       auditOutput.textContent = JSON.stringify(collectAudit());

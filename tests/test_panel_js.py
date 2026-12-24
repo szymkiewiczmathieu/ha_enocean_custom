@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import unittest
@@ -50,6 +51,50 @@ class PanelSourceTests(unittest.TestCase):
         source = PANEL_JS.read_text(encoding="utf-8")
         self.assertNotIn("callService", source)
         self.assertNotIn('"learn"', source)
+
+    def test_panel_words_backend_refusals_exactly_as_the_backend_does(self):
+        # The panel shows a refusal in the user's language from its code. Its
+        # English table must stay the backend's own text, so reading the code
+        # or the message gives the same sentence.
+        import ast
+
+        source = PANEL_JS.read_text(encoding="utf-8")
+        backend = (PANEL_JS.parents[1] / "panel.py").read_text(encoding="utf-8")
+        tree = ast.parse(backend)
+        refusals = next(
+            ast.literal_eval(node.value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.AnnAssign)
+            and getattr(node.target, "id", "") == "_ADOPT_REFUSALS"
+        )
+        self.assertEqual(
+            set(refusals),
+            {"invalid_sender", "sender_not_observed", "sender_already_configured"},
+        )
+        refusals["gateway_not_loaded"] = "The EnOcean gateway is not loaded"
+        self.assertEqual(backend.count('"The EnOcean gateway is not loaded"'), 3)
+        english = source[source.index("  en: {") : source.index("  fr: {")]
+        for code, message in refusals.items():
+            with self.subTest(code=code):
+                self.assertIn(f'"refused.{code}": "{message}",', english)
+                self.assertIn(f'"{code}"', source[: source.index("const STRINGS")])
+
+    def test_panel_only_talks_to_its_three_admin_commands(self):
+        source = PANEL_JS.read_text(encoding="utf-8")
+        commands = set(re.findall(r'"(enocean_custom/[a-z_/]+)"', source))
+        self.assertEqual(
+            commands,
+            {
+                "enocean_custom/panel",
+                "enocean_custom/telegram_stream/subscribe",
+                "enocean_custom/adopt",
+            },
+        )
+        # Reading and subscribing are the only calls besides Adopt.
+        self.assertEqual(source.count("callWS("), 2)
+        self.assertEqual(source.count("subscribeMessage("), 1)
+        self.assertNotIn("callApi", source)
+        self.assertNotIn("sendMessage", source)
 
 
 @unittest.skipUnless(NODE, "Node.js not installed")

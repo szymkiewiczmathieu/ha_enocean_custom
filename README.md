@@ -11,7 +11,7 @@ bounded actuator control without cloud services or telemetry.
 
 **Current release:** [v2.19.0](CHANGELOG.md) · Apache-2.0 · available in the HACS default store
 
-![EnOcean admin panel: gateway health, device cards and signal gauges](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
+![EnOcean admin panel: your devices by kind, their state and signal, and how many need a look](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-devices.png)
 
 ## Contents
 
@@ -77,20 +77,26 @@ release: 2026.7.3 (declared in `hacs.json`); the test matrix also validates
 
 ## Quick start: add a sensor or switch
 
-New to EnOcean? The simplest and most reliable way to add a battery-powered
-button, contact or temperature sensor is the **manual add** on the integration
-page — no radio listening window required:
+New to EnOcean? You need neither the ID of the device nor its profile. For a
+battery-powered button, a contact or a temperature sensor:
 
-1. Open **Settings → Devices & services → EnOcean Custom** and click **+ Add device**.
-2. Paste the device's 4-byte EnOcean ID in `AA:BB:CC:DD` format (printed on the
-   product label or its commissioning QR code).
-3. Choose **Binary sensor** (door contact, rocker, smoke detector) or **Switch**,
+1. Click **EnOcean** in the sidebar and open the **Add** tab.
+2. Press the button of the device (or open the window, or press its learn
+   button). Its card appears within a couple of seconds; press again and its
+   counter goes up, so you know it is the right one.
+3. Select **Add this device**, then **+ Add device** on the page that opens:
+   the ID is already filled in.
+4. Choose **Binary sensor** (door contact, rocker, smoke detector) or **Switch**,
    and give it a name.
-4. Pick the matching device class on the next screen. Leave the optional **EEP**
+5. Pick the matching device class on the next screen. Leave the optional **EEP**
    field empty unless you know the exact profile, or pick a **Product** recipe if
    yours is listed.
-5. Save, then press the physical button or open/close the contact once and check
-   that the new entity updates.
+6. Save, then use the device once and check that the new entity updates.
+
+Nothing is sent over the radio during these steps. If you already know the ID
+(`AA:BB:CC:DD`, printed on the product label or in its commissioning QR code),
+skip the panel: open **Settings → Devices & services → EnOcean Custom**, click
+**+ Add device** and type it.
 
 Use **Configure → Add a device → Press a button on the device** for **radio
 learning**: Home Assistant opens a 60-second listening window that captures the first **unknown** sender
@@ -356,52 +362,84 @@ the UI and in automation traces.
 
 ![Live telegram feed in the dark theme, with a simulated telegram clearly marked](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-telegrams-dark.png)
 
-### Quick start: find your device's ID and add it
+### Quick start: add a device from the panel
 
-1. Click **EnOcean** in the sidebar (administrators only) and open **Nearby**.
-2. Press the physical button of your device once: its sender appears in the list.
-3. If IDs are masked, select **Show IDs**, then click **Adopt** on that sender.
-4. Home Assistant opens the integration page with the ID **pre-filled** in the
-   **+ Add device** form. Choose the type, give it a name and save.
+![Add tab: the device that was just pressed shows up with its counter and an Add this device button](https://raw.githubusercontent.com/szymkiewiczmathieu/ha_enocean_custom/main/docs/images/panel-add-dark.png)
+
+1. Click **EnOcean** in the sidebar (administrators only) and open **Add**.
+2. Use the device: press its button, open the window, or press its learn
+   button. It appears under **Heard just now** within a couple of seconds.
+   Press again: its counter goes up, so you know which card is yours.
+3. Select **Add this device**. Home Assistant opens the integration page;
+   click **+ Add device** there: the ID is **already filled in**. Choose the
+   type, give it a name and save.
 
 Nothing is sent over the radio and nothing is saved until you submit the form.
+The IDs can stay masked the whole time. A relay, a dimmer or a plug does not
+transmit when you press it: pair it from **Configure → Add a device** instead
+(the Add tab says so and links to the integration page).
 
-### Advanced: views, Adopt rules and simulated telegrams
+### Advanced: views, privacy and simulated telegrams
 
-Administrators get an **EnOcean** item in the Home Assistant sidebar. Its four
-views are deliberately local and read-mostly:
+Administrators get an **EnOcean** item in the Home Assistant sidebar. The
+panel follows the language of Home Assistant (English and French; any other
+language gets English). One status line under the title says whether the
+dongle answers, when the last radio message arrived, how many devices you have
+and how many of them need a look. The four views are local and read-mostly:
 
-- **Devices** shows one card per radio module: name, declared profile,
-  last-seen time, packet count, RSSI and repeater hops. A module configured
-  with several rows (the two outputs of a D2-01 relay, for example) lists one
-  line per output with its own name, *Channel N*, entity and state; the radio
-  facts stay on the card because they belong to the module. Cards are grouped
-  into *Lights*, *Switches & relays*, *Rockers & buttons*, *Shutters* and
-  *Sensors & contacts*. A configured module the gateway has not heard since
-  the integration started says so; for an actuator this is expected, because
-  most actuators only transmit when an output changes. *Details* opens the
-  normal Home Assistant entity dialog.
-- **Nearby** shows the existing passive inbox. An unknown sender is only an
-  observation: it is not paired, assigned a product or given an inferred EEP.
-- **Telegrams** is stopped by default. *Start live stream* enables an admin
+- **Devices** shows your own devices and nothing else: one card per radio
+  module with its name, state, last-heard time, signal, declared profile and
+  message count. A module configured with several rows (the two outputs of a
+  D2-01 relay, for example) lists one line per output with its own name,
+  *Channel N* and state; the radio facts stay on the card because they belong
+  to the module. Cards are grouped into *Lights*, *Switches & relays*,
+  *Shutters*, *Climate*, *Sensors & contacts* and *Rockers & buttons*, and the
+  cards that need a look come first in their group. *Details* opens the normal
+  Home Assistant entity dialog.
+
+  A card is flagged only when something is wrong: the dongle is down, the
+  signal is weak, or a device that reports by itself (a temperature sensor, a
+  door contact, a heating valve) has been silent for six hours or more. A wall
+  switch, a remote, a window handle, a relay or a plug transmits only when it
+  is used, so its silence is never an alarm: the card merely says that it was
+  not heard since the integration started. The **To check** filter and the
+  count in the status line list exactly the flagged cards.
+- **Add** shows what the dongle hears while the tab is open. A transmitter
+  that sends a message appears as a card within about two seconds, with a
+  counter that goes up at every new message, its signal and a plain hint about
+  what sends that kind of message (taken from the telegram type alone: never a
+  product, never a guessed EEP). **Add this device** pre-fills the **+ Add
+  device** form with that transmitter. The card of a device you already
+  configured says *Already added* instead, and a faint transmitter is marked
+  as probably a neighbour's. Transmitters heard before you opened the tab are
+  folded away under *N other transmitters heard earlier*. **Start over**
+  forgets what the tab counted so far. The tab only reads the passive inbox
+  the integration already keeps: it opens no learning window, sends nothing by
+  radio and saves nothing.
+- **Telegrams** is stopped by default. *Start stream* enables an admin
   websocket subscription, keeps at most the newest 100 records in memory, and
   clears the backlog when the last subscriber disconnects. Decoding uses only a
   profile already declared on the configured row. Simulated records have a
   visible `SIMULATED` badge.
 - **Gateway** shows application/API/chip versions, worker health, packet
-  counters and repeater state. The serial path and chip ID are omitted. Sender
-  IDs and Base ID are masked by default; *IDs visible* changes only the current
-  admin session and is never saved.
+  counters, the activity chart and repeater state, and what to check when the
+  dongle does not answer. The serial path and chip ID are omitted.
 
-**Open commissioning** only opens the integration page; it never starts a
-radio learning window. **Adopt** on an observed transmitter opens the same page
-with that transmitter's ID pre-filled in the **+ Add device** form (also in
-**Configure → Add a device → Enter its ID or scan its QR code**) for ten minutes: select **Show IDs** first,
-because the panel cannot pass on an ID it is masking. Adopt is radio-silent,
-nothing is saved until you submit the form, and only an ID the gateway has
-actually heard and that is not configured yet is accepted. Radio learning stays
-an explicit choice under **Configure → Add a device → Press a button on the
-device**, where Home Assistant
+Sender IDs and the Base ID are masked by default; **Show IDs** changes only the
+current panel and is never saved. **Add this device** works while they are
+masked: the panel names the transmitter by an opaque reference that the backend
+hands out for the transmitters currently in its inbox (a keyed hash held in
+memory, different after every restart), so the radio ID never has to reach the
+browser. The pre-fill lasts ten minutes and also applies to **Configure → Add
+a device → Enter its ID or scan its QR code**. It is radio-silent, nothing is
+saved until you submit the form, and only a transmitter the gateway has
+actually heard and that is not configured yet is accepted.
+
+**Add a device** in the panel header and **Open the integration page** are
+navigation only; the phone menu button only opens the Home Assistant sidebar.
+None of them calls a service or starts a radio learning window. Radio learning
+stays an explicit choice under **Configure → Add a device → Press a button on
+the device**, where Home Assistant
 shows the 60-second window while it runs. There is no new pairing protocol and
 no automatic UTE answer.
 All panel data uses admin-decorated websocket commands; the static JavaScript
@@ -828,8 +866,8 @@ because their subentry still exists. Delete them again from the device page.
 - **"Add a device" says Home Assistant is already listening for a device** (up to 2.19.0: "A teach-in window is already in progress")
   Up to 2.16.8 the admin panel caused this itself: **Open commissioning** and every **Adopt** button silently started a hidden 60-second learning window, so the dialog you opened next was always refused, and clicking again restarted the window ([#14](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/14)). Update the integration and reload the browser tab (or restart the mobile app) so the new panel script is loaded; the panel no longer starts any learning window. On an older version, do not go through the panel: open **Settings → Devices & services → EnOcean Custom** directly, wait one minute, then choose **Configure → Add a device**.
   Otherwise, only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` action (check your automations and scripts for it). Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
-- **The panel's Adopt button says sender IDs are masked, or the Add device form is not pre-filled**
-  Select **Show IDs** in the panel, then **Adopt** again: masked IDs never leave the backend, so there is nothing to pre-fill until you reveal them. The pre-fill lasts ten minutes and applies to **+ Add device** and **Configure → Add a device → Enter its ID or scan its QR code**; it disappears once that ID is configured. "This transmitter is no longer in the passive inbox" means the integration was reloaded or the observation was evicted: wait for the device to transmit again, or type its ID by hand.
+- **The Add device form is not pre-filled after "Add this device" in the panel**
+  Since 2.20.0 **Add this device** works while IDs are masked. Up to 2.19.0 the button was called **Adopt** and asked for **Show IDs** first: if you still see it after updating, reload the browser tab (or restart the mobile app) so the new panel script is loaded. The pre-fill lasts ten minutes and applies to **+ Add device** and **Configure → Add a device → Enter its ID or scan its QR code**; it disappears once that ID is configured. "This transmitter is no longer in the passive inbox" means the integration was reloaded or the observation was evicted: use the device again, or type its ID by hand.
 - **A device deleted under 2.10.x came back after upgrading again**
   Its subentry still existed; subentries win over the `ui_devices` mirror on upgrade. Delete the device from its page once more.
 - **After the upgrade a device shows no entities**
