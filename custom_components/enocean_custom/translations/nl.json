@@ -74,20 +74,69 @@
   "options": {
     "step": {
       "init": {
+        "title": "EnOcean",
+        "description": "Wat wilt u doen? Om uw apparaten dagelijks te volgen (signaal, laatste bericht, wat aandacht vraagt), opent u het EnOcean-paneel in de zijbalk.",
         "menu_options": {
-          "learn": "Een apparaat toevoegen",
-          "qr_code": "Toevoegen via QR-code",
-          "pair_actuator": "Een actor koppelen (begeleid; geen automatische UTE)",
-          "commission_existing": "Een bestaand D2-relais in bedrijf stellen (geassisteerd; geen automatische UTE)",
-          "ute_discover": "Een Ubiwizz- of NodOn ASP-module koppelen via haar UTE-verzoek",
-          "radio_probe": "Het radiosignaal van een module passief testen (geen radiocommando)",
-          "ubiwizz_repeater": "Ubiwizz-repeaterdiagnose (geen radiocommando)",
-          "declare_profile": "Het profiel van een bestaand apparaat declareren",
-          "manage": "UI-apparaten beheren",
+          "add_device": "Een apparaat toevoegen",
+          "troubleshoot": "Een apparaat repareren of controleren",
+          "manage": "Een apparaat verwijderen",
+          "preferences": "Instellingen",
+          "import_yaml": "YAML-apparaten importeren"
+        },
+        "menu_option_descriptions": {
+          "add_device": "Wandschakelaar, afstandsbediening, contact, sensor, relais, dimmer, stekker: het volgende scherm helpt u de juiste methode te kiezen.",
+          "troubleshoot": "Een apparaat toont niets of verkeerde waarden, of u wilt controleren of een module wordt gehoord.",
+          "manage": "Een via de interface toegevoegd apparaat verwijderen, samen met zijn entiteiten.",
+          "preferences": "Beschikbaarheid van stille apparaten, statusopvraag van relais, gesimuleerde telegrammen.",
+          "import_yaml": "De in configuration.yaml gedeclareerde apparaten naar de interface overbrengen. Hun entiteiten behouden hun identiteit."
+        }
+      },
+      "add_device": {
+        "title": "Een apparaat toevoegen",
+        "description": "Kies op basis van het apparaat. Begin bij twijfel met de eerste keuze: die zendt niets via radio en vertelt u, als er niets wordt gevonden, wat de dongle heeft gehoord.",
+        "menu_options": {
+          "learn": "Op een knop van het apparaat drukken",
+          "qr_code": "De ID invoeren of de QR-code scannen",
+          "ute_discover": "Een Ubiwizz-module of een NodOn-stekker koppelen",
+          "pair_actuator": "Een relais of een dimmer koppelen",
+          "commission_existing": "Een relais koppelen dat al in de lijst staat",
+          "init": "Terug naar het hoofdmenu"
+        },
+        "menu_option_descriptions": {
+          "learn": "Voor wandschakelaars, afstandsbedieningen, deur- en raamcontacten, sensoren en alles wat zendt wanneer u het gebruikt. Home Assistant luistert 60 seconden en zendt niets via radio.",
+          "qr_code": "Voor een apparaat dat nu niet kan zenden, of wanneer de ID van 8 tekens op het etiket staat. Alleen configuratie, geen radio.",
+          "ute_discover": "Voor Ubiwizz-modules UBID1507C en NodOn-stekkers ASP-2-1-00 / ASP-2-1-01. De module vraagt om gekoppeld te worden (haar UTE-verzoek) en Home Assistant beantwoordt alleen dat verzoek.",
+          "pair_actuator": "Begeleid koppelen van een Ubiwizz-D2-relais of een 4BS-dimmer (bijvoorbeeld Eltako) terwijl de module in koppelmodus staat. Geen automatische UTE: Home Assistant beantwoordt hier nooit een UTE-verzoek.",
+          "commission_existing": "Geassisteerd koppelen van een D2-relais dat hier al via zijn ID is toegevoegd. Het fysieke etiket wordt gecontroleerd voordat er iets via radio wordt verzonden. Geen automatische UTE."
+        }
+      },
+      "troubleshoot": {
+        "title": "Een apparaat repareren of controleren",
+        "description": "Niets in dit menu verzendt een radiocommando.",
+        "menu_options": {
+          "declare_profile": "Het profiel opgeven van een apparaat dat geen waarden toont",
+          "radio_probe": "Controleren of een module wordt gehoord",
+          "ubiwizz_repeater": "Ubiwizz-repeaterdiagnose",
+          "init": "Terug naar het hoofdmenu"
+        },
+        "menu_option_descriptions": {
+          "declare_profile": "Voor een apparaat dat zonder bekend profiel is toegevoegd: kies het product of voer de EEP in. De bestaande entiteit behoudt haar identiteit en geschiedenis.",
+          "radio_probe": "Wacht op één volledig telegram van de module die u opgeeft en meldt of het is aangekomen. Passief: geen radiocommando.",
+          "ubiwizz_repeater": "Beoordeelt een profiel en een repeaterniveau voor een Ubiwizz-module. Alleen diagnose: leest en wijzigt niets aan de module en zendt geen radio."
+        }
+      },
+      "preferences": {
+        "title": "Instellingen",
+        "menu_options": {
           "settings": "Beschikbaarheid en stille apparaten",
           "actuators": "D2-01-actoren: statusopvraag en meetwaarden uitlezen",
           "simulation": "Gesimuleerde telegrammen (alleen beheerders)",
-          "import_yaml": "YAML-apparaten importeren"
+          "init": "Terug naar het hoofdmenu"
+        },
+        "menu_option_descriptions": {
+          "settings": "Optioneel: na hoeveel tijd een stil apparaat niet beschikbaar wordt en voor welke een reparatie wordt gemeld.",
+          "actuators": "Optionele statusopvraag van relais bij het opstarten en periodiek uitlezen van vermogen en energie. Beide standaard uit.",
+          "simulation": "De simulatieactie toestaan voor uw tests. Standaard uit; zendt nooit radio."
         }
       },
       "declare_profile": {
@@ -365,7 +414,7 @@
       "no_commissionable_devices": "Er is geen UI-beheerd standaardrelais op kanaal 0 of 1 zonder tegenstrijdig radio-/productbewijs beschikbaar om te identificeren voor geassisteerde inbedrijfstelling.",
       "commissioning_device_disappeared": "De geselecteerde schakelaar is tijdens de inbedrijfstelling verwijderd; hij is niet opnieuw aangemaakt.",
       "commissioning_relay_unconfirmed": "De vereiste fysieke bevestiging van het D2-01-12-relais is niet gegeven. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
-      "commissioning_asp_not_supported": "Een NodOn-stekker ASP-2-1-x0 wordt gekoppeld via \"Een module koppelen via haar UTE-verzoek\", niet via deze relaiswizard. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
+      "commissioning_asp_not_supported": "Een NodOn-stekker ASP-2-1-x0 wordt gekoppeld via \"Een Ubiwizz-module of een NodOn-stekker koppelen\", niet via deze relaiswizard. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
       "delete_cancelled": "Verwijdering geannuleerd.",
       "learn_in_progress": "Er is al een inleervenster bezig.",
       "device_form_missing": "De sessie van het apparaatformulier is verlopen; begin opnieuw.",
@@ -450,7 +499,7 @@
           },
           "data_description": {
             "catalog_product": "Alleen producten met een bruikbare decoder voor het type van deze rij worden getoond. Laat op Aangepast staan om het EEP zelf in te typen, of laat het EEP leeg om alleen te hernoemen.",
-            "enable_metering": "Aangeboden wanneer het gedeclareerde D2-01-profiel van het apparaat energie of vermogen op verzoek rapporteert (bijvoorbeeld de NodOn ASP-2-1-01) en het die sensoren nog niet heeft. Voegt één vermogens-/energiesensorrij aan dit apparaat toe; de bestaande schakelaar behoudt zijn entiteit, unieke ID en naam. Metingen komen binnen wanneer op de knop Status vernieuwen wordt gedrukt, en met de periodieke uitlezing onder Configureren → D2-01-actoren: de stekker verzendt ze nooit uit zichzelf."
+            "enable_metering": "Aangeboden wanneer het gedeclareerde D2-01-profiel van het apparaat energie of vermogen op verzoek rapporteert (bijvoorbeeld de NodOn ASP-2-1-01) en het die sensoren nog niet heeft. Voegt één vermogens-/energiesensorrij aan dit apparaat toe; de bestaande schakelaar behoudt zijn entiteit, unieke ID en naam. Metingen komen binnen wanneer op de knop Status vernieuwen wordt gedrukt, en met de periodieke uitlezing onder Configureren → Instellingen → D2-01-actoren: de stekker verzendt ze nooit uit zichzelf."
           }
         }
       },
@@ -836,7 +885,7 @@
       "message": "De EnOcean-dongle is niet geladen, dus er kan geen inleervenster worden geopend. Stel de integratie eerst in of herlaad haar."
     },
     "simulation_disabled": {
-      "message": "Gesimuleerde telegrammen zijn uitgeschakeld. Schakel eerst Configureren → Gesimuleerde telegrammen in. Deze actie is alleen voor beheerders en zendt nooit radio uit."
+      "message": "Gesimuleerde telegrammen zijn uitgeschakeld. Schakel eerst Configureren → Instellingen → Gesimuleerde telegrammen in. Deze actie is alleen voor beheerders en zendt nooit radio uit."
     },
     "repeater_write_rejected": {
       "message": "De dongle weigerde de repeaterinstelling; ze is ongewijzigd. Controleer of de dongle is aangesloten en of zijn firmware CO_WR_REPEATER ondersteunt."
@@ -859,7 +908,7 @@
     },
     "silent_device": {
       "title": "{name} is stil geworden",
-      "description": "Er is al {minutes} minuten geen telegram van {name} ontvangen, dus zijn entiteiten zijn niet beschikbaar. Controleer de batterij of energieoogst, de montage en het radiobereik (de diagnosesensor signaalsterkte helpt). Deze melding verdwijnt vanzelf wanneer het volgende telegram aankomt. Pas de time-out aan of schakel hem uit onder Configureren → Beschikbaarheid en stille apparaten."
+      "description": "Er is al {minutes} minuten geen telegram van {name} ontvangen, dus zijn entiteiten zijn niet beschikbaar. Controleer de batterij of energieoogst, de montage en het radiobereik (de diagnosesensor signaalsterkte helpt). Deze melding verdwijnt vanzelf wanneer het volgende telegram aankomt. Pas de time-out aan of schakel hem uit onder Configureren → Instellingen → Beschikbaarheid en stille apparaten."
     },
     "valve_failure": {
       "title": "{name} meldt een ventielstoring",
@@ -875,7 +924,7 @@
     },
     "smoke_profile_missing": {
       "title": "Voor {name} moet het rookmelderprofiel worden gedeclareerd",
-      "description": "{name} is ingesteld als binaire rooksensor zonder gedeclareerd EnOcean-profiel en verzendt telegrammen van het rookmelderprofiel {eep} die de generieke schakelaardecoder niet kan interpreteren: de entiteit meldt mogelijk nooit een alarm. Open Configureren → Het profiel van een bestaand apparaat declareren, kies dit apparaat en voer {eep} in. De entiteit behoudt haar identiteit en geschiedenis en krijgt een entiteit 'Batterij laag'. Deze melding verdwijnt vanzelf zodra het profiel is gedeclareerd of het apparaat is verwijderd."
+      "description": "{name} is ingesteld als binaire rooksensor zonder gedeclareerd EnOcean-profiel en verzendt telegrammen van het rookmelderprofiel {eep} die de generieke schakelaardecoder niet kan interpreteren: de entiteit meldt mogelijk nooit een alarm. Open Configureren → Een apparaat repareren of controleren → Het profiel opgeven van een apparaat dat geen waarden toont, kies dit apparaat en voer {eep} in. De entiteit behoudt haar identiteit en geschiedenis en krijgt een entiteit 'Batterij laag'. Deze melding verdwijnt vanzelf zodra het profiel is gedeclareerd of het apparaat is verwijderd."
     }
   }
 }

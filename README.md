@@ -92,8 +92,8 @@ page — no radio listening window required:
 5. Save, then press the physical button or open/close the contact once and check
    that the new entity updates.
 
-Use **Configure → Add a device** only for **radio learning**: Home Assistant
-opens a 60-second listening window that captures the first **unknown** sender
+Use **Configure → Add a device → Press a button on the device** for **radio
+learning**: Home Assistant opens a 60-second listening window that captures the first **unknown** sender
 transmitting while the window is open. A sender already added manually (or
 present in YAML) is deliberately ignored by radio learning — open the existing
 device and choose **Reconfigure** instead, or delete its subentry first if you
@@ -119,11 +119,15 @@ Use **Configure** on the integration for everything that involves radio or a
 guided procedure: learn a device from its next telegram, add a QR/ID, pair an
 actuator, associate a Ubiwizz module or a NodOn ASP smart plug from its UTE
 request, declare the profile of an existing device, manage UI-backed devices,
-or import eligible YAML `binary_sensor` and `switch` rows. Those flows write
+or import eligible YAML `binary_sensor` and `switch` rows. Since 2.20.0 the
+menu is grouped by intent: **Add a device**, **Repair or check a device**,
+**Remove a device** and **Settings**; each guided flow sits one level down,
+with a line saying what it is for. Those flows write
 the same device rows and end up in the same subentries. YAML remains supported
 and can coexist with UI-managed devices.
 
-**Declare the profile of an existing device** records an EEP on a row whose
+**Repair or check a device → Set the profile of a device that shows no
+values** records an EEP on a row whose
 profile is unknown or was only asserted by hand. The existing entity keeps its
 identity; decoders and companion entities follow the declared profile. The
 typical case is a smoke detector added as a plain `smoke` binary sensor: declare
@@ -229,7 +233,7 @@ own four-byte sender ID.
   relay stays `unknown` until it sends a telegram. Two ways to ask it, both
   radio-silent unless you act: the **Refresh state (channel N)** button on
   each D2-01 actuator sends one Actuator Status Query (CMD 0x3) on demand;
-  **Configure → D2-01 actuators** optionally (off by default) sends that same
+  **Configure → Settings → D2-01 actuators** optionally (off by default) sends that same
   query to every D2-01 actuator channel once after each start-up or reload.
   Queries are serialized (one ESP3 command in flight), at least 250 ms apart,
   never repeated, and the actuator's answer is awaited within the 300 ms
@@ -245,7 +249,7 @@ own four-byte sender ID.
 - **Metering D2-01 actuators can be read on a schedule.** Some of them, such
   as the NodOn ASP-2-1-01 smart plug, never send their power or energy on
   their own: the sensors only change when a query is answered. Besides the
-  **Refresh state** button, **Configure → D2-01 actuators** has a read period
+  **Refresh state** button, **Configure → Settings → D2-01 actuators** has a read period
   in minutes, `0` (never) by default. From `1` to `1440`, every D2-01 channel
   with a metering profile and its power/energy sensor row is asked for its
   energy and power at that period (CMD 0x6 only, no status query), and once
@@ -271,7 +275,7 @@ own four-byte sender ID.
   else is: no teach-in is ever
   answered automatically, and a simulated telegram never makes the radio
   transmit.
-- **Silence detection is optional.** Under **Configure → Availability and
+- **Silence detection is optional.** Under **Configure → Settings → Availability and
   silent devices** you can make sensors, contacts, smoke detectors and handles
   unavailable after a configurable number of minutes without a telegram
   (defaults: sensors 180 min, contacts 24 h, smoke detectors and handles 0 =
@@ -337,7 +341,7 @@ you try one). The reference below lists all of them.
   - Radio transmission: none
 - `enocean_custom.simulate`
   - Target / fields: `preset`, explicit `sender_id`, optional `position`
-  - What it does: Admin-only and disabled by default. Injects a marked test telegram into the real receive chain after the opt-in under *Configure → Simulated telegrams*.
+  - What it does: Admin-only and disabled by default. Injects a marked test telegram into the real receive chain after the opt-in under *Configure → Settings → Simulated telegrams*.
   - Radio transmission: none
 
 The simulator supports `window_open`, `window_closed`, `temperature`, `button`,
@@ -392,18 +396,19 @@ views are deliberately local and read-mostly:
 **Open commissioning** only opens the integration page; it never starts a
 radio learning window. **Adopt** on an observed transmitter opens the same page
 with that transmitter's ID pre-filled in the **+ Add device** form (also in
-**Configure → Add via QR code**) for ten minutes: select **Show IDs** first,
+**Configure → Add a device → Enter its ID or scan its QR code**) for ten minutes: select **Show IDs** first,
 because the panel cannot pass on an ID it is masking. Adopt is radio-silent,
 nothing is saved until you submit the form, and only an ID the gateway has
 actually heard and that is not configured yet is accepted. Radio learning stays
-an explicit choice under **Configure → Add a device**, where Home Assistant
+an explicit choice under **Configure → Add a device → Press a button on the
+device**, where Home Assistant
 shows the 60-second window while it runs. There is no new pairing protocol and
 no automatic UTE answer.
 All panel data uses admin-decorated websocket commands; the static JavaScript
 URL serves only the panel shell. The frontend requires no build step or remote
 asset.
 
-For a receive-chain drill, first enable **Configure → Simulated telegrams**.
+For a receive-chain drill, first enable **Configure → Settings → Simulated telegrams**.
 Every `enocean_custom.simulate` request logs a warning and fires
 `enocean_custom_simulated_telegram` with `simulated: true`, the preset and the
 explicit sender before the packet reaches entities. Rocker bus events also
@@ -459,7 +464,7 @@ data:
 learn window (`id`, `hex`, `evidence`, `support`, and the declared `eep` when a
 UTE or 4BS teach-in carried one).
 
-When **Configure → D2-01 actuators → Verify state after D2-01 commands** is
+When **Configure → Settings → D2-01 actuators → Verify state after D2-01 commands** is
 enabled, a directed switch command must receive matching CMD 0x4 feedback for
 the requested new state. After three total attempts (the initial command and
 two retries), `enocean_custom_no_feedback` fires with `entity_id`, `device_id`,
@@ -522,7 +527,7 @@ automation from the blueprint and fill in the inputs.
   status telegram, so dashboards never show a state the relay did not confirm.
 - **Consumption of a plugged-in appliance.** A NodOn ASP-2-1-01 smart plug
   gets a power (W) and an energy (Wh) sensor next to its switch; set a read
-  period under **Configure → D2-01 actuators** to keep them up to date.
+  period under **Configure → Settings → D2-01 actuators** to keep them up to date.
 - **Door and window contacts.** D5-00-01 contacts and A5-14-01 window sensors
   feed presence, security and ventilation automations.
 - **Roller shutters with position feedback.** Declare D2-05-00 TYPE 0x00 on a
@@ -678,8 +683,8 @@ unless a far device needs it.
 ## NodOn ASP-2-1-x0 smart plugs
 
 Since 2.19.0 the two NodOn EnOcean smart plugs are associated through the same
-guided flow as the Ubiwizz module, **Configure → Associate a Ubiwizz or NodOn
-ASP module from its UTE request**. The plug announces its own profile; you
+guided flow as the Ubiwizz module, **Configure → Add a device → Associate a Ubiwizz
+module or a NodOn smart plug**. The plug announces its own profile; you
 choose the output:
 
 | Plug | EEP it announces | Output to select | Consumption |
@@ -739,7 +744,7 @@ their own config subentry` confirms it ran.
 are also kept in the entry's `ui_devices` option, exactly where 2.10.x stores
 them. The guided flows under *Configure* keep reading and writing that list,
 and the integration keeps the two in step (a device added from the
-integration page shows up in *Manage UI devices*, a device removed under
+integration page shows up in *Remove a device*, a device removed under
 *Configure* loses its subentry, and so on). Since 2.19.0 the two are also
 aligned at every start-up without dropping a row: a row that only one of
 them holds is added to the other, and where both hold a different version of
@@ -760,8 +765,8 @@ because their subentry still exists. Delete them again from the device page.
 ## Removing devices or the integration
 
 - **One UI-managed device:** from its device page (⋮ → *Delete*), from the
-  integration page (its subentry → *Delete*), or **Configure → Manage UI
-  devices** to remove a single row of a multi-channel device. The device's
+  integration page (its subentry → *Delete*), or **Configure → Remove a
+  device** to remove a single row of a multi-channel device. The device's
   subentry and every entity registry row it created are deleted; the sender
   ID becomes teachable again immediately.
 - **A YAML device:** delete its block from `configuration.yaml` and restart
@@ -806,9 +811,9 @@ because their subentry still exists. Delete them again from the device page.
 - **A switch stays `unknown` after a command**
   Normal until the actuator answers with its status telegram. If it never does, the module is not paired with the dongle's Base ID: run the guided pairing or UTE association.
 - **A D2-01 switch stays `unknown` after a restart**
-  Press its **Refresh state** button, or enable **Configure → D2-01 actuators** to ask every D2-01 actuator once after each start-up. If the button leaves it `unknown`, the actuator did not answer within 300 ms: check pairing, range (signal strength sensor) and that the row's channel matches the actuator's output.
+  Press its **Refresh state** button, or enable **Configure → Settings → D2-01 actuators** to ask every D2-01 actuator once after each start-up. If the button leaves it `unknown`, the actuator did not answer within 300 ms: check pairing, range (signal strength sensor) and that the row's channel matches the actuator's output.
 - **The power and energy of a metering plug never change**
-  The plug only answers queries. Press **Refresh state**, or set **Configure → D2-01 actuators → Read the measurements of metering actuators every (minutes)** above 0. No **Power** or **Energy** entity on the device: open it, choose **Reconfigure** and tick **Enable consumption metering** (offered when its declared profile reports on query, such as `D2-01-0B`).
+  The plug only answers queries. Press **Refresh state**, or set **Configure → Settings → D2-01 actuators → Read the measurements of metering actuators every (minutes)** above 0. No **Power** or **Energy** entity on the device: open it, choose **Reconfigure** and tick **Enable consumption metering** (offered when its declared profile reports on query, such as `D2-01-0B`).
 - **The power shown right after switching a metering plug looks wrong**
   The read taken about 3 seconds after a command is a running average that still mixes the load before and after the switch (a 14 W lamp read 4 W after switching on, 8 W after switching off). The next periodic read brings the settled value; do not trigger an automation on that first figure.
 - **A NodOn ASP plug answers the association but the device is not saved, or it ignores commands afterwards**
@@ -819,7 +824,7 @@ because their subentry still exists. Delete them again from the device page.
   Up to 2.16.8 the admin panel caused this itself: **Open commissioning** and every **Adopt** button silently started a hidden 60-second learning window, so the dialog you opened next was always refused, and clicking again restarted the window ([#14](https://github.com/szymkiewiczmathieu/ha_enocean_custom/issues/14)). Update the integration and reload the browser tab (or restart the mobile app) so the new panel script is loaded; the panel no longer starts any learning window. On an older version, do not go through the panel: open **Settings → Devices & services → EnOcean Custom** directly, wait one minute, then choose **Configure → Add a device**.
   Otherwise, only one 60-second learning window can run at a time, shared with the passive radio probe and the `enocean_custom.learn` action (check your automations and scripts for it). Close any other EnOcean options dialog or browser tab still on a learning step and wait for the previous window to finish (restarting Home Assistant clears a stuck window). Note that radio learning ignores senders already configured in the UI or YAML: for a device you already added with **+ Add device**, use **Reconfigure** rather than radio learning.
 - **The panel's Adopt button says sender IDs are masked, or the Add device form is not pre-filled**
-  Select **Show IDs** in the panel, then **Adopt** again: masked IDs never leave the backend, so there is nothing to pre-fill until you reveal them. The pre-fill lasts ten minutes and applies to **+ Add device** and **Configure → Add via QR code**; it disappears once that ID is configured. "This transmitter is no longer in the passive inbox" means the integration was reloaded or the observation was evicted: wait for the device to transmit again, or type its ID by hand.
+  Select **Show IDs** in the panel, then **Adopt** again: masked IDs never leave the backend, so there is nothing to pre-fill until you reveal them. The pre-fill lasts ten minutes and applies to **+ Add device** and **Configure → Add a device → Enter its ID or scan its QR code**; it disappears once that ID is configured. "This transmitter is no longer in the passive inbox" means the integration was reloaded or the observation was evicted: wait for the device to transmit again, or type its ID by hand.
 - **A device deleted under 2.10.x came back after upgrading again**
   Its subentry still existed; subentries win over the `ui_devices` mirror on upgrade. Delete the device from its page once more.
 - **After the upgrade a device shows no entities**
@@ -827,9 +832,9 @@ because their subentry still exists. Delete them again from the device page.
 - **Handle shows `unknown`**
   Only the documented F6-10-00 nibbles map to `open`/`tilt`/`closed`; any other value is deliberately `unknown`.
 - **Repair issue "… has gone silent"** or a sensor/contact is unavailable while the dongle works
-  Silence detection is enabled for that category and the timeout elapsed. Check the device's battery/energy harvesting and range (signal strength sensor), or raise/disable the timeout under **Configure → Availability and silent devices**.
+  Silence detection is enabled for that category and the timeout elapsed. Check the device's battery/energy harvesting and range (signal strength sensor), or raise/disable the timeout under **Configure → Settings → Availability and silent devices**.
 - **Repair issue "… needs its smoke detector profile declared"**
-  The row is a `smoke` binary sensor without a declared profile and it receives F6-05-02 telegrams the rocker decoder cannot interpret, so the entity may never report an alarm. Use **Configure → Declare the profile of an existing device** and enter `F6-05-02`; the entity keeps its identity.
+  The row is a `smoke` binary sensor without a declared profile and it receives F6-05-02 telegrams the rocker decoder cannot interpret, so the entity may never report an alarm. Use **Configure → Repair or check a device → Set the profile of a device that shows no values** and enter `F6-05-02`; the entity keeps its identity.
 - **`Message incomplete, buffered_bytes=N` in older logs**
   A serial read ended inside the six-byte ESP3 header and the next read completed the frame: ordinary fragmentation, nothing was lost. It is no longer logged as a warning (it stays available at debug level) and is counted as `partial_header_reads` under `dongle.esp3_framing` in the integration diagnostics. The other counters there are real link faults and are still logged as errors: `header_crc_errors`, `data_crc_errors`, `invalid_frame_lengths`, `frame_timeouts`. A few of those over weeks are noise; a steady stream points at the cable, a USB hub or interference.
 - **Need details for a bug report**

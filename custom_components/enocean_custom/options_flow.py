@@ -136,6 +136,24 @@ from .ubiwizz_repeater import (
 from .yaml_import import yaml_inventory
 
 _FLOW_OWNER = "options_flow"
+# The Configure menu is grouped by what the user wants to do. Every guided
+# flow stays reachable exactly one level down; "init" is the way back.
+_MAIN_MENU: Final = ("add_device", "troubleshoot", "manage", "preferences")
+_ADD_DEVICE_MENU: Final = (
+    "learn",
+    "qr_code",
+    "ute_discover",
+    "pair_actuator",
+    "commission_existing",
+    "init",
+)
+_TROUBLESHOOT_MENU: Final = (
+    "declare_profile",
+    "radio_probe",
+    "ubiwizz_repeater",
+    "init",
+)
+_PREFERENCES_MENU: Final = ("settings", "actuators", "simulation", "init")
 _CONF_CATALOG_PRODUCT = "catalog_product"
 _CATALOG_CUSTOM = "__custom__"
 _CONF_ACTUATOR_TYPE = "actuator_type"
@@ -736,26 +754,34 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._stop_pairing_loop()
 
     async def async_step_init(self, user_input=None):
-        """Offer to add a new device or manage existing UI devices."""
-        menu_options = [
-            "learn",
-            "qr_code",
-            "pair_actuator",
-            "commission_existing",
-            "ute_discover",
-            "radio_probe",
-            "ubiwizz_repeater",
-            "declare_profile",
-            "manage",
-            "settings",
-            "actuators",
-            "simulation",
-        ]
+        """Show the short main menu: add, repair, remove, settings."""
+        menu_options = list(_MAIN_MENU)
         if self._pending_yaml_rows():
             menu_options.append("import_yaml")
         return self.async_show_menu(
             step_id="init",
             menu_options=menu_options,
+        )
+
+    async def async_step_add_device(self, user_input=None):
+        """List the ways to add a device, the radio-silent ones first."""
+        return self.async_show_menu(
+            step_id="add_device",
+            menu_options=list(_ADD_DEVICE_MENU),
+        )
+
+    async def async_step_troubleshoot(self, user_input=None):
+        """List what helps when a configured device misbehaves."""
+        return self.async_show_menu(
+            step_id="troubleshoot",
+            menu_options=list(_TROUBLESHOOT_MENU),
+        )
+
+    async def async_step_preferences(self, user_input=None):
+        """List the integration-wide settings."""
+        return self.async_show_menu(
+            step_id="preferences",
+            menu_options=list(_PREFERENCES_MENU),
         )
 
     async def async_step_actuators(self, user_input=None):

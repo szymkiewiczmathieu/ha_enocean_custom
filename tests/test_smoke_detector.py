@@ -233,8 +233,12 @@ class DeclareProfileFlowTests(unittest.IsolatedAsyncioTestCase):
         existing = self.registry.async_get_or_create(
             "binary_sensor", DOMAIN, f"{DECIMAL}-smoke"
         )
+        # 2.20.0 groups the Configure menu: the entry sits one level down,
+        # under "Repair or check a device".
         menu = await flow.async_step_init()
-        self.assertIn("declare_profile", menu["menu_options"])
+        self.assertIn("troubleshoot", menu["menu_options"])
+        submenu = await flow.async_step_troubleshoot()
+        self.assertIn("declare_profile", submenu["menu_options"])
 
         form = await flow.async_step_declare_profile()
         self.assertEqual(form["type"], FlowResultType.FORM)

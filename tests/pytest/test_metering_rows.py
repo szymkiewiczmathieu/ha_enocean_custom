@@ -144,6 +144,11 @@ async def _associate_plug(
 ) -> None:
     """Associate a NodOn plug through the real options flow (UTE request)."""
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    # 2.20.0: the entry sits one level down in the grouped menu.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_device"}
+    )
+    assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "ute_discover"}
     )

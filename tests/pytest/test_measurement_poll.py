@@ -328,6 +328,11 @@ async def test_saving_the_period_reloads_and_zero_stops_the_reads(
 
     async def save(minutes):
         result = await hass.config_entries.options.async_init(entry.entry_id)
+        # 2.20.0: the entry sits one level down in the grouped menu.
+        result = await hass.config_entries.options.async_configure(
+            result["flow_id"], {"next_step_id": "preferences"}
+        )
+        assert result["type"] is FlowResultType.MENU
         result = await hass.config_entries.options.async_configure(
             result["flow_id"], {"next_step_id": "actuators"}
         )

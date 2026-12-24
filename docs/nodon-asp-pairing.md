@@ -32,8 +32,8 @@ Do the steps in this order. The order matters more than the speed.
    orange, then release. [Why the reset comes first](#why-the-reset-comes-first)
    is explained below; do it even on a plug you believe is new.
 3. **Open the association form.** **Settings → Devices & services → EnOcean
-   Custom → Configure → Associate a Ubiwizz or NodOn ASP module from its UTE
-   request**. Enter a name, the EURID and the output from the table above.
+   Custom → Configure → Add a device → Associate a Ubiwizz module or a NodOn
+   smart plug**. Enter a name, the EURID and the output from the table above.
 4. **Arm the listener.** Tick the confirmation box and submit. Home Assistant
    now listens for this plug's request for 180 seconds. It has not transmitted
    anything.
@@ -109,7 +109,7 @@ The metering plug never sends its measurements on its own, not even when it
 switches. It only answers a query. There are two ways to send one:
 
 - **Refresh state** asks for the state, the energy and the power, once.
-- **Configure → D2-01 actuators → Read the measurements of metering actuators
+- **Configure → Settings → D2-01 actuators → Read the measurements of metering actuators
   every (minutes)**. `0`, the default, sends nothing. From `1` to `1440`,
   every metering plug is asked for its energy and its power at that period,
   and once about 3 seconds after each ON/OFF command Home Assistant sends to

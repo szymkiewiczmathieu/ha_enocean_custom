@@ -29,7 +29,7 @@ WebSocket commands. It loads no remote asset and adds no radio write or service.
 - Devices can be searched and filtered client-side. Nearby cards are sorted by
   descending RSSI. **Adopt** sends the revealed sender ID to the admin-only
   `enocean_custom/adopt` websocket command and opens the integration page: the
-  **+ Add device** form (and **Configure → Add via QR code**) is then pre-filled
+  **+ Add device** form (and **Configure → Add a device → Enter its ID or scan its QR code**) is then pre-filled
   with that ID for ten minutes. The command accepts only an exact `AA:BB:CC:DD`
   ID that is currently in the passive inbox and not yet configured; it sends no
   radio, persists nothing and never opens a learn window. While IDs are masked

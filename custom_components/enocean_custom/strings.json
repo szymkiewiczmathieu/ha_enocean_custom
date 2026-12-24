@@ -74,20 +74,69 @@
   "options": {
     "step": {
       "init": {
+        "title": "EnOcean",
+        "description": "What would you like to do? To follow your devices day to day (signal, last message, what needs attention), open the EnOcean panel in the sidebar.",
         "menu_options": {
-          "learn": "Add a device",
-          "qr_code": "Add via QR code",
-          "pair_actuator": "Pair an actuator (guided; no automatic UTE)",
-          "commission_existing": "Commission an existing D2 relay (assisted; no automatic UTE)",
-          "ute_discover": "Associate a Ubiwizz or NodOn ASP module from its UTE request",
-          "radio_probe": "Passively test a module radio signal (no radio command)",
-          "ubiwizz_repeater": "Ubiwizz repeater diagnostic (no radio command)",
-          "declare_profile": "Declare the profile of an existing device",
-          "manage": "Manage UI devices",
+          "add_device": "Add a device",
+          "troubleshoot": "Repair or check a device",
+          "manage": "Remove a device",
+          "preferences": "Settings",
+          "import_yaml": "Import YAML devices"
+        },
+        "menu_option_descriptions": {
+          "add_device": "Wall switch, remote, contact, sensor, relay, dimmer, plug: the next screen helps you pick the right method.",
+          "troubleshoot": "A device shows nothing or the wrong values, or you want to check that a module is heard.",
+          "manage": "Remove a device added from the interface, together with its entities.",
+          "preferences": "Availability of silent devices, relay state queries, simulated telegrams.",
+          "import_yaml": "Move the devices declared in configuration.yaml into the interface. Their entities keep their identity."
+        }
+      },
+      "add_device": {
+        "title": "Add a device",
+        "description": "Choose according to the device. If in doubt, start with the first choice: it sends nothing by radio and, if nothing is found, it tells you what the dongle heard.",
+        "menu_options": {
+          "learn": "Press a button on the device",
+          "qr_code": "Enter its ID or scan its QR code",
+          "ute_discover": "Associate a Ubiwizz module or a NodOn smart plug",
+          "pair_actuator": "Pair a relay or a dimmer",
+          "commission_existing": "Pair a relay that is already in the list",
+          "init": "Back to the main menu"
+        },
+        "menu_option_descriptions": {
+          "learn": "For wall switches, remotes, door and window contacts, sensors and anything that transmits when you use it. Home Assistant listens for 60 seconds and sends nothing by radio.",
+          "qr_code": "For a device that cannot transmit right now, or when its 8-character ID is printed on the label. Configuration only, no radio.",
+          "ute_discover": "For Ubiwizz UBID1507C modules and NodOn ASP-2-1-00 / ASP-2-1-01 plugs. The module asks to be associated (its UTE request) and Home Assistant answers that request only.",
+          "pair_actuator": "Guided pairing of a Ubiwizz D2 relay or a 4BS dimmer (Eltako, for example) while the module is in pairing mode. No automatic UTE: Home Assistant never answers a UTE request here.",
+          "commission_existing": "Assisted pairing of a D2 relay already added here from its ID. Its physical label is checked before any radio is sent. No automatic UTE."
+        }
+      },
+      "troubleshoot": {
+        "title": "Repair or check a device",
+        "description": "Nothing in this menu sends a radio command.",
+        "menu_options": {
+          "declare_profile": "Set the profile of a device that shows no values",
+          "radio_probe": "Check that a module is heard",
+          "ubiwizz_repeater": "Ubiwizz repeater diagnostic",
+          "init": "Back to the main menu"
+        },
+        "menu_option_descriptions": {
+          "declare_profile": "For a device added without a known profile: pick its product or type its EEP. The existing entity keeps its identity and history.",
+          "radio_probe": "Waits for one complete telegram from the module you name and tells you whether it arrived. Passive: no radio command.",
+          "ubiwizz_repeater": "Evaluates a profile and a repeater level for a Ubiwizz module. Diagnostic only: it neither reads nor changes the module, and sends no radio."
+        }
+      },
+      "preferences": {
+        "title": "Settings",
+        "menu_options": {
           "settings": "Availability and silent devices",
           "actuators": "D2-01 actuators: state query and measurement read",
           "simulation": "Simulated telegrams (admin only)",
-          "import_yaml": "Import YAML devices"
+          "init": "Back to the main menu"
+        },
+        "menu_option_descriptions": {
+          "settings": "Optional: after how long a silent device becomes unavailable, and which ones raise a repair.",
+          "actuators": "Optional state query of relays at start-up and periodic power and energy read. Both off by default.",
+          "simulation": "Allow the simulate action for your tests. Off by default; it never transmits radio."
         }
       },
       "declare_profile": {
@@ -365,7 +414,7 @@
       "no_commissionable_devices": "No UI-managed default relay on channel 0 or 1 without contradictory radio/product evidence is available to identify for assisted commissioning.",
       "commissioning_device_disappeared": "The selected switch was removed during commissioning; it was not recreated.",
       "commissioning_relay_unconfirmed": "The required physical D2-01-12 relay confirmation was not given. No radio was sent and options were left unchanged.",
-      "commissioning_asp_not_supported": "A NodOn ASP-2-1-x0 plug is associated through \"Associate a module through its UTE request\", not through this relay wizard. No radio was sent and options were left unchanged.",
+      "commissioning_asp_not_supported": "A NodOn ASP-2-1-x0 plug is associated through \"Associate a Ubiwizz module or a NodOn smart plug\", not through this relay wizard. No radio was sent and options were left unchanged.",
       "delete_cancelled": "Removal cancelled.",
       "learn_in_progress": "A teach-in window is already in progress.",
       "device_form_missing": "The device form session expired; start again.",
@@ -450,7 +499,7 @@
           },
           "data_description": {
             "catalog_product": "Only products with a usable decoder for this row's type are listed. Leave on Custom to type the EEP yourself, or leave the EEP empty to only rename.",
-            "enable_metering": "Offered when the device's declared D2-01 profile reports energy or power on query (for instance the NodOn ASP-2-1-01) and it has no such sensors yet. Adds one power/energy sensor row to this device; the existing switch keeps its entity, unique ID and name. Readings arrive when the Refresh state button is pressed, and with the periodic read set under Configure → D2-01 actuators: the plug never sends them on its own."
+            "enable_metering": "Offered when the device's declared D2-01 profile reports energy or power on query (for instance the NodOn ASP-2-1-01) and it has no such sensors yet. Adds one power/energy sensor row to this device; the existing switch keeps its entity, unique ID and name. Readings arrive when the Refresh state button is pressed, and with the periodic read set under Configure → Settings → D2-01 actuators: the plug never sends them on its own."
           }
         }
       },
@@ -833,7 +882,7 @@
       "message": "The EnOcean dongle is not loaded, so no teach-in window can be opened. Set up or reload the integration first."
     },
     "simulation_disabled": {
-      "message": "Simulated telegrams are disabled. Enable Configure → Simulated telegrams first. This action is restricted to administrators and never transmits radio."
+      "message": "Simulated telegrams are disabled. Enable Configure → Settings → Simulated telegrams first. This action is restricted to administrators and never transmits radio."
     },
     "ubiwizz_repeater_target_unsupported": {
       "message": "{name} is not a proven Ubiwizz module (explicit UBID1507C profile or UTE manufacturer 0x046). No repeater command was sent."
@@ -859,7 +908,7 @@
     },
     "silent_device": {
       "title": "{name} has gone silent",
-      "description": "No telegram has been received from {name} for {minutes} minutes, so its entities are unavailable. Check its battery or energy harvesting, its mounting and its radio range (the signal strength diagnostic sensor helps). This issue clears itself when the next telegram arrives. Adjust or disable the timeout under Configure → Availability and silent devices."
+      "description": "No telegram has been received from {name} for {minutes} minutes, so its entities are unavailable. Check its battery or energy harvesting, its mounting and its radio range (the signal strength diagnostic sensor helps). This issue clears itself when the next telegram arrives. Adjust or disable the timeout under Configure → Settings → Availability and silent devices."
     },
     "valve_failure": {
       "title": "{name} reports a valve failure",
@@ -875,7 +924,7 @@
     },
     "smoke_profile_missing": {
       "title": "{name} needs its smoke detector profile declared",
-      "description": "{name} is configured as a smoke binary sensor without a declared EnOcean profile, and it transmits telegrams of the {eep} smoke detector profile that the generic rocker decoder cannot interpret: the entity may never report an alarm. Open Configure → Declare the profile of an existing device, select this device and enter {eep}. The entity keeps its identity and history and gains a 'Battery low' entity. This issue clears itself once the profile is declared or the device is removed."
+      "description": "{name} is configured as a smoke binary sensor without a declared EnOcean profile, and it transmits telegrams of the {eep} smoke detector profile that the generic rocker decoder cannot interpret: the entity may never report an alarm. Open Configure → Repair or check a device → Set the profile of a device that shows no values, select this device and enter {eep}. The entity keeps its identity and history and gains a 'Battery low' entity. This issue clears itself once the profile is declared or the device is removed."
     }
   }
 }

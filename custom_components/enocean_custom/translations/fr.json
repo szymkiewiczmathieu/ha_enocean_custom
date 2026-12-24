@@ -74,20 +74,69 @@
   "options": {
     "step": {
       "init": {
+        "title": "EnOcean",
+        "description": "Que voulez-vous faire ? Pour suivre vos appareils au quotidien (signal, dernier message, ce qui demande votre attention), ouvrez le panneau EnOcean dans la barre latérale.",
         "menu_options": {
-          "learn": "Ajouter un équipement",
-          "qr_code": "Ajouter par code QR",
-          "pair_actuator": "Appairer un actionneur (guidé)",
-          "commission_existing": "Commissionner un relais D2 existant (assisté)",
-          "ute_discover": "Associer un module Ubiwizz ou NodOn ASP à partir de sa requête UTE",
-          "radio_probe": "Tester passivement la radio d'un module (aucune commande radio)",
-          "ubiwizz_repeater": "Diagnostic répéteur Ubiwizz (aucune commande radio)",
-          "declare_profile": "Déclarer le profil d'un équipement existant",
-          "manage": "Gérer les équipements de l'interface",
-          "settings": "Disponibilité et équipements silencieux",
+          "add_device": "Ajouter un appareil",
+          "troubleshoot": "Réparer ou vérifier un appareil",
+          "manage": "Retirer un appareil",
+          "preferences": "Réglages",
+          "import_yaml": "Importer les appareils YAML"
+        },
+        "menu_option_descriptions": {
+          "add_device": "Interrupteur, télécommande, contact, capteur, relais, variateur, prise : l'écran suivant vous aide à choisir la bonne méthode.",
+          "troubleshoot": "Un appareil n'affiche rien ou des valeurs fausses, ou vous voulez vérifier qu'un module est bien entendu.",
+          "manage": "Retirer un appareil ajouté depuis l'interface, avec ses entités.",
+          "preferences": "Disponibilité des appareils silencieux, interrogation des relais, télégrammes simulés.",
+          "import_yaml": "Reprendre dans l'interface les appareils déclarés dans configuration.yaml. Leurs entités gardent leur identité."
+        }
+      },
+      "add_device": {
+        "title": "Ajouter un appareil",
+        "description": "Choisissez selon l'appareil. En cas de doute, commencez par le premier choix : il n'émet rien par radio et, s'il ne trouve rien, il vous dit ce que le dongle a entendu.",
+        "menu_options": {
+          "learn": "Appuyer sur un bouton de l'appareil",
+          "qr_code": "Saisir son ID ou scanner son code QR",
+          "ute_discover": "Associer un module Ubiwizz ou une prise NodOn",
+          "pair_actuator": "Appairer un relais ou un variateur",
+          "commission_existing": "Appairer un relais déjà présent dans la liste",
+          "init": "Retour au menu principal"
+        },
+        "menu_option_descriptions": {
+          "learn": "Pour les interrupteurs, télécommandes, contacts de porte et de fenêtre, capteurs, et tout ce qui émet quand on s'en sert. Home Assistant écoute pendant 60 secondes et n'émet rien par radio.",
+          "qr_code": "Pour un appareil qui ne peut pas émettre maintenant, ou quand son ID de 8 caractères est imprimé sur l'étiquette. Configuration seule, sans radio.",
+          "ute_discover": "Pour les modules Ubiwizz UBID1507C et les prises NodOn ASP-2-1-00 / ASP-2-1-01. Le module demande à être associé (sa requête UTE) et Home Assistant ne répond qu'à cette requête.",
+          "pair_actuator": "Appairage guidé d'un relais D2 Ubiwizz ou d'un variateur 4BS (Eltako par exemple), module en mode appairage. Pas d'UTE automatique : ici, Home Assistant ne répond jamais à une requête UTE.",
+          "commission_existing": "Appairage assisté d'un relais D2 déjà ajouté ici par son ID. Son étiquette physique est vérifiée avant toute émission radio. Pas d'UTE automatique."
+        }
+      },
+      "troubleshoot": {
+        "title": "Réparer ou vérifier un appareil",
+        "description": "Rien dans ce menu n'envoie de commande radio.",
+        "menu_options": {
+          "declare_profile": "Indiquer le profil d'un appareil qui n'affiche pas ses valeurs",
+          "radio_probe": "Vérifier qu'un module est entendu",
+          "ubiwizz_repeater": "Diagnostic du répéteur Ubiwizz",
+          "init": "Retour au menu principal"
+        },
+        "menu_option_descriptions": {
+          "declare_profile": "Pour un appareil ajouté sans profil connu : choisissez son produit ou saisissez son EEP. L'entité existante garde son identité et son historique.",
+          "radio_probe": "Attend un télégramme complet du module que vous indiquez et vous dit s'il est arrivé. Passif : aucune commande radio.",
+          "ubiwizz_repeater": "Évalue un profil et un niveau de répéteur pour un module Ubiwizz. Diagnostic seul : ne lit et ne modifie rien sur le module, n'émet rien."
+        }
+      },
+      "preferences": {
+        "title": "Réglages",
+        "menu_options": {
+          "settings": "Disponibilité et appareils silencieux",
           "actuators": "Actionneurs D2-01 : requête d'état et relevé des mesures",
           "simulation": "Télégrammes simulés (administrateur uniquement)",
-          "import_yaml": "Importer les équipements YAML"
+          "init": "Retour au menu principal"
+        },
+        "menu_option_descriptions": {
+          "settings": "Facultatif : au bout de combien de temps un appareil silencieux devient indisponible, et pour lesquels une réparation est signalée.",
+          "actuators": "Interrogation facultative de l'état des relais au démarrage et relevé périodique de la puissance et de l'énergie. Désactivés par défaut.",
+          "simulation": "Autoriser l'action de simulation pour vos essais. Désactivé par défaut ; n'émet jamais de radio."
         }
       },
       "declare_profile": {
@@ -365,7 +414,7 @@
       "no_commissionable_devices": "Aucun relais default géré par l'interface sur le canal 0 ou 1, sans preuve radio/produit contradictoire, n'est disponible pour l'identification du commissioning assisté.",
       "commissioning_device_disappeared": "L'interrupteur sélectionné a été supprimé pendant le commissioning ; il n'a pas été recréé.",
       "commissioning_relay_unconfirmed": "La confirmation physique D2-01-12 requise pour le relais n'a pas été donnée. Aucune radio n'a été émise et les options sont restées inchangées.",
-      "commissioning_asp_not_supported": "Une prise NodOn ASP-2-1-x0 s’associe via « Associer un module à partir de sa requête UTE », pas par cet assistant relais. Aucune radio n’a été émise et les options sont restées inchangées.",
+      "commissioning_asp_not_supported": "Une prise NodOn ASP-2-1-x0 s’associe via « Associer un module Ubiwizz ou une prise NodOn », pas par cet assistant relais. Aucune radio n’a été émise et les options sont restées inchangées.",
       "delete_cancelled": "Suppression annulée.",
       "learn_in_progress": "Une fenêtre d'apprentissage est déjà en cours.",
       "device_form_missing": "La session du formulaire a expiré ; recommencez.",
@@ -450,7 +499,7 @@
           },
           "data_description": {
             "catalog_product": "Seuls les produits disposant d'un décodeur utilisable pour le type de cette ligne sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même, ou laissez l'EEP vide pour seulement renommer.",
-            "enable_metering": "Proposé lorsque le profil D2-01 déclaré de l’appareil rapporte l’énergie ou la puissance sur requête (par exemple la NodOn ASP-2-1-01) et qu’il n’a pas encore ces capteurs. Ajoute une ligne capteur puissance/énergie à cet appareil ; l’interrupteur existant conserve son entité, son unique ID et son nom. Les mesures arrivent lorsque le bouton Actualiser l’état est pressé, et avec le relevé périodique réglé sous Configurer → Actionneurs D2-01 : la prise ne les envoie jamais d’elle-même."
+            "enable_metering": "Proposé lorsque le profil D2-01 déclaré de l’appareil rapporte l’énergie ou la puissance sur requête (par exemple la NodOn ASP-2-1-01) et qu’il n’a pas encore ces capteurs. Ajoute une ligne capteur puissance/énergie à cet appareil ; l’interrupteur existant conserve son entité, son unique ID et son nom. Les mesures arrivent lorsque le bouton Actualiser l’état est pressé, et avec le relevé périodique réglé sous Configurer → Réglages → Actionneurs D2-01 : la prise ne les envoie jamais d’elle-même."
           }
         }
       },
@@ -833,7 +882,7 @@
       "message": "Le dongle EnOcean n'est pas chargé : aucune fenêtre d'apprentissage ne peut être ouverte. Configurez ou rechargez d'abord l'intégration."
     },
     "simulation_disabled": {
-      "message": "Les télégrammes simulés sont désactivés. Activez d'abord Configurer → Télégrammes simulés. Cette action est réservée aux administrateurs et n'émet jamais de radio."
+      "message": "Les télégrammes simulés sont désactivés. Activez d'abord Configurer → Réglages → Télégrammes simulés. Cette action est réservée aux administrateurs et n'émet jamais de radio."
     },
     "ubiwizz_repeater_target_unsupported": {
       "message": "{name} n'est pas un module Ubiwizz identifié (profil UBID1507C explicite ou fabricant UTE 0x046). Aucune commande répéteur n'a été envoyée."
@@ -859,7 +908,7 @@
     },
     "silent_device": {
       "title": "{name} est devenu silencieux",
-      "description": "Aucun télégramme de {name} n'a été reçu depuis {minutes} minutes : ses entités sont indisponibles. Vérifiez sa pile ou sa récupération d'énergie, sa fixation et sa portée radio (le capteur de diagnostic « force du signal » aide). Cette réparation se ferme d'elle-même à la réception du prochain télégramme. Ajustez ou désactivez le délai dans Configurer → Disponibilité et équipements silencieux."
+      "description": "Aucun télégramme de {name} n'a été reçu depuis {minutes} minutes : ses entités sont indisponibles. Vérifiez sa pile ou sa récupération d'énergie, sa fixation et sa portée radio (le capteur de diagnostic « force du signal » aide). Cette réparation se ferme d'elle-même à la réception du prochain télégramme. Ajustez ou désactivez le délai dans Configurer → Réglages → Disponibilité et appareils silencieux."
     },
     "valve_failure": {
       "title": "{name} signale une panne de vanne",
@@ -875,7 +924,7 @@
     },
     "smoke_profile_missing": {
       "title": "Le profil de détecteur de fumée de {name} doit être déclaré",
-      "description": "{name} est configuré comme capteur binaire de fumée sans profil EnOcean déclaré, et il émet des télégrammes du profil détecteur de fumée {eep} que le décodeur générique de bouton ne sait pas interpréter : l'entité peut ne jamais signaler d'alarme. Ouvrez Configurer → Déclarer le profil d'un équipement existant, sélectionnez cet équipement et saisissez {eep}. L'entité conserve son identité et son historique et reçoit une entité « Pile faible ». Cette réparation se ferme d'elle-même une fois le profil déclaré ou l'équipement supprimé."
+      "description": "{name} est configuré comme capteur binaire de fumée sans profil EnOcean déclaré, et il émet des télégrammes du profil détecteur de fumée {eep} que le décodeur générique de bouton ne sait pas interpréter : l'entité peut ne jamais signaler d'alarme. Ouvrez Configurer → Réparer ou vérifier un appareil → Indiquer le profil d'un appareil qui n'affiche pas ses valeurs, sélectionnez cet équipement et saisissez {eep}. L'entité conserve son identité et son historique et reçoit une entité « Pile faible ». Cette réparation se ferme d'elle-même une fois le profil déclaré ou l'équipement supprimé."
     }
   }
 }

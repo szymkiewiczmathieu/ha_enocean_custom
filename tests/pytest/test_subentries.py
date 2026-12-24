@@ -467,6 +467,11 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
 
     entry.runtime_data.send = send
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    # 2.20.0: the entry sits one level down in the grouped menu.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_device"}
+    )
+    assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "ute_discover"}
     )
@@ -531,6 +536,11 @@ async def test_ute_conversion_preserves_real_registry_identity_and_uses_d2(
     exact_rows = entry.options[CONF_UI_DEVICES]
     entry.runtime_data.sent.clear()
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    # 2.20.0: the entry sits one level down in the grouped menu.
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": "add_device"}
+    )
+    assert result["type"] is FlowResultType.MENU
     result = await hass.config_entries.options.async_configure(
         result["flow_id"], {"next_step_id": "ute_discover"}
     )
@@ -688,6 +698,11 @@ async def test_panel_adoption_prefills_add_device_without_a_learn_window(
 
     # Radio learning is still available: nothing holds the single learn window.
     options = await hass.config_entries.options.async_init(entry.entry_id)
+    # 2.20.0: the entry sits one level down in the grouped menu.
+    options = await hass.config_entries.options.async_configure(
+        options["flow_id"], {"next_step_id": "add_device"}
+    )
+    assert options["type"] is FlowResultType.MENU
     learning = await hass.config_entries.options.async_configure(
         options["flow_id"], {"next_step_id": "learn"}
     )

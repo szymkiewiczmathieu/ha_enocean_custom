@@ -74,20 +74,69 @@
   "options": {
     "step": {
       "init": {
+        "title": "EnOcean",
+        "description": "Was möchten Sie tun? Um Ihre Geräte im Alltag zu verfolgen (Signal, letzte Nachricht, was Aufmerksamkeit braucht), öffnen Sie das EnOcean-Panel in der Seitenleiste.",
         "menu_options": {
-          "learn": "Gerät hinzufügen",
-          "qr_code": "Per QR-Code hinzufügen",
-          "pair_actuator": "Aktor koppeln (geführt; kein automatisches UTE)",
-          "commission_existing": "Vorhandenes D2-Relais in Betrieb nehmen (assistiert; kein automatisches UTE)",
-          "ute_discover": "Ubiwizz- oder NodOn-ASP-Modul über seine UTE-Anfrage zuordnen",
-          "radio_probe": "Funksignal eines Moduls passiv testen (kein Funkbefehl)",
-          "ubiwizz_repeater": "Ubiwizz-Repeater-Diagnose (kein Funkbefehl)",
-          "declare_profile": "Profil eines vorhandenen Geräts deklarieren",
-          "manage": "UI-Geräte verwalten",
+          "add_device": "Gerät hinzufügen",
+          "troubleshoot": "Gerät reparieren oder prüfen",
+          "manage": "Gerät entfernen",
+          "preferences": "Einstellungen",
+          "import_yaml": "YAML-Geräte importieren"
+        },
+        "menu_option_descriptions": {
+          "add_device": "Wandtaster, Fernbedienung, Kontakt, Sensor, Relais, Dimmer, Steckdose: Der nächste Bildschirm hilft bei der Wahl der richtigen Methode.",
+          "troubleshoot": "Ein Gerät zeigt nichts oder falsche Werte an, oder Sie möchten prüfen, ob ein Modul gehört wird.",
+          "manage": "Ein über die Oberfläche hinzugefügtes Gerät samt seinen Entitäten entfernen.",
+          "preferences": "Verfügbarkeit stummer Geräte, Statusabfrage der Relais, simulierte Telegramme.",
+          "import_yaml": "In configuration.yaml deklarierte Geräte in die Oberfläche übernehmen. Ihre Entitäten behalten ihre Identität."
+        }
+      },
+      "add_device": {
+        "title": "Gerät hinzufügen",
+        "description": "Wählen Sie passend zum Gerät. Im Zweifel beginnen Sie mit der ersten Möglichkeit: Sie sendet nichts per Funk und sagt Ihnen, falls nichts gefunden wird, was der Dongle gehört hat.",
+        "menu_options": {
+          "learn": "Eine Taste am Gerät drücken",
+          "qr_code": "ID eingeben oder QR-Code scannen",
+          "ute_discover": "Ubiwizz-Modul oder NodOn-Zwischenstecker zuordnen",
+          "pair_actuator": "Relais oder Dimmer koppeln",
+          "commission_existing": "Ein bereits aufgeführtes Relais koppeln",
+          "init": "Zurück zum Hauptmenü"
+        },
+        "menu_option_descriptions": {
+          "learn": "Für Wandtaster, Fernbedienungen, Tür- und Fensterkontakte, Sensoren und alles, was bei Benutzung sendet. Home Assistant lauscht 60 Sekunden und sendet nichts per Funk.",
+          "qr_code": "Für ein Gerät, das gerade nicht senden kann, oder wenn seine 8-stellige ID auf dem Etikett steht. Nur Konfiguration, kein Funk.",
+          "ute_discover": "Für Ubiwizz-Module UBID1507C und NodOn-Zwischenstecker ASP-2-1-00 / ASP-2-1-01. Das Modul bittet um Zuordnung (seine UTE-Anfrage), und Home Assistant beantwortet nur diese Anfrage.",
+          "pair_actuator": "Geführtes Koppeln eines Ubiwizz-D2-Relais oder eines 4BS-Dimmers (z. B. Eltako), während das Modul im Koppelmodus ist. Kein automatisches UTE: Home Assistant beantwortet hier nie eine UTE-Anfrage.",
+          "commission_existing": "Assistiertes Koppeln eines D2-Relais, das hier bereits über seine ID hinzugefügt wurde. Sein physisches Etikett wird vor jedem Funkversand geprüft. Kein automatisches UTE."
+        }
+      },
+      "troubleshoot": {
+        "title": "Gerät reparieren oder prüfen",
+        "description": "Nichts in diesem Menü sendet einen Funkbefehl.",
+        "menu_options": {
+          "declare_profile": "Profil eines Geräts angeben, das keine Werte anzeigt",
+          "radio_probe": "Prüfen, ob ein Modul gehört wird",
+          "ubiwizz_repeater": "Ubiwizz-Repeater-Diagnose",
+          "init": "Zurück zum Hauptmenü"
+        },
+        "menu_option_descriptions": {
+          "declare_profile": "Für ein Gerät, das ohne bekanntes Profil hinzugefügt wurde: Produkt wählen oder EEP eingeben. Die vorhandene Entität behält Identität und Verlauf.",
+          "radio_probe": "Wartet auf ein vollständiges Telegramm des angegebenen Moduls und meldet, ob es angekommen ist. Passiv: kein Funkbefehl.",
+          "ubiwizz_repeater": "Bewertet ein Profil und eine Repeater-Stufe für ein Ubiwizz-Modul. Reine Diagnose: liest und ändert nichts am Modul und sendet keinen Funk."
+        }
+      },
+      "preferences": {
+        "title": "Einstellungen",
+        "menu_options": {
           "settings": "Verfügbarkeit und stumme Geräte",
           "actuators": "D2-01-Aktoren: Statusabfrage und Messwertabfrage",
           "simulation": "Simulierte Telegramme (nur Administratoren)",
-          "import_yaml": "YAML-Geräte importieren"
+          "init": "Zurück zum Hauptmenü"
+        },
+        "menu_option_descriptions": {
+          "settings": "Optional: nach welcher Zeit ein stummes Gerät nicht verfügbar wird und für welche eine Reparatur gemeldet wird.",
+          "actuators": "Optionale Statusabfrage der Relais beim Start und periodisches Auslesen von Leistung und Energie. Beides standardmäßig aus.",
+          "simulation": "Die Simulationsaktion für Ihre Tests erlauben. Standardmäßig aus; sendet nie Funk."
         }
       },
       "declare_profile": {
@@ -365,7 +414,7 @@
       "no_commissionable_devices": "Kein UI-verwaltetes Standardrelais auf Kanal 0 oder 1 ohne widersprüchliche Funk-/Produktnachweise steht für die assistierte Inbetriebnahme zur Identifizierung bereit.",
       "commissioning_device_disappeared": "Der ausgewählte Schalter wurde während der Inbetriebnahme entfernt; er wurde nicht neu erstellt.",
       "commissioning_relay_unconfirmed": "Die erforderliche physische Bestätigung des D2-01-12-Relais wurde nicht gegeben. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
-      "commissioning_asp_not_supported": "Eine NodOn-Steckdose ASP-2-1-x0 wird über „Modul über seine UTE-Anfrage zuordnen“ verknüpft, nicht über diesen Relais-Assistenten. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
+      "commissioning_asp_not_supported": "Eine NodOn-Steckdose ASP-2-1-x0 wird über „Ubiwizz-Modul oder NodOn-Zwischenstecker zuordnen“ verknüpft, nicht über diesen Relais-Assistenten. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
       "delete_cancelled": "Entfernen abgebrochen.",
       "learn_in_progress": "Ein Einlernfenster ist bereits aktiv.",
       "device_form_missing": "Die Geräteformular-Sitzung ist abgelaufen; beginnen Sie erneut.",
@@ -450,7 +499,7 @@
           },
           "data_description": {
             "catalog_product": "Es werden nur Produkte mit einem nutzbaren Decoder für den Typ dieser Zeile aufgeführt. Lassen Sie Benutzerdefiniert stehen, um das EEP selbst einzugeben, oder lassen Sie das EEP leer, um nur umzubenennen.",
-            "enable_metering": "Wird angeboten, wenn das deklarierte D2-01-Profil des Geräts Energie oder Leistung auf Abfrage meldet (zum Beispiel die NodOn ASP-2-1-01) und es diese Sensoren noch nicht hat. Fügt diesem Gerät eine Leistungs-/Energiesensor-Zeile hinzu; der vorhandene Schalter behält Entität, Unique-ID und Namen. Messwerte kommen, wenn die Schaltfläche „Status aktualisieren“ gedrückt wird, und mit der periodischen Abfrage unter Konfigurieren → D2-01-Aktoren: Die Steckdose sendet sie nie von sich aus."
+            "enable_metering": "Wird angeboten, wenn das deklarierte D2-01-Profil des Geräts Energie oder Leistung auf Abfrage meldet (zum Beispiel die NodOn ASP-2-1-01) und es diese Sensoren noch nicht hat. Fügt diesem Gerät eine Leistungs-/Energiesensor-Zeile hinzu; der vorhandene Schalter behält Entität, Unique-ID und Namen. Messwerte kommen, wenn die Schaltfläche „Status aktualisieren“ gedrückt wird, und mit der periodischen Abfrage unter Konfigurieren → Einstellungen → D2-01-Aktoren: Die Steckdose sendet sie nie von sich aus."
           }
         }
       },
@@ -836,7 +885,7 @@
       "message": "Der EnOcean-Dongle ist nicht geladen, daher kann kein Einlernfenster geöffnet werden. Richten Sie die Integration zuerst ein oder laden Sie sie neu."
     },
     "simulation_disabled": {
-      "message": "Simulierte Telegramme sind deaktiviert. Aktivieren Sie zuerst Konfigurieren → Simulierte Telegramme. Diese Aktion ist Administratoren vorbehalten und sendet niemals Funk."
+      "message": "Simulierte Telegramme sind deaktiviert. Aktivieren Sie zuerst Konfigurieren → Einstellungen → Simulierte Telegramme. Diese Aktion ist Administratoren vorbehalten und sendet niemals Funk."
     },
     "repeater_write_rejected": {
       "message": "Der Dongle hat die Repeater-Einstellung abgelehnt; sie ist unverändert. Prüfen Sie, ob der Dongle verbunden ist und seine Firmware CO_WR_REPEATER unterstützt."
@@ -859,7 +908,7 @@
     },
     "silent_device": {
       "title": "{name} ist verstummt",
-      "description": "Von {name} wurde seit {minutes} Minuten kein Telegramm empfangen, daher sind seine Entitäten nicht verfügbar. Prüfen Sie Batterie oder Energiegewinnung, Montage und Funkreichweite (der Diagnosesensor Signalstärke hilft). Dieses Problem erledigt sich von selbst, wenn das nächste Telegramm eintrifft. Passen Sie den Timeout unter Konfigurieren → Verfügbarkeit und stumme Geräte an oder deaktivieren Sie ihn."
+      "description": "Von {name} wurde seit {minutes} Minuten kein Telegramm empfangen, daher sind seine Entitäten nicht verfügbar. Prüfen Sie Batterie oder Energiegewinnung, Montage und Funkreichweite (der Diagnosesensor Signalstärke hilft). Dieses Problem erledigt sich von selbst, wenn das nächste Telegramm eintrifft. Passen Sie den Timeout unter Konfigurieren → Einstellungen → Verfügbarkeit und stumme Geräte an oder deaktivieren Sie ihn."
     },
     "valve_failure": {
       "title": "{name} meldet einen Ventilfehler",
@@ -875,7 +924,7 @@
     },
     "smoke_profile_missing": {
       "title": "Für {name} muss das Rauchmelder-Profil deklariert werden",
-      "description": "{name} ist als Rauch-Binärsensor ohne deklariertes EnOcean-Profil eingerichtet und sendet Telegramme des Rauchmelder-Profils {eep}, die der generische Taster-Decoder nicht auswerten kann: Die Entität meldet möglicherweise nie einen Alarm. Öffnen Sie Konfigurieren → Profil eines vorhandenen Geräts deklarieren, wählen Sie dieses Gerät und geben Sie {eep} ein. Die Entität behält ihre Identität und ihren Verlauf und erhält eine Entität 'Batterie schwach'. Diese Meldung verschwindet von selbst, sobald das Profil deklariert oder das Gerät entfernt wurde."
+      "description": "{name} ist als Rauch-Binärsensor ohne deklariertes EnOcean-Profil eingerichtet und sendet Telegramme des Rauchmelder-Profils {eep}, die der generische Taster-Decoder nicht auswerten kann: Die Entität meldet möglicherweise nie einen Alarm. Öffnen Sie Konfigurieren → Gerät reparieren oder prüfen → Profil eines Geräts angeben, das keine Werte anzeigt, wählen Sie dieses Gerät und geben Sie {eep} ein. Die Entität behält ihre Identität und ihren Verlauf und erhält eine Entität 'Batterie schwach'. Diese Meldung verschwindet von selbst, sobald das Profil deklariert oder das Gerät entfernt wurde."
     }
   }
 }

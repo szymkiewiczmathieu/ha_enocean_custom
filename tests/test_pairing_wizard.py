@@ -868,9 +868,14 @@ class PairingWizardTests(unittest.IsolatedAsyncioTestCase):
                 / "custom_components/enocean_custom/strings.json"
             ).read_text()
         )
-        menu = data["options"]["step"]["init"]["menu_options"]
-        self.assertIn("no automatic UTE", menu["pair_actuator"])
-        self.assertIn("no automatic UTE", menu["commission_existing"])
+        # 2.20.0 groups the Configure menu: both actions are listed under
+        # "Add a device", and the disclosure is the line shown under each
+        # label instead of a parenthesis inside the label.
+        step = data["options"]["step"]["add_device"]
+        for action in ("pair_actuator", "commission_existing"):
+            self.assertIn(action, step["menu_options"])
+            self.assertIn("No automatic UTE", step["menu_option_descriptions"][action])
+            self.assertNotIn("UTE", step["menu_options"][action])
 
         ui_row = {
             "id": [0x11, 0x22, 0x33, 0x44],
