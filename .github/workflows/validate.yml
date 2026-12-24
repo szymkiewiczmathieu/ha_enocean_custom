@@ -101,7 +101,8 @@ jobs:
             pytest-freezer==0.4.9 \
             syrupy==6.1.1 \
             aiousbwatcher \
-            serialx
+            serialx \
+            habluetooth==9.0.0
           python -m pip check
       # Deliberately partial (M9): this suite covers config/options flow and
       # diagnostics through the real Home Assistant flow manager and
