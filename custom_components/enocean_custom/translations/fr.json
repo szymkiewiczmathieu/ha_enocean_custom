@@ -4,23 +4,23 @@
     "flow_title": "{name}",
     "step": {
       "detect": {
-        "title": "Choisir un dongle USB EnOcean",
-        "description": "Sélectionnez votre dongle USB EnOcean.",
+        "title": "Choisissez votre dongle EnOcean",
+        "description": "Home Assistant a trouvé ce qui figure ci-dessous. Sélectionnez votre dongle USB EnOcean, ou choisissez Chemin personnalisé pour le saisir vous-même, par exemple pour un dongle partagé sur le réseau.",
         "data": {
-          "device": "Chemin du dongle USB"
+          "device": "Dongle EnOcean"
         },
         "data_description": {
-          "device": "Chemin d'accès à votre dongle USB EnOcean, ou une URL socket://hôte:port / rfc2217://hôte:port pour un dongle partagé sur le réseau (ser2net, ESPHome stream_server, esp-ha-usb-gateway)."
+          "device": "Préférez l'entrée qui commence par /dev/serial/by-id/ : elle reste la même si le dongle change de port USB."
         }
       },
       "manual": {
-        "title": "Indiquer le chemin d'un dongle USB EnOcean",
-        "description": "Saisissez le chemin d'accès à votre dongle USB EnOcean.",
+        "title": "Où se trouve votre dongle EnOcean ?",
+        "description": "Saisissez le chemin de votre dongle USB EnOcean, le plus souvent /dev/serial/by-id/usb-EnOcean…\n\nSi Home Assistant ne vous a pas proposé de liste, c'est qu'il n'a trouvé aucun dongle de lui-même : vérifiez qu'il est branché et, dans une machine virtuelle ou un conteneur, que le périphérique USB est bien transmis à Home Assistant.",
         "data": {
-          "device": "Chemin du dongle USB"
+          "device": "Chemin du dongle"
         },
         "data_description": {
-          "device": "Chemin d'accès à votre dongle USB EnOcean, ou une URL socket://hôte:port / rfc2217://hôte:port pour un dongle partagé sur le réseau (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Les chemins locaux et les liaisons réseau se reconnectent automatiquement après une coupure, avec des délais croissants de 2 à 60 secondes et sans limite d'essais. Un chemin stable /dev/serial/by-id est recommandé pour l'USB."
+          "device": "Un chemin local, ou une URL socket://hôte:port / rfc2217://hôte:port pour un dongle partagé sur le réseau (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Un chemin stable /dev/serial/by-id est recommandé pour l'USB. Les chemins locaux et les liaisons réseau se reconnectent automatiquement après une coupure, avec des délais croissants de 2 à 60 secondes et sans limite d'essais."
         }
       },
       "reconfigure": {
@@ -38,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_dongle_path": "Aucun dongle valide trouvé pour ce chemin"
+      "invalid_dongle_path": "Home Assistant n'a pas pu ouvrir ce chemin. Vérifiez que le dongle est branché et que le chemin est exact (préférez celui qui commence par /dev/serial/by-id/). Dans une machine virtuelle ou un conteneur, le périphérique USB doit être transmis à Home Assistant. Pour un dongle réseau, vérifiez l'hôte et le port."
     },
     "abort": {
       "invalid_dongle_path": "Chemin de dongle invalide",
@@ -193,6 +193,9 @@
           "simulation": "Autoriser l'action de simulation pour vos essais. Désactivé par défaut ; n'émet jamais de radio."
         }
       },
+      "learn": {
+        "title": "À l'écoute de votre appareil"
+      },
       "learn_timeout": {
         "title": "Aucun nouvel appareil entendu",
         "description": "Home Assistant a écouté pendant {timeout} secondes. Le dongle a reçu {packets} message(s) radio, mais aucun ne venait d'un appareil qu'il ne connaît pas encore. Rien n'a été modifié, rien n'a été émis par radio.\n\nCes messages venaient d'appareils déclarés en YAML, ou étaient incomplets. Actionnez encore une fois l'appareil à ajouter, plus près du dongle.\n\nUn relais, un variateur ou une prise n'émet pas quand on appuie dessus : il faut l'appairer. Choisissez une autre méthode.",
@@ -222,25 +225,25 @@
       },
       "declare_profile": {
         "title": "Déclarer un profil",
-        "description": "Choisissez un équipement dont le profil est encore inconnu ou seulement déclaré manuellement. Un profil déclaré est une assertion de l'opérateur, jamais une preuve matérielle. Exemple : un détecteur de fumée ajouté comme simple capteur binaire « fumée » devient un détecteur F6-05-02 avec alarme et pile faible, tout en conservant son entité existante.",
+        "description": "Choisissez un appareil dont le profil est encore inconnu ou seulement déclaré manuellement. Un profil déclaré est une assertion de l'opérateur, jamais une preuve matérielle. Exemple : un détecteur de fumée ajouté comme simple capteur binaire « fumée » devient un détecteur F6-05-02 avec alarme et pile faible, tout en conservant son entité existante.",
         "data": {
-          "device": "Équipement"
+          "device": "Appareil"
         }
       },
       "declare_profile_eep": {
         "title": "Profil de {name}",
-        "description": "Équipement {name} ({platform}, {captured_id}). Choisissez un produit du catalogue pour remplir son EEP automatiquement, ou laissez Personnalisé et saisissez l'EEP exactement comme le fabricant l'indique, par exemple F6-05-02 pour un détecteur de fumée ou F6-10-00 pour une poignée de fenêtre. Un choix du catalogue est enregistré exactement comme un EEP saisi : une affirmation de l'opérateur, jamais une preuve matérielle. L'entité existante conserve son identité ; les entités compagnes sont ajoutées au rechargement de l'intégration.",
+        "description": "Appareil {name} ({platform}, {captured_id}). Choisissez un produit du catalogue pour remplir son EEP automatiquement, ou laissez Personnalisé et saisissez l'EEP exactement comme le fabricant l'indique, par exemple F6-05-02 pour un détecteur de fumée ou F6-10-00 pour une poignée de fenêtre. Un choix du catalogue est enregistré exactement comme un EEP saisi : une affirmation de l'opérateur, jamais une preuve matérielle. L'entité existante conserve son identité ; les entités compagnes sont ajoutées au rechargement de l'intégration.",
         "data": {
           "catalog_product": "Produit (optionnel)",
           "manual_eep": "Profil EEP"
         },
         "data_description": {
-          "catalog_product": "Seuls les produits ayant un décodeur utilisable pour ce type d'équipement sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même."
+          "catalog_product": "Seuls les produits ayant un décodeur utilisable pour ce type d'appareil sont listés. Laissez sur Personnalisé pour saisir l'EEP vous-même."
         }
       },
       "settings": {
-        "title": "Disponibilité et équipements silencieux",
-        "description": "Facultatif. Une fois activé, un équipement qui n'a rien émis pendant la durée configurée devient indisponible ; les détecteurs de fumée, contacts et poignées ouvrent aussi une Réparation. Les interrupteurs, relais et régulateurs de chauffage n'expirent jamais. Mettez une catégorie à 0 minute pour ne jamais l'expirer. Les détecteurs de fumée et les poignées sont à 0 par défaut car beaucoup de modèles n'émettent que sur événement : activez-les uniquement avec un intervalle que vous avez mesuré.",
+        "title": "Disponibilité et appareils silencieux",
+        "description": "Facultatif. Une fois activé, un appareil qui n'a rien émis pendant la durée configurée devient indisponible ; les détecteurs de fumée, contacts et poignées ouvrent aussi une Réparation. Les interrupteurs, relais et régulateurs de chauffage n'expirent jamais. Mettez une catégorie à 0 minute pour ne jamais l'expirer. Les détecteurs de fumée et les poignées sont à 0 par défaut car beaucoup de modèles n'émettent que sur événement : activez-les uniquement avec un intervalle que vous avez mesuré.",
         "data": {
           "enabled": "Activer la détection de silence",
           "sensor_minutes": "Capteurs (mesures A5, rapports de puissance D2)",
@@ -297,17 +300,20 @@
         "title": "Mettre le module en mode appairage",
         "description": "Guide d'association locale UBID1507C : le canal logiciel {software_channel} correspond à la sortie {hardware_channel}. Le manuel officiel indique d'appuyer brièvement trois fois sur PRESS ; pour la sortie 2, effectuez un appui bref supplémentaire pour la sélectionner, puis actionnez l'émetteur compatible. C'est une procédure manuelle physique, pas une séquence radio générée. Continuez pour démarrer la fenêtre de commissioning D2 dirigé de {timeout} secondes."
       },
+      "pair_actuator_progress": {
+        "title": "Appairage en cours"
+      },
       "pair_relay_success": {
         "title": "Contrôle D2 dirigé confirmé",
         "description": "Une commande D2 ON dirigée a été mise en file, acceptée par ESP3 (OK), puis suivie d'un retour ON correspondant de cet actionneur et de ce canal exacts. La persistance du commissioning d'un actionneur réinitialisé en usine reste non prouvée tant que le jalon matériel de publication n'est pas validé."
       },
       "pair_dimmer_success": {
         "title": "Teach-in envoyé",
-        "description": "Le teach-in a été envoyé {attempts} fois. Aucune confirmation radio n'est disponible en A5-38-08 ; vérifie physiquement que le variateur répond."
+        "description": "Le teach-in a été envoyé {attempts} fois. Aucune confirmation radio n'est disponible en A5-38-08 ; vérifiez physiquement que le variateur répond."
       },
       "pair_actuator_failure": {
         "title": "Délai d'appairage expiré",
-        "description": "Le commissioning n'a pas été prouvé. Réessayer ne modifie rien. Pour un nouvel équipement, Garder peut enregistrer l'interrupteur default sans prétendre au commissioning ; Annuler l'abandonne. Pour un équipement existant, Garder ou Annuler laisse sa ligne intacte et ne la supprime jamais.",
+        "description": "Le commissioning n'a pas été prouvé. Réessayer ne modifie rien. Pour un nouvel appareil, Garder peut enregistrer l'interrupteur default sans prétendre au commissioning ; Annuler l'abandonne. Pour un appareil existant, Garder ou Annuler laisse sa ligne intacte et ne la supprime jamais.",
         "data": {
           "failure_action": "Action suivante"
         }
@@ -334,7 +340,7 @@
         }
       },
       "device_details": {
-        "title": "Détails de l'équipement",
+        "title": "Détails de l'appareil",
         "description": "Dernière étape pour **{name}** ({captured_id}). Les valeurs déjà remplies conviennent à la plupart des appareils. L'enregistrement configure seulement Home Assistant : aucun télégramme d'appairage n'est émis.",
         "data": {
           "device_class": "Classe d'appareil",
@@ -343,7 +349,7 @@
           "switch_type": "Type d'interrupteur",
           "sender_id": "ID d'émission",
           "id_switch": "ID d'émission de l'interrupteur",
-          "device_type": "Type d'équipement",
+          "device_type": "Type d'appareil",
           "sensor_entity_id": "Entité du capteur de température",
           "temperature_frost_protection": "Température de protection antigel",
           "sensor_target_temperature_range": "Plage de température cible du capteur",
@@ -365,20 +371,21 @@
         }
       },
       "import_yaml": {
-        "title": "Importer les équipements YAML",
-        "description": "Prêts à importer : {binary_sensors} capteurs binaires et {switches} switches. {non_importable} équipements utilisent des plateformes YAML non importables et resteront en YAML ; {invalid} lignes invalides ou partielles seront ignorées.\n\nNe retirez pas le YAML avant l'import. Après l'import, retirez les blocs YAML importés, redémarrez Home Assistant, puis vérifiez les entités. Les entity_id et automatisations sont conservés.",
+        "title": "Importer les appareils YAML",
+        "description": "Prêts à importer : {binary_sensors} capteurs binaires et {switches} switches. {non_importable} appareils utilisent des plateformes YAML non importables et resteront en YAML ; {invalid} lignes invalides ou partielles seront ignorées.\n\nNe retirez pas le YAML avant l'import. Après l'import, retirez les blocs YAML importés, redémarrez Home Assistant, puis vérifiez les entités. Les entity_id et automatisations sont conservés.",
         "data": {
           "confirm": "Je comprends et je confirme l'import"
         }
       },
       "import_yaml_success": {
-        "title": "Équipements YAML importés",
+        "title": "Appareils YAML importés",
         "description": "Importés : {imported}. Doublons ignorés : {skipped}.\n\nRetirez maintenant les blocs YAML importés, redémarrez Home Assistant, puis vérifiez les entités et automatisations."
       },
       "manage": {
-        "title": "Gérer les équipements de l'interface",
+        "title": "Retirer un appareil",
+        "description": "Choisissez l'appareil à retirer ; une confirmation vous sera demandée. Seul Home Assistant change : l'appareil lui-même n'est pas réinitialisé.",
         "data": {
-          "device": "Équipement à supprimer"
+          "device": "Appareil à retirer"
         }
       },
       "commission_existing": {
@@ -432,6 +439,12 @@
           "ute_ready": "Je comprends l’inversion d’association et consens à une seule reprise sur ce switch"
         }
       },
+      "ute_discover_progress": {
+        "title": "En attente de la requête du module"
+      },
+      "ute_discover_verify": {
+        "title": "Vérification de la réponse du module"
+      },
       "radio_probe": {
         "title": "Test radio passif d'un module",
         "description": "Saisissez l'EURID exact. Ce test écoute un télégramme complet de ce module, mais n'émet jamais de radio, ne crée aucun appareil et ne modifie pas la configuration.",
@@ -446,6 +459,9 @@
           "ute_ready": "Le récepteur passif est armé ; je fais maintenant l'action locale"
         }
       },
+      "radio_probe_progress": {
+        "title": "À l'écoute du module"
+      },
       "ubiwizz_repeater": {
         "title": "Diagnostic répéteur Ubiwizz",
         "description": "Limite de diagnostic uniquement. Choisissez le profil indiqué dans la documentation du module et le niveau à évaluer. Cela n'identifie pas un modèle Ubiwizz, n'observe pas son état répéteur, ne modifie pas sa configuration et n'émet pas de radio.",
@@ -459,16 +475,16 @@
         "description": "Profil demandé : {eep} ; niveau demandé : {level}. Ce diagnostic reste silencieux en radio et ne peut pas lire l'état actuel du module. Aucun paquet n'a été émis et aucune option ou entité n'a été modifiée. Pour écrire explicitement la commande MSC documentée, utilisez l'action enocean_custom.ubiwizz_set_repeater sur un switch Ubiwizz identifié, puis vérifiez les sauts de répéteur et le RSSI ; ESP3 OK ne prouve pas l'activation."
       },
       "delete_confirm": {
-        "title": "Supprimer l'équipement ?",
-        "description": "Supprimer {name} ({platform}, {captured_id}) ? Cela supprime aussi son entrée dans le registre des entités.",
+        "title": "Retirer cet appareil ?",
+        "description": "Retirer **{name}** ({platform}, {captured_id}) ? Ses entités disparaissent de Home Assistant, et les automatisations qui les utilisent cesseront de fonctionner. L'appareil lui-même n'est pas réinitialisé.",
         "data": {
-          "confirm": "Confirmer la suppression"
+          "confirm": "Oui, retirer cet appareil"
         }
       }
     },
     "progress": {
       "waiting_for_device": "Actionnez l'appareil maintenant : appuyez sur un de ses boutons, ouvrez puis refermez la fenêtre pour un contact, ou appuyez sur le petit bouton d'apprentissage d'un capteur. Home Assistant écoute pendant 60 secondes et continue tout seul dès qu'il entend un appareil qu'il ne connaît pas encore. Rien n'est émis par radio.\n\nSi d'autres installations EnOcean émettent à proximité, le premier appareil inconnu entendu peut être l'un des leurs : l'écran suivant indique la force de son signal pour vous permettre de trancher.",
-      "pairing_actuator": "Appairage en cours pendant au plus {timeout} secondes. Les commandes sont répétées ; garde le module en mode appairage.",
+      "pairing_actuator": "Appairage en cours pendant au plus {timeout} secondes. Les commandes sont répétées ; gardez le module en mode appairage.",
       "waiting_for_ute_request": "Attente jusqu’à {timeout} secondes de la requête UTE du module exact. Home Assistant répondra uniquement à une requête correspondante, dans le délai protocolaire.",
       "verifying_ute_association": "La réponse UTE a été acceptée. Vérification de la sortie choisie par requêtes d’état D2 en lecture seule pendant environ {timeout} secondes au maximum ; le module peut rester muet jusqu’à sa sortie du mode association. Rien n’est enregistré sans sa réponse.",
       "waiting_for_radio_probe": "Attente d'un télégramme complet du module sélectionné pendant {timeout} secondes au maximum. Ce diagnostic n'envoie aucune commande radio."
@@ -479,7 +495,7 @@
       "invalid_channel": "Le canal doit être un entier exact entre 0 et 31.",
       "invalid_sender_id": "L'ID émetteur doit être 4 octets hex, ex. 05:9F:89:34.",
       "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
-      "invalid_qr_code": "La valeur n'est ni un QR de commissioning EnOcean Alliance pris en charge, ni un ID au format AA:BB:CC:DD.",
+      "invalid_qr_code": "Ce n'est pas un ID EnOcean. Saisissez huit caractères en quatre paires, par exemple 05:8F:22:33 (chiffres et lettres de A à F), ou collez le texte complet du code QR EnOcean de l'étiquette. Un ID plus long (48 bits) n'est pas pris en charge.",
       "invalid_ute_target": "Saisissez l'EURID exact à quatre octets au format AA:BB:CC:DD ou une étiquette de commissioning prise en charge.",
       "ute_not_ready": "Confirmez que vous lancerez la séquence PRESS locale une fois l’écoute armée.",
       "invalid_exact_integer": "La valeur doit être un entier exact dans les limites affichées.",
@@ -487,17 +503,17 @@
       "invalid_temperature_range": "La température minimale doit être inférieure à la température maximale.",
       "invalid_raw_range": "Le début et la fin de la plage brute doivent être différents.",
       "invalid_command_frequency": "La fréquence des commandes doit être une durée positive valide d'au moins une seconde.",
-      "invalid_device_details": "Les détails de l'équipement sont invalides.",
+      "invalid_device_details": "Les détails de l'appareil sont invalides.",
       "invalid_eep": "L'EEP manuel doit respecter le format hexadécimal exact XX-XX-XX, ex. A5-12-01.",
-      "profile_changes_identity": "Ce profil transformerait l'entité existante en une autre classe d'entité. Supprimez l'équipement et ajoutez-le de nouveau avec ce profil.",
+      "profile_changes_identity": "Ce profil transformerait l'entité existante en une autre classe d'entité. Supprimez l'appareil et ajoutez-le de nouveau avec ce profil.",
       "eep_unsupported": "La classe d'appareil eep exige un profil couvert par le décodeur générique : choisissez-en un dans la liste, ou laissez un teach-in 4BS le déclarer.",
       "commissioning_identity_mismatch": "L'ID scanné ou saisi ne correspond pas exactement au relais sélectionné dans l'interface. Aucune radio n'a été émise.",
       "commissioning_identity_conflict": "L'identité scannée contredit une preuve radio ou produit existante. Aucune radio n'a été émise.",
       "invalid_ubiwizz_repeater": "Choisissez exactement D2-01-01 ou D2-01-12 et le niveau répéteur 1 ou 2."
     },
     "abort": {
-      "no_ui_devices": "Aucun équipement géré depuis l'interface à supprimer.",
-      "no_undeclared_devices": "Tous les équipements de l'interface déclarent déjà un profil.",
+      "no_ui_devices": "Il n'y a rien à retirer : aucun appareil n'a encore été ajouté depuis l'interface. Un appareil déclaré en YAML se retire dans configuration.yaml.",
+      "no_undeclared_devices": "Rien à régler ici : tous les appareils ajoutés depuis l'interface ont déjà un profil. Si l'un d'eux n'affiche toujours aucune valeur, vérifiez dans le panneau EnOcean que le dongle l'entend.",
       "no_commissionable_devices": "Aucun relais default géré par l'interface sur le canal 0 ou 1, sans preuve radio/produit contradictoire, n'est disponible pour l'identification du commissioning assisté.",
       "commissioning_device_disappeared": "L'interrupteur sélectionné a été supprimé pendant le commissioning ; il n'a pas été recréé.",
       "commissioning_relay_unconfirmed": "La confirmation physique D2-01-12 requise pour le relais n'a pas été donnée. Aucune radio n'a été émise et les options sont restées inchangées.",
@@ -505,25 +521,25 @@
       "delete_cancelled": "Suppression annulée.",
       "learn_in_progress": "Home Assistant écoute déjà un appareil : une autre fenêtre EnOcean est ouverte (peut-être dans un autre onglet), ou l'action enocean_custom.learn est en cours. L'écoute s'arrête d'elle-même en quelques minutes au plus. Fermez l'autre fenêtre ou patientez, puis recommencez.",
       "device_form_missing": "La session du formulaire a expiré ; recommencez.",
-      "yaml_managed": "Cet ID EnOcean est aussi configuré en YAML. Supprimez la configuration YAML avant de supprimer son équipement de l'interface.",
-      "no_yaml_devices_to_import": "Aucun équipement YAML ne reste à importer.",
-      "yaml_import_cancelled": "Import YAML annulé. Aucun équipement n'a été modifié.",
-      "ubiwizz_repeater_request_missing": "La session de diagnostic du répéteur a expiré ; recommence.",
+      "yaml_managed": "Cet ID EnOcean est aussi configuré en YAML. Supprimez la configuration YAML avant de supprimer son appareil de l'interface.",
+      "no_yaml_devices_to_import": "Aucun appareil YAML ne reste à importer.",
+      "yaml_import_cancelled": "Import YAML annulé. Aucun appareil n'a été modifié.",
+      "ubiwizz_repeater_request_missing": "La session de diagnostic du répéteur a expiré ; recommencez.",
       "radio_probe_not_ready": "Le test radio passif n'a pas été initialisé.",
       "radio_probe_no_target_packet": "Aucun télégramme radio complet de ce module n'a atteint Home Assistant avant l'expiration du test. Aucune radio n'a été émise et la configuration est inchangée.",
       "radio_probe_target_ute": "Un télégramme UTE complet de ce module a atteint Home Assistant. Aucune réponse n'a été envoyée et la configuration est inchangée.",
       "radio_probe_target_other": "Un télégramme complet non UTE de ce module a atteint Home Assistant. Aucune réponse n'a été envoyée et la configuration est inchangée.",
       "ute_discovery_not_ready": "L’écoute doit être armée avant la séquence PRESS locale.",
-      "ute_discovery_write_unconfirmed": "La réponse UTE a été mise en file, mais son écriture physique USB300 n’a pas été confirmée. Aucun équipement n’a été enregistré.",
-      "ute_discovery_timeout": "La réponse UTE a été écrite vers le dongle, mais aucun résultat de transport ESP3 n’est arrivé dans le délai imparti. Aucun équipement n’a été enregistré.",
-      "ute_discovery_queue_rejected": "La réponse UTE n’a pas été acceptée dans la file du dongle. Aucun équipement n’a été enregistré.",
-      "ute_discovery_base_id_unavailable": "Le Base ID du dongle est indisponible ; la requête correspondante n’a pas reçu de réponse et aucun équipement n’a été enregistré.",
-      "ute_discovery_transport_rejected": "La requête UTE correspondante a été reçue et une réponse a été écrite, mais ESP3 a rejeté le transport. Aucun équipement n’a été enregistré.",
+      "ute_discovery_write_unconfirmed": "La réponse UTE a été mise en file, mais son écriture physique USB300 n’a pas été confirmée. Aucun appareil n’a été enregistré.",
+      "ute_discovery_timeout": "La réponse UTE a été écrite vers le dongle, mais aucun résultat de transport ESP3 n’est arrivé dans le délai imparti. Aucun appareil n’a été enregistré.",
+      "ute_discovery_queue_rejected": "La réponse UTE n’a pas été acceptée dans la file du dongle. Aucun appareil n’a été enregistré.",
+      "ute_discovery_base_id_unavailable": "Le Base ID du dongle est indisponible ; la requête correspondante n’a pas reçu de réponse et aucun appareil n’a été enregistré.",
+      "ute_discovery_transport_rejected": "La requête UTE correspondante a été reçue et une réponse a été écrite, mais ESP3 a rejeté le transport. Aucun appareil n’a été enregistré.",
       "ute_discovery_unconfirmed": "La réponse UTE a été acceptée, mais le module n’a pas répondu aux vérifications d’état D2 bornées sur la sortie choisie. Rien n’a été écrit et toute ligne existante est inchangée. Le module a peut-être basculé hors association ou était encore en mode association local. Vérifiez son état physique, puis ne relancez qu’une fois avec un cycle armé et une séquence PRESS ; ne répétez pas la séquence en boucle.",
-      "ute_discovery_collision": "Cette identité de sortie et ce canal existent déjà. Aucun équipement n'a été enregistré.",
-      "ute_discovery_failed": "L’association UTE n’a pas pu être terminée en sécurité. Aucun équipement n’a été enregistré.",
-      "ute_discovery_no_request": "Aucune requête UTE correspondante n’a été reçue avant la fin de la fenêtre d’écoute. Aucune réponse radio et aucun équipement n’ont été enregistrés.",
-      "ute_discovery_deadline_missed": "Une requête UTE correspondante est arrivée après le délai de réponse. Elle n’a volontairement pas reçu de réponse et aucun équipement n’a été enregistré."
+      "ute_discovery_collision": "Cette identité de sortie et ce canal existent déjà. Aucun appareil n'a été enregistré.",
+      "ute_discovery_failed": "L’association UTE n’a pas pu être terminée en sécurité. Aucun appareil n’a été enregistré.",
+      "ute_discovery_no_request": "Aucune requête UTE correspondante n’a été reçue avant la fin de la fenêtre d’écoute. Aucune réponse radio et aucun appareil n’ont été enregistrés.",
+      "ute_discovery_deadline_missed": "Une requête UTE correspondante est arrivée après le délai de réponse. Elle n’a volontairement pas reçu de réponse et aucun appareil n’a été enregistré."
     }
   },
   "config_subentries": {
@@ -560,7 +576,7 @@
             "switch_type": "Type d'interrupteur",
             "sender_id": "ID d'émission",
             "id_switch": "ID d'émission de l'interrupteur",
-            "device_type": "Type d'équipement",
+            "device_type": "Type d'appareil",
             "sensor_entity_id": "Entité du capteur de température",
             "temperature_frost_protection": "Température de protection antigel",
             "sensor_target_temperature_range": "Plage de température cible du capteur",
@@ -598,9 +614,9 @@
         }
       },
       "error": {
-        "invalid_qr_code": "La valeur n'est ni un QR de commissioning EnOcean Alliance pris en charge, ni un ID au format AA:BB:CC:DD.",
+        "invalid_qr_code": "Ce n'est pas un ID EnOcean. Saisissez huit caractères en quatre paires, par exemple 05:8F:22:33 (chiffres et lettres de A à F), ou collez le texte complet du code QR EnOcean de l'étiquette. Un ID plus long (48 bits) n'est pas pris en charge.",
         "name_required": "Saisissez un nom pour l'appareil.",
-        "invalid_device_details": "Les détails de l'équipement sont invalides.",
+        "invalid_device_details": "Les détails de l'appareil sont invalides.",
         "invalid_eep": "L'EEP manuel doit respecter le format hexadécimal exact XX-XX-XX, ex. A5-12-01.",
         "invalid_channel": "Le canal doit être un entier exact entre 0 et 31.",
         "invalid_channel_rps": "Un interrupteur RPS n'accepte que le canal 0 ou 1.",
@@ -613,7 +629,7 @@
         "invalid_command_frequency": "La fréquence des commandes doit être une durée positive valide d'au moins une seconde.",
         "eep_unsupported": "La classe d'appareil eep exige un profil couvert par le décodeur générique : choisissez-en un dans la liste, ou laissez un teach-in 4BS le déclarer.",
         "unique_id_exists": "Une entité que cet ajout créerait existe déjà : cet appareil est déjà configuré avec ce type et ce canal. Rien n'a été modifié. Ouvrez l'appareil existant pour le renommer ou le reconfigurer, ou choisissez un autre canal pour ajouter une seconde sortie.",
-        "profile_changes_identity": "Ce profil transformerait l'entité existante en une autre classe d'entité. Supprimez l'équipement et ajoutez-le de nouveau avec ce profil."
+        "profile_changes_identity": "Ce profil transformerait l'entité existante en une autre classe d'entité. Supprimez l'appareil et ajoutez-le de nouveau avec ce profil."
       },
       "abort": {
         "already_configured": "Cet identifiant EnOcean est déjà configuré comme appareil. Ouvrez cet appareil pour le reconfigurer, ou utilisez Configurer pour lui ajouter un autre canal.",
@@ -997,8 +1013,8 @@
       "description": "L'ancienne entité d'énergie de ce compteur A5-12-01 indique des valeurs 1000 fois trop faibles et son historique n'est pas réécrit. Dans Paramètres → Tableaux de bord → Énergie, sélectionnez la nouvelle entité « Énergie (A5-12-01, corrigée) » en kWh. Conservez l'ancienne entité pour l'historique et les modèles existants ; son gel est prévu en 2.16. Cette notice ne peut pas être corrigée automatiquement."
     },
     "serial_communicator_stopped": {
-      "title": "Le worker série EnOcean s'est arrêté",
-      "description": "Le worker série pour {device} ne fonctionne plus : {reason}. Les entités EnOcean sont indisponibles et les commandes sortantes sont rejetées afin d'éviter qu'un second processus n'entre en concurrence pour le port. Vérifiez la connexion USB et les journaux, puis rechargez l'intégration ou redémarrez Home Assistant une fois."
+      "title": "Le dongle EnOcean ne répond plus",
+      "description": "Home Assistant a perdu la liaison avec le dongle ({device}) : {reason}.\n\nTant qu'elle n'est pas rétablie, les appareils EnOcean sont affichés indisponibles et les commandes sont refusées. Vérifiez que le dongle est branché ; Home Assistant se reconnecte de lui-même dès que le port répond de nouveau. Si rien ne change, rechargez l'intégration ou redémarrez Home Assistant une fois.\n\nDétail technique : le processus série est arrêté ; les commandes sont refusées pour qu'aucun second processus n'entre en concurrence pour le port."
     },
     "silent_device": {
       "title": "{name} est devenu silencieux",
@@ -1018,7 +1034,7 @@
     },
     "smoke_profile_missing": {
       "title": "Le profil de détecteur de fumée de {name} doit être déclaré",
-      "description": "{name} est configuré comme capteur binaire de fumée sans profil EnOcean déclaré, et il émet des télégrammes du profil détecteur de fumée {eep} que le décodeur générique de bouton ne sait pas interpréter : l'entité peut ne jamais signaler d'alarme. Ouvrez Configurer → Réparer ou vérifier un appareil → Indiquer le profil d'un appareil qui n'affiche pas ses valeurs, sélectionnez cet équipement et saisissez {eep}. L'entité conserve son identité et son historique et reçoit une entité « Pile faible ». Cette réparation se ferme d'elle-même une fois le profil déclaré ou l'équipement supprimé."
+      "description": "{name} est configuré comme capteur binaire de fumée sans profil EnOcean déclaré, et il émet des télégrammes du profil détecteur de fumée {eep} que le décodeur générique de bouton ne sait pas interpréter : l'entité peut ne jamais signaler d'alarme. Ouvrez Configurer → Réparer ou vérifier un appareil → Indiquer le profil d'un appareil qui n'affiche pas ses valeurs, sélectionnez cet appareil et saisissez {eep}. L'entité conserve son identité et son historique et reçoit une entité « Pile faible ». Cette réparation se ferme d'elle-même une fois le profil déclaré ou l'appareil supprimé."
     }
   }
 }

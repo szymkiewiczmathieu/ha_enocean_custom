@@ -4,23 +4,23 @@
     "flow_title": "{name}",
     "step": {
       "detect": {
-        "title": "Kies een EnOcean-USB-dongle",
-        "description": "Selecteer uw EnOcean-USB-dongle.",
+        "title": "Kies uw EnOcean-dongle",
+        "description": "Home Assistant heeft het onderstaande gevonden. Selecteer uw EnOcean-USB-dongle, of kies Aangepast pad om het pad zelf te typen, bijvoorbeeld voor een dongle die via het netwerk wordt gedeeld.",
         "data": {
-          "device": "Pad van de USB-dongle"
+          "device": "EnOcean-dongle"
         },
         "data_description": {
-          "device": "Pad naar uw EnOcean-USB-dongle, of een socket://host:poort- / rfc2217://host:poort-URL voor een dongle die via het netwerk wordt gedeeld (ser2net, ESPHome stream_server, esp-ha-usb-gateway)."
+          "device": "Kies bij voorkeur de regel die begint met /dev/serial/by-id/: die blijft gelijk wanneer de dongle in een andere poort wordt gestoken."
         }
       },
       "manual": {
-        "title": "Geef het pad van een EnOcean-USB-dongle op",
-        "description": "Voer het pad naar uw EnOcean-USB-dongle in.",
+        "title": "Waar zit uw EnOcean-dongle?",
+        "description": "Typ het pad van uw EnOcean-USB-dongle, meestal /dev/serial/by-id/usb-EnOcean…\n\nAls Home Assistant u geen lijst heeft aangeboden, is er geen dongle automatisch gevonden: controleer of hij is aangesloten en of het USB-apparaat in een virtuele machine of container aan Home Assistant wordt doorgegeven.",
         "data": {
-          "device": "Pad van de USB-dongle"
+          "device": "Pad van de dongle"
         },
         "data_description": {
-          "device": "Pad naar uw EnOcean-USB-dongle, of een socket://host:poort- / rfc2217://host:poort-URL voor een dongle die via het netwerk wordt gedeeld (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Lokale paden en netwerkverbindingen maken na een onverwachte onderbreking automatisch opnieuw verbinding, met wachttijden van 2 tot 60 seconden en zonder poginglimiet. Voor USB wordt een stabiel /dev/serial/by-id-pad aanbevolen."
+          "device": "Een lokaal pad, of een socket://host:poort- / rfc2217://host:poort-URL voor een dongle die via het netwerk wordt gedeeld (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Voor USB wordt een stabiel /dev/serial/by-id-pad aanbevolen. Lokale paden en netwerkverbindingen maken na een onverwachte onderbreking automatisch opnieuw verbinding, met wachttijden van 2 tot 60 seconden en zonder poginglimiet."
         }
       },
       "reconfigure": {
@@ -38,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_dongle_path": "Geen geldige dongle gevonden op dit pad"
+      "invalid_dongle_path": "Home Assistant kon dit pad niet openen. Controleer of de dongle is aangesloten en of het pad exact klopt (bij voorkeur het pad dat begint met /dev/serial/by-id/). In een virtuele machine of container moet het USB-apparaat aan Home Assistant worden doorgegeven. Controleer bij een netwerkdongle de host en de poort."
     },
     "abort": {
       "invalid_dongle_path": "Ongeldig donglepad",
@@ -193,6 +193,9 @@
           "simulation": "De simulatieactie toestaan voor uw tests. Standaard uit; zendt nooit radio."
         }
       },
+      "learn": {
+        "title": "Luisteren naar uw apparaat"
+      },
       "learn_timeout": {
         "title": "Geen nieuw apparaat gehoord",
         "description": "Home Assistant heeft {timeout} seconden geluisterd. De dongle heeft {packets} radiobericht(en) ontvangen, maar geen enkel kwam van een apparaat dat het nog niet kent. Er is niets gewijzigd en niets via radio verzonden.\n\nDie berichten kwamen van in YAML gedeclareerde apparaten of waren onvolledig. Bedien het toe te voegen apparaat nog een keer, dichter bij de dongle.\n\nEen relais, een dimmer of een stekker zendt niet wanneer u erop drukt: die moet worden gekoppeld. Kies een andere methode.",
@@ -297,6 +300,9 @@
         "title": "Zet de module in de koppelmodus",
         "description": "Richtlijn voor lokale UBID1507C-koppeling: softwarekanaal {software_channel} is uitgang {hardware_channel}. De officiële handleiding zegt: druk PRESS driemaal kort in; maak voor uitgang 2 één extra korte PRESS om deze te selecteren, bedien daarna de compatibele zender. Dit is een fysieke handmatige procedure, geen gegenereerde radioreeks. Ga verder om het {timeout} seconden durende venster voor gerichte D2-inbedrijfstelling te starten."
       },
+      "pair_actuator_progress": {
+        "title": "Koppelen bezig"
+      },
       "pair_relay_success": {
         "title": "Gerichte D2-besturing bevestigd",
         "description": "Een gericht D2-AAN-commando werd in de wachtrij gezet, geaccepteerd met ESP3 OK en gevolgd door een overeenkomende AAN-terugmelding van precies deze actor en dit kanaal. Blijvende inbedrijfstelling van een fabrieksmatig gereset actor blijft onbewezen tot de hardware-vrijgavetoets slaagt."
@@ -376,7 +382,8 @@
         "description": "Geïmporteerd: {imported}. Overgeslagen als duplicaat: {skipped}.\n\nVerwijder nu de geïmporteerde YAML-blokken, herstart Home Assistant en controleer de entiteiten en automatiseringen."
       },
       "manage": {
-        "title": "UI-apparaten beheren",
+        "title": "Een apparaat verwijderen",
+        "description": "Kies het apparaat dat u wilt verwijderen; u wordt om bevestiging gevraagd. Alleen Home Assistant verandert: het apparaat zelf wordt niet gereset.",
         "data": {
           "device": "Te verwijderen apparaat"
         }
@@ -432,6 +439,12 @@
           "ute_ready": "Ik begrijp het wisselen van de koppeling en geef toestemming voor één nieuwe poging op deze schakelaar"
         }
       },
+      "ute_discover_progress": {
+        "title": "Wachten op het verzoek van de module"
+      },
+      "ute_discover_verify": {
+        "title": "Antwoord van de module controleren"
+      },
       "radio_probe": {
         "title": "Passieve radiotest van een module",
         "description": "Voer de exacte EURID in. Deze test luistert naar één volledig telegram van die module, maar verzendt nooit radio, maakt geen apparaat aan en wijzigt geen configuratie.",
@@ -446,6 +459,9 @@
           "ute_ready": "De passieve ontvangertest is actief; ik voer nu de lokale actie uit"
         }
       },
+      "radio_probe_progress": {
+        "title": "Luisteren naar de module"
+      },
       "ubiwizz_repeater": {
         "title": "Ubiwizz-repeaterdiagnose",
         "description": "Alleen een diagnosegrens. Kies het profiel dat in de moduledocumentatie staat en het niveau dat u wilt beoordelen. Dit identificeert geen Ubiwizz-model, observeert zijn repeaterstatus niet, wijzigt zijn configuratie niet en verzendt geen radio.",
@@ -459,10 +475,10 @@
         "description": "Gevraagd profiel: {eep}; gevraagd niveau: {level}. Dit diagnosescherm heeft geen radio gecodeerd of verzonden en geen optie of entiteit gewijzigd; de huidige repeaterstatus blijft onbekend. Gebruik de actie enocean_custom.ubiwizz_set_repeater alleen expliciet voor een bewezen Ubiwizz-module. ESP3 OK bewijst geen geactiveerde status: controleer de sensoren Repeaterhops, de RSSI van zwakke apparaten en het effect na een stroomonderbreking van de module."
       },
       "delete_confirm": {
-        "title": "Apparaat verwijderen?",
-        "description": "{name} ({platform}, {captured_id}) verwijderen? Dit verwijdert ook zijn entiteitsregisteritem.",
+        "title": "Dit apparaat verwijderen?",
+        "description": "**{name}** ({platform}, {captured_id}) verwijderen? De entiteiten verdwijnen uit Home Assistant en automatiseringen die ze gebruiken, werken niet meer. Het apparaat zelf wordt niet gereset.",
         "data": {
-          "confirm": "Verwijdering bevestigen"
+          "confirm": "Ja, dit apparaat verwijderen"
         }
       }
     },
@@ -479,7 +495,7 @@
       "invalid_channel": "Het kanaal moet een exact geheel getal tussen 0 en 31 zijn.",
       "invalid_sender_id": "De zender-ID moet uit 4 hex-bytes bestaan, bijv. 05:9F:89:34.",
       "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
-      "invalid_qr_code": "De waarde is noch een ondersteunde EnOcean Alliance-inbedrijfstellings-QR-inhoud, noch een ID in het formaat AA:BB:CC:DD.",
+      "invalid_qr_code": "Dit is geen EnOcean-ID. Typ acht tekens in vier paren, bijvoorbeeld 05:8F:22:33 (cijfers en de letters A tot F), of plak de volledige tekst van de EnOcean-QR-code op het etiket. Een langere ID (48 bits) wordt niet ondersteund.",
       "invalid_ute_target": "Voer de exacte vier-byte EURID van de module in als AA:BB:CC:DD of een ondersteund inbedrijfstellingslabel.",
       "ute_not_ready": "Bevestig dat u de lokale PRESS-reeks start zodra de ontvanger actief is.",
       "invalid_exact_integer": "De waarde moet een exact geheel getal binnen de getoonde grenzen zijn.",
@@ -496,8 +512,8 @@
       "invalid_ubiwizz_repeater": "Kies precies D2-01-01 of D2-01-12 en repeaterniveau 1 of 2."
     },
     "abort": {
-      "no_ui_devices": "Geen UI-beheerde apparaten om te verwijderen.",
-      "no_undeclared_devices": "Elk UI-apparaat declareert al een profiel.",
+      "no_ui_devices": "Er valt niets te verwijderen: er is nog geen apparaat via de interface toegevoegd. Een in YAML gedeclareerd apparaat verwijdert u in configuration.yaml.",
+      "no_undeclared_devices": "Hier valt niets in te stellen: alle via de interface toegevoegde apparaten hebben al een profiel. Toont een ervan nog steeds geen waarden, controleer dan in het EnOcean-paneel of de dongle het hoort.",
       "no_commissionable_devices": "Er is geen UI-beheerd standaardrelais op kanaal 0 of 1 zonder tegenstrijdig radio-/productbewijs beschikbaar om te identificeren voor geassisteerde inbedrijfstelling.",
       "commissioning_device_disappeared": "De geselecteerde schakelaar is tijdens de inbedrijfstelling verwijderd; hij is niet opnieuw aangemaakt.",
       "commissioning_relay_unconfirmed": "De vereiste fysieke bevestiging van het D2-01-12-relais is niet gegeven. Er is geen radio verzonden en de opties zijn ongewijzigd gebleven.",
@@ -598,7 +614,7 @@
         }
       },
       "error": {
-        "invalid_qr_code": "De waarde is noch een ondersteunde EnOcean Alliance-inbedrijfstellings-QR-inhoud, noch een ID in het formaat AA:BB:CC:DD.",
+        "invalid_qr_code": "Dit is geen EnOcean-ID. Typ acht tekens in vier paren, bijvoorbeeld 05:8F:22:33 (cijfers en de letters A tot F), of plak de volledige tekst van de EnOcean-QR-code op het etiket. Een langere ID (48 bits) wordt niet ondersteund.",
         "name_required": "Voer een naam in voor het apparaat.",
         "invalid_device_details": "De apparaatgegevens zijn ongeldig.",
         "invalid_eep": "Het handmatige EEP moet het exacte hexadecimale formaat XX-XX-XX hebben, bijv. A5-12-01.",
@@ -997,8 +1013,8 @@
       "description": "De bestaande energie-entiteit van deze A5-12-01-meter meldt waarden die 1000 keer te klein zijn; de geschiedenis wordt niet herschreven. Kies onder Instellingen → Dashboards → Energie de nieuwe entiteit 'Energie (A5-12-01, gecorrigeerd)' in kWh. Behoud de bestaande entiteit voor geschiedenis en sjablonen; bijwerken daarvan stopt naar planning in 2.16. Deze melding kan niet automatisch worden verholpen."
     },
     "serial_communicator_stopped": {
-      "title": "De seriële EnOcean-worker is gestopt",
-      "description": "De seriële worker voor {device} draait niet meer: {reason}. EnOcean-entiteiten zijn niet beschikbaar en uitgaande commando's worden geweigerd om te voorkomen dat een tweede proces om de poort concurreert. Controleer de USB-verbinding en de logboeken, herlaad daarna de integratie of herstart Home Assistant één keer."
+      "title": "De EnOcean-dongle reageert niet meer",
+      "description": "Home Assistant heeft de verbinding met de dongle ({device}) verloren: {reason}.\n\nTot die terug is, worden EnOcean-apparaten als niet beschikbaar getoond en worden opdrachten geweigerd. Controleer of de dongle is aangesloten; Home Assistant maakt vanzelf opnieuw verbinding zodra de poort weer antwoordt. Verandert er niets, herlaad dan de integratie of herstart Home Assistant één keer.\n\nTechnisch detail: de seriële worker draait niet; opdrachten worden geweigerd zodat geen tweede proces om de poort concurreert."
     },
     "silent_device": {
       "title": "{name} is stil geworden",

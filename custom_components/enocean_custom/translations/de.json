@@ -4,23 +4,23 @@
     "flow_title": "{name}",
     "step": {
       "detect": {
-        "title": "EnOcean-USB-Dongle wählen",
-        "description": "Wählen Sie Ihren EnOcean-USB-Dongle.",
+        "title": "EnOcean-Dongle auswählen",
+        "description": "Home Assistant hat Folgendes gefunden. Wählen Sie Ihren EnOcean-USB-Dongle, oder wählen Sie Eigener Pfad, um den Pfad selbst einzugeben, zum Beispiel für einen über das Netzwerk geteilten Dongle.",
         "data": {
-          "device": "Pfad des USB-Dongles"
+          "device": "EnOcean-Dongle"
         },
         "data_description": {
-          "device": "Pfad zu Ihrem EnOcean-USB-Dongle oder eine socket://host:port- / rfc2217://host:port-URL für einen über das Netzwerk geteilten Dongle (ser2net, ESPHome stream_server, esp-ha-usb-gateway)."
+          "device": "Bevorzugen Sie den Eintrag, der mit /dev/serial/by-id/ beginnt: Er bleibt gleich, wenn der Dongle an einen anderen Anschluss gesteckt wird."
         }
       },
       "manual": {
-        "title": "Pfad eines EnOcean-USB-Dongles angeben",
-        "description": "Geben Sie den Pfad zu Ihrem EnOcean-USB-Dongle ein.",
+        "title": "Wo befindet sich Ihr EnOcean-Dongle?",
+        "description": "Geben Sie den Pfad Ihres EnOcean-USB-Dongles ein, meist /dev/serial/by-id/usb-EnOcean…\n\nWenn Home Assistant Ihnen keine Liste angeboten hat, wurde kein Dongle automatisch gefunden: Prüfen Sie, ob er eingesteckt ist und ob das USB-Gerät in einer virtuellen Maschine oder einem Container an Home Assistant durchgereicht wird.",
         "data": {
-          "device": "Pfad des USB-Dongles"
+          "device": "Pfad des Dongles"
         },
         "data_description": {
-          "device": "Pfad zu Ihrem EnOcean-USB-Dongle oder eine socket://host:port- / rfc2217://host:port-URL für einen über das Netzwerk geteilten Dongle (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Lokale Pfade und Netzwerkverbindungen verbinden sich nach einem unerwarteten Abbruch automatisch neu, mit Wartezeiten von 2 bis 60 Sekunden und ohne Versuchsgrenze. Für USB wird ein stabiler /dev/serial/by-id-Pfad empfohlen."
+          "device": "Ein lokaler Pfad oder eine socket://host:port- / rfc2217://host:port-URL für einen über das Netzwerk geteilten Dongle (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Für USB wird ein stabiler /dev/serial/by-id-Pfad empfohlen. Lokale Pfade und Netzwerkverbindungen verbinden sich nach einem unerwarteten Abbruch automatisch neu, mit Wartezeiten von 2 bis 60 Sekunden und ohne Versuchsgrenze."
         }
       },
       "reconfigure": {
@@ -38,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_dongle_path": "Unter diesem Pfad wurde kein gültiger Dongle gefunden"
+      "invalid_dongle_path": "Home Assistant konnte diesen Pfad nicht öffnen. Prüfen Sie, ob der Dongle eingesteckt ist und ob der Pfad genau stimmt (bevorzugt der Pfad, der mit /dev/serial/by-id/ beginnt). In einer virtuellen Maschine oder einem Container muss das USB-Gerät an Home Assistant durchgereicht werden. Prüfen Sie bei einem Netzwerk-Dongle Host und Port."
     },
     "abort": {
       "invalid_dongle_path": "Ungültiger Dongle-Pfad",
@@ -193,6 +193,9 @@
           "simulation": "Die Simulationsaktion für Ihre Tests erlauben. Standardmäßig aus; sendet nie Funk."
         }
       },
+      "learn": {
+        "title": "Warten auf Ihr Gerät"
+      },
       "learn_timeout": {
         "title": "Kein neues Gerät gehört",
         "description": "Home Assistant hat {timeout} Sekunden gelauscht. Der Dongle hat {packets} Funknachricht(en) empfangen, aber keine stammte von einem Gerät, das es noch nicht kennt. Nichts wurde geändert, nichts wurde per Funk gesendet.\n\nDiese Nachrichten kamen von in YAML deklarierten Geräten oder waren unvollständig. Betätigen Sie das hinzuzufügende Gerät noch einmal, näher am Dongle.\n\nEin Relais, ein Dimmer oder ein Zwischenstecker sendet beim Drücken nicht: Es muss gekoppelt werden. Wählen Sie eine andere Methode.",
@@ -297,6 +300,9 @@
         "title": "Modul in den Kopplungsmodus bringen",
         "description": "Anleitung zur lokalen UBID1507C-Zuordnung: Softwarekanal {software_channel} ist Ausgang {hardware_channel}. Das offizielle Handbuch sagt: PRESS dreimal kurz drücken; für Ausgang 2 ein zusätzliches kurzes PRESS zur Auswahl, dann den kompatiblen Sender betätigen. Dies ist ein physischer manueller Vorgang, keine erzeugte Funksequenz. Fahren Sie fort, um das {timeout}-Sekunden-Fenster für die gerichtete D2-Inbetriebnahme zu starten."
       },
+      "pair_actuator_progress": {
+        "title": "Kopplung läuft"
+      },
       "pair_relay_success": {
         "title": "Gerichtete D2-Steuerung bestätigt",
         "description": "Ein gerichteter D2-EIN-Befehl wurde eingereiht, mit ESP3 OK angenommen und von einer passenden EIN-Rückmeldung genau dieses Aktors und Kanals gefolgt. Die dauerhafte Inbetriebnahme eines werksseitig zurückgesetzten Aktors bleibt unbewiesen, bis die Hardware-Freigabeprüfung bestanden ist."
@@ -376,7 +382,8 @@
         "description": "Importiert: {imported}. Als Duplikate übersprungen: {skipped}.\n\nEntfernen Sie nun die importierten YAML-Blöcke, starten Sie Home Assistant neu und prüfen Sie Entitäten und Automationen."
       },
       "manage": {
-        "title": "UI-Geräte verwalten",
+        "title": "Gerät entfernen",
+        "description": "Wählen Sie das zu entfernende Gerät; Sie werden um Bestätigung gebeten. Nur Home Assistant ändert sich: Das Gerät selbst wird nicht zurückgesetzt.",
         "data": {
           "device": "Zu entfernendes Gerät"
         }
@@ -432,6 +439,12 @@
           "ute_ready": "Ich verstehe das Umschalten der Verknüpfung und stimme einer einmaligen Wiederholung für diesen Schalter zu"
         }
       },
+      "ute_discover_progress": {
+        "title": "Warten auf die Anfrage des Moduls"
+      },
+      "ute_discover_verify": {
+        "title": "Antwort des Moduls wird geprüft"
+      },
       "radio_probe": {
         "title": "Passiver Funktest eines Moduls",
         "description": "Geben Sie die exakte EURID ein. Dieser Test lauscht auf ein vollständiges Telegramm dieses Moduls, sendet aber nie Funk, erstellt kein Gerät und ändert keine Konfiguration.",
@@ -446,6 +459,9 @@
           "ute_ready": "Der passive Empfängertest ist scharf; ich führe jetzt die lokale Aktion aus"
         }
       },
+      "radio_probe_progress": {
+        "title": "Warten auf das Modul"
+      },
       "ubiwizz_repeater": {
         "title": "Ubiwizz-Repeater-Diagnose",
         "description": "Nur Diagnosegrenze. Wählen Sie das in der Moduldokumentation genannte Profil und die Stufe, die Sie bewerten möchten. Dies identifiziert kein Ubiwizz-Modell, beobachtet nicht seinen Repeater-Zustand, ändert nicht seine Konfiguration und sendet keinen Funk.",
@@ -459,10 +475,10 @@
         "description": "Gewünschtes Profil: {eep}; gewünschte Stufe: {level}. Dieses Diagnosefenster hat weder Funk kodiert oder gesendet noch eine Option oder Entität geändert; der aktuelle Repeater-Zustand bleibt unbekannt. Verwenden Sie die Aktion enocean_custom.ubiwizz_set_repeater nur ausdrücklich für ein nachgewiesenes Ubiwizz-Modul. ESP3 OK belegt keinen aktivierten Zustand: Prüfen Sie die Sensoren Repeater-Hops, den RSSI schwacher Geräte und die Wirkung nach einer Unterbrechung der Modulversorgung."
       },
       "delete_confirm": {
-        "title": "Gerät entfernen?",
-        "description": "{name} ({platform}, {captured_id}) entfernen? Dadurch wird auch sein Entitätsregistry-Eintrag gelöscht.",
+        "title": "Dieses Gerät entfernen?",
+        "description": "**{name}** ({platform}, {captured_id}) entfernen? Seine Entitäten verschwinden aus Home Assistant, und Automationen, die sie verwenden, funktionieren nicht mehr. Das Gerät selbst wird nicht zurückgesetzt.",
         "data": {
-          "confirm": "Entfernen bestätigen"
+          "confirm": "Ja, dieses Gerät entfernen"
         }
       }
     },
@@ -479,7 +495,7 @@
       "invalid_channel": "Der Kanal muss eine exakte ganze Zahl zwischen 0 und 31 sein.",
       "invalid_sender_id": "Die Sender-ID muss aus 4 Hex-Bytes bestehen, z. B. 05:9F:89:34.",
       "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
-      "invalid_qr_code": "Der Wert ist weder ein unterstützter Inbetriebnahme-QR-Inhalt der EnOcean Alliance noch eine ID im Format AA:BB:CC:DD.",
+      "invalid_qr_code": "Das ist keine EnOcean-ID. Geben Sie acht Zeichen in vier Paaren ein, zum Beispiel 05:8F:22:33 (Ziffern und die Buchstaben A bis F), oder fügen Sie den vollständigen Text des EnOcean-QR-Codes vom Etikett ein. Eine längere ID (48 Bit) wird nicht unterstützt.",
       "invalid_ute_target": "Geben Sie die exakte Vier-Byte-EURID des Moduls als AA:BB:CC:DD oder ein unterstütztes Inbetriebnahme-Etikett ein.",
       "ute_not_ready": "Bestätigen Sie, dass Sie die lokale PRESS-Sequenz starten, sobald der Empfänger scharf ist.",
       "invalid_exact_integer": "Der Wert muss eine exakte ganze Zahl innerhalb der angezeigten Grenzen sein.",
@@ -496,8 +512,8 @@
       "invalid_ubiwizz_repeater": "Wählen Sie genau D2-01-01 oder D2-01-12 und Repeater-Stufe 1 oder 2."
     },
     "abort": {
-      "no_ui_devices": "Keine UI-verwalteten Geräte zum Entfernen.",
-      "no_undeclared_devices": "Jedes UI-Gerät deklariert bereits ein Profil.",
+      "no_ui_devices": "Es gibt nichts zu entfernen: Über die Oberfläche wurde noch kein Gerät hinzugefügt. Ein in YAML deklariertes Gerät wird in configuration.yaml entfernt.",
+      "no_undeclared_devices": "Hier ist nichts einzustellen: Alle über die Oberfläche hinzugefügten Geräte haben bereits ein Profil. Wenn eines davon weiterhin keine Werte zeigt, prüfen Sie im EnOcean-Panel, ob der Dongle es hört.",
       "no_commissionable_devices": "Kein UI-verwaltetes Standardrelais auf Kanal 0 oder 1 ohne widersprüchliche Funk-/Produktnachweise steht für die assistierte Inbetriebnahme zur Identifizierung bereit.",
       "commissioning_device_disappeared": "Der ausgewählte Schalter wurde während der Inbetriebnahme entfernt; er wurde nicht neu erstellt.",
       "commissioning_relay_unconfirmed": "Die erforderliche physische Bestätigung des D2-01-12-Relais wurde nicht gegeben. Es wurde kein Funk gesendet und die Optionen blieben unverändert.",
@@ -598,7 +614,7 @@
         }
       },
       "error": {
-        "invalid_qr_code": "Der Wert ist weder ein unterstützter Inbetriebnahme-QR-Inhalt der EnOcean Alliance noch eine ID im Format AA:BB:CC:DD.",
+        "invalid_qr_code": "Das ist keine EnOcean-ID. Geben Sie acht Zeichen in vier Paaren ein, zum Beispiel 05:8F:22:33 (Ziffern und die Buchstaben A bis F), oder fügen Sie den vollständigen Text des EnOcean-QR-Codes vom Etikett ein. Eine längere ID (48 Bit) wird nicht unterstützt.",
         "name_required": "Geben Sie einen Namen für das Gerät ein.",
         "invalid_device_details": "Die Gerätedetails sind ungültig.",
         "invalid_eep": "Das manuelle EEP muss das exakte Hexadezimalformat XX-XX-XX haben, z. B. A5-12-01.",
@@ -997,8 +1013,8 @@
       "description": "Die bisherige Energie-Entität dieses A5-12-01-Zählers meldet 1000-mal zu kleine Werte; ihr Verlauf wird nicht neu geschrieben. Wählen Sie unter Einstellungen → Dashboards → Energie stattdessen die neue Entität 'Energie (A5-12-01, korrigiert)' in kWh. Behalten Sie die bisherige Entität für Verlauf und Vorlagen; ihre Aktualisierung soll in 2.16 eingestellt werden. Dieser Hinweis kann nicht automatisch behoben werden."
     },
     "serial_communicator_stopped": {
-      "title": "Der serielle EnOcean-Worker wurde gestoppt",
-      "description": "Der serielle Worker für {device} läuft nicht mehr: {reason}. EnOcean-Entitäten sind nicht verfügbar und ausgehende Befehle werden abgelehnt, damit kein zweiter Prozess um den Port konkurriert. Prüfen Sie die USB-Verbindung und die Protokolle, laden Sie dann die Integration neu oder starten Sie Home Assistant einmal neu."
+      "title": "Der EnOcean-Dongle antwortet nicht mehr",
+      "description": "Home Assistant hat die Verbindung zum Dongle ({device}) verloren: {reason}.\n\nBis sie wieder besteht, werden EnOcean-Geräte als nicht verfügbar angezeigt und Befehle abgelehnt. Prüfen Sie, ob der Dongle eingesteckt ist; Home Assistant verbindet sich von selbst neu, sobald der Anschluss wieder antwortet. Wenn sich nichts ändert, laden Sie die Integration neu oder starten Sie Home Assistant einmal neu.\n\nTechnisches Detail: Der serielle Worker läuft nicht; Befehle werden abgelehnt, damit kein zweiter Prozess um den Port konkurriert."
     },
     "silent_device": {
       "title": "{name} ist verstummt",

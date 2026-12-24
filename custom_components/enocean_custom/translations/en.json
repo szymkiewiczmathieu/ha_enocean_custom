@@ -4,23 +4,23 @@
     "flow_title": "{name}",
     "step": {
       "detect": {
-        "title": "Choose an EnOcean USB dongle",
-        "description": "Select your EnOcean USB dongle.",
+        "title": "Choose your EnOcean dongle",
+        "description": "Home Assistant found what is listed below. Select your EnOcean USB dongle, or choose Custom path to type it yourself, for example for a dongle shared over the network.",
         "data": {
-          "device": "USB dongle path"
+          "device": "EnOcean dongle"
         },
         "data_description": {
-          "device": "Path to your EnOcean USB dongle, or a socket://host:port / rfc2217://host:port URL for a dongle shared over the network (ser2net, ESPHome stream_server, esp-ha-usb-gateway)."
+          "device": "Prefer the entry that starts with /dev/serial/by-id/: it stays the same when the dongle is plugged into another port."
         }
       },
       "manual": {
-        "title": "Provide an EnOcean USB dongle path",
-        "description": "Enter the path to your EnOcean USB dongle.",
+        "title": "Where is your EnOcean dongle?",
+        "description": "Type the path of your EnOcean USB dongle, usually /dev/serial/by-id/usb-EnOcean…\n\nIf Home Assistant did not offer you a list, it found no dongle by itself: check that it is plugged in and, in a virtual machine or a container, that the USB device is passed through to Home Assistant.",
         "data": {
-          "device": "USB dongle path"
+          "device": "Dongle path"
         },
         "data_description": {
-          "device": "Path to your EnOcean USB dongle, or a socket://host:port / rfc2217://host:port URL for a dongle shared over the network (ser2net, ESPHome stream_server, esp-ha-usb-gateway). Local paths and network links reconnect automatically after an unexpected drop, with delays growing from 2 to 60 seconds and no retry limit. A stable /dev/serial/by-id path is recommended for USB."
+          "device": "A local path, or a socket://host:port / rfc2217://host:port URL for a dongle shared over the network (ser2net, ESPHome stream_server, esp-ha-usb-gateway). A stable /dev/serial/by-id path is recommended for USB. Local paths and network links reconnect automatically after an unexpected drop, with delays growing from 2 to 60 seconds and no retry limit."
         }
       },
       "reconfigure": {
@@ -38,7 +38,7 @@
       }
     },
     "error": {
-      "invalid_dongle_path": "No valid dongle found for this path"
+      "invalid_dongle_path": "Home Assistant could not open this path. Check that the dongle is plugged in and that the path is exact (prefer the one that starts with /dev/serial/by-id/). In a virtual machine or a container, the USB device must be passed through to Home Assistant. For a network dongle, check the host and the port."
     },
     "abort": {
       "invalid_dongle_path": "Invalid dongle path",
@@ -193,6 +193,9 @@
           "simulation": "Allow the simulate action for your tests. Off by default; it never transmits radio."
         }
       },
+      "learn": {
+        "title": "Listening for your device"
+      },
       "learn_timeout": {
         "title": "No new device was heard",
         "description": "Home Assistant listened for {timeout} seconds. The dongle received {packets} radio message(s), but none came from a device it does not know yet. Nothing was changed and nothing was sent by radio.\n\nThose messages came from devices declared in YAML, or were incomplete. Use the device you want to add once more, closer to the dongle.\n\nA relay, a dimmer or a plug does not transmit when you press it: it has to be paired. Choose another method.",
@@ -297,6 +300,9 @@
         "title": "Put the module into pairing mode",
         "description": "UBID1507C local-association guidance: software channel {software_channel} is output {hardware_channel}. The official manual says press PRESS briefly three times; for output 2, make one extra short PRESS to select it, then operate the compatible transmitter. This is a physical manual procedure, not a generated radio sequence. Continue to start the {timeout}-second directed-D2 commissioning window."
       },
+      "pair_actuator_progress": {
+        "title": "Pairing in progress"
+      },
       "pair_relay_success": {
         "title": "Directed D2 control confirmed",
         "description": "A directed D2 ON command was queued, accepted with ESP3 OK, and followed by matching ON feedback from this exact actuator and channel. Persistent commissioning of a factory-reset actuator remains unproven until the hardware release gate passes."
@@ -376,7 +382,8 @@
         "description": "Imported: {imported}. Skipped as duplicates: {skipped}.\n\nNow remove the imported YAML blocks, restart Home Assistant, and verify the entities and automations."
       },
       "manage": {
-        "title": "Manage UI devices",
+        "title": "Remove a device",
+        "description": "Choose the device to remove; you will be asked to confirm. Only Home Assistant changes: the device itself is not reset.",
         "data": {
           "device": "Device to remove"
         }
@@ -432,6 +439,12 @@
           "ute_ready": "I understand the association toggle and consent to one retry on this switch"
         }
       },
+      "ute_discover_progress": {
+        "title": "Waiting for the module's request"
+      },
+      "ute_discover_verify": {
+        "title": "Checking the module's answer"
+      },
       "radio_probe": {
         "title": "Passive module radio test",
         "description": "Enter the exact EURID. This test listens for one complete telegram from that module, but never sends radio, creates a device, or changes configuration.",
@@ -446,6 +459,9 @@
           "ute_ready": "The passive receiver test is armed; I will now perform the local action"
         }
       },
+      "radio_probe_progress": {
+        "title": "Listening for the module"
+      },
       "ubiwizz_repeater": {
         "title": "Ubiwizz repeater diagnostic",
         "description": "Diagnostic boundary only. Choose the profile written in the module documentation and the level you intend to evaluate. This does not identify a Ubiwizz model, observe its repeater state, change its configuration, or send radio.",
@@ -459,10 +475,10 @@
         "description": "Requested profile: {eep}; requested level: {level}. This diagnostic remains radio-silent and cannot read the current module state. No packet was sent and no option or entity changed. To write the documented MSC command explicitly, use the enocean_custom.ubiwizz_set_repeater action on a proven Ubiwizz switch, then verify repeater hops and RSSI; ESP3 OK is not activation proof."
       },
       "delete_confirm": {
-        "title": "Remove device?",
-        "description": "Remove {name} ({platform}, {captured_id})? This also deletes its entity registry entry.",
+        "title": "Remove this device?",
+        "description": "Remove **{name}** ({platform}, {captured_id})? Its entities disappear from Home Assistant, and automations that use them will stop working. The device itself is not reset.",
         "data": {
-          "confirm": "Confirm removal"
+          "confirm": "Yes, remove this device"
         }
       }
     },
@@ -479,7 +495,7 @@
       "invalid_channel": "Channel must be an exact integer between 0 and 31.",
       "invalid_sender_id": "Sender ID must be 4 hex bytes, e.g. 05:9F:89:34.",
       "sender_id_collision": "This sender ID is already used by another light, climate actor or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
-      "invalid_qr_code": "The value is neither a supported EnOcean Alliance commissioning QR payload nor an ID formatted as AA:BB:CC:DD.",
+      "invalid_qr_code": "This is not an EnOcean ID. Type eight characters in four pairs, such as 05:8F:22:33 (digits and the letters A to F), or paste the full text of the EnOcean QR code on the label. An ID longer than that (48 bits) is not supported.",
       "invalid_ute_target": "Enter the exact four-byte module EURID as AA:BB:CC:DD or a supported commissioning label.",
       "ute_not_ready": "Confirm that you will start the local PRESS sequence once the listener is armed.",
       "invalid_exact_integer": "Value must be an exact integer within the displayed bounds.",
@@ -496,8 +512,8 @@
       "invalid_ubiwizz_repeater": "Choose exactly D2-01-01 or D2-01-12 and repeater level 1 or 2."
     },
     "abort": {
-      "no_ui_devices": "No UI-managed devices to remove.",
-      "no_undeclared_devices": "Every UI device already declares a profile.",
+      "no_ui_devices": "There is nothing to remove: no device was added from the interface yet. A device declared in YAML is removed from configuration.yaml.",
+      "no_undeclared_devices": "Nothing to set here: every device added from the interface already has a profile. If one of them still shows no values, check in the EnOcean panel that the dongle hears it.",
       "no_commissionable_devices": "No UI-managed default relay on channel 0 or 1 without contradictory radio/product evidence is available to identify for assisted commissioning.",
       "commissioning_device_disappeared": "The selected switch was removed during commissioning; it was not recreated.",
       "commissioning_relay_unconfirmed": "The required physical D2-01-12 relay confirmation was not given. No radio was sent and options were left unchanged.",
@@ -598,7 +614,7 @@
         }
       },
       "error": {
-        "invalid_qr_code": "The value is neither a supported EnOcean Alliance commissioning QR payload nor an ID formatted as AA:BB:CC:DD.",
+        "invalid_qr_code": "This is not an EnOcean ID. Type eight characters in four pairs, such as 05:8F:22:33 (digits and the letters A to F), or paste the full text of the EnOcean QR code on the label. An ID longer than that (48 bits) is not supported.",
         "name_required": "Enter a name for the device.",
         "invalid_device_details": "The device details are invalid.",
         "invalid_eep": "The manual EEP must use the exact XX-XX-XX hexadecimal format, e.g. A5-12-01.",
@@ -997,8 +1013,8 @@
       "description": "The historical energy entity of this A5-12-01 meter reports values 1000 times too small and its history is not rewritten. In Settings → Dashboards → Energy, select the new 'Energy (A5-12-01, corrected)' entity in kWh instead. Keep the historical entity for existing history and templates; it is planned to stop updating in 2.16. This notice cannot be fixed automatically."
     },
     "serial_communicator_stopped": {
-      "title": "The EnOcean serial worker stopped",
-      "description": "The serial worker for {device} is no longer running: {reason}. EnOcean entities are unavailable and outgoing commands are rejected to prevent a second process from competing for the port. Check the USB connection and logs, then reload the integration or restart Home Assistant once."
+      "title": "The EnOcean dongle stopped responding",
+      "description": "Home Assistant lost the link to the dongle ({device}): {reason}.\n\nUntil it is back, EnOcean devices are shown as unavailable and commands are refused. Check that the dongle is plugged in; Home Assistant reconnects by itself when the port answers again. If nothing changes, reload the integration or restart Home Assistant once.\n\nTechnical detail: the serial worker is not running; commands are refused so that no second process competes for the port."
     },
     "silent_device": {
       "title": "{name} has gone silent",
