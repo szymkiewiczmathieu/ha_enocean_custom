@@ -91,4 +91,14 @@
       <enum shortcut="VOC_ID" description="VOC identification" offset="16" size="8" />
     </data>
   </profile>
+  <!-- D2-03-0A: EnOcean Alliance EEPViewer, D2-03-0A.pdf p.5. BATT is 1..100 %;
+       the button action (offset 8) is decoded by event.py. -->
+  <profile rorg="D2" func="03" type="0A" description="Push Button, Single Button">
+    <data>
+      <value shortcut="BATT" description="Battery autonomy" offset="0" size="8" unit="%">
+        <range><min>1</min><max>100</max></range><scale><min>1</min><max>100</max></scale>
+      </value>
+      <enum shortcut="BA" description="Button action" offset="8" size="8" />
+    </data>
+  </profile>
 </profiles>

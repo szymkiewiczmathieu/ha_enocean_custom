@@ -46,6 +46,37 @@
     }
   },
   "selector": {
+    "plug_status_led": {
+      "options": {
+        "day": "Dagwerking",
+        "night": "Nachtwerking"
+      }
+    },
+    "plug_default_state": {
+      "options": {
+        "off": "Uit",
+        "on": "Aan",
+        "previous": "Zoals voor de stroomuitval"
+      }
+    },
+    "plug_local_control": {
+      "options": {
+        "enabled": "Ingeschakeld",
+        "disabled": "Uitgeschakeld"
+      }
+    },
+    "plug_power_failure_detection": {
+      "options": {
+        "enabled": "Ingeschakeld",
+        "disabled": "Uitgeschakeld"
+      }
+    },
+    "plug_taught_in_devices": {
+      "options": {
+        "enabled": "Ingeschakeld",
+        "disabled": "Uitgeschakeld"
+      }
+    },
     "devices": {
       "options": {
         "manual": "Aangepast pad"
@@ -184,12 +215,14 @@
         "menu_options": {
           "settings": "Beschikbaarheid en stille apparaten",
           "actuators": "D2-01-actoren: statusopvraag en meetwaarden uitlezen",
+          "plug_settings": "NodOn-stekker: led, knop en stroomuitval",
           "simulation": "Gesimuleerde telegrammen (alleen beheerders)",
           "init": "Terug naar het hoofdmenu"
         },
         "menu_option_descriptions": {
           "settings": "Optioneel: na hoeveel tijd een stil apparaat niet beschikbaar wordt en voor welke een reparatie wordt gemeld.",
           "actuators": "Optionele statusopvraag van relais bij het opstarten en periodiek uitlezen van vermogen en energie. Beide standaard uit.",
+          "plug_settings": "Alle lokale instellingen van een ASP-2-1-00 of ASP-2-1-01 in één keer overschrijven. Zendt alleen na uw bevestiging.",
           "simulation": "De simulatieactie toestaan voor uw tests. Standaard uit; zendt nooit radio."
         }
       },
@@ -264,6 +297,30 @@
           "d2_01_query_on_start": "Verzendt na elke start of herlaad één radio-opvraag per actorkanaal. Laat uit als u liever hebt dat deze integratie nooit op eigen initiatief zendt.",
           "d2_01_feedback_check": "Standaard uit. Wacht na een gericht AAN/UIT-commando 1,5 seconden op de gevraagde nieuwe status, probeer daarna nog tweemaal en vuur daarna enocean_custom_no_feedback. De getoonde status blijft uitsluitend op terugmelding gebaseerd.",
           "d2_01_measurement_poll_minutes": "0 = nooit (standaard): noch de periodieke uitlezing, noch de uitlezing na een commando wordt verzonden. Van 1 tot 1440: om de zoveel minuten één opvraag per grootheid die het profiel rapporteert (energie, vermogen) voor elk kanaal van een metende actor, plus één enkele uitlezing ongeveer 3 seconden na elk AAN/UIT-commando dat Home Assistant ernaar verzendt. Een wijziging met de knop van de actor zelf wordt niet door een uitlezing gevolgd; de volgende periodieke uitlezing dekt die. Het vermogen dat 3 seconden na het schakelen wordt gelezen, is nog een voorbijgaand gemiddelde (waargenomen op een NodOn ASP-2-1-01 met een lamp van 14 W: 4 W vlak na het inschakelen, 8 W vlak na het uitschakelen); de volgende periodieke uitlezing geeft de gestabiliseerde waarde."
+        }
+      },
+      "plug_settings": {
+        "title": "Instellingen van een NodOn-stekker",
+        "description": "Kies de stekker die u wilt instellen. In deze stap wordt niets verzonden.",
+        "data": {
+          "device": "Stekker"
+        }
+      },
+      "plug_settings_form": {
+        "title": "Instellingen die naar de stekker worden geschreven",
+        "description": "**Alle onderstaande instellingen worden samen naar {name} geschreven.** De stekker kan er niet één ongewijzigd laten en kan ze niet allemaal melden. De velden zijn daarom eerst leeg: ze tonen niet de huidige instellingen. Kies elke waarde, ook die u niet wilt wijzigen.",
+        "data": {
+          "status_led": "Statusled",
+          "default_state": "Toestand na een stroomuitval",
+          "local_control": "Knop op de stekker",
+          "power_failure_detection": "Detectie van stroomuitval",
+          "taught_in_devices": "Rechtstreeks met de stekker gekoppelde schakelaars",
+          "confirm_overwrite": "Ik begrijp dat alle instellingen van de stekker worden overschreven"
+        },
+        "data_description": {
+          "status_led": "Dag- of nachtwerking van het lampje van de stekker.",
+          "local_control": "Uitgeschakeld: de knop schakelt de belasting niet meer.",
+          "taught_in_devices": "Uitgeschakeld: de stekker negeert de ermee gekoppelde afstandsbedieningen en wandschakelaars."
         }
       },
       "simulation": {
@@ -507,12 +564,20 @@
       "invalid_eep": "Het handmatige EEP moet het exacte hexadecimale formaat XX-XX-XX hebben, bijv. A5-12-01.",
       "profile_changes_identity": "Dit profiel zou de bestaande entiteit in een andere entiteitsklasse veranderen. Verwijder het apparaat en voeg het in plaats daarvan opnieuw toe met het profiel.",
       "eep_unsupported": "De apparaatklasse eep heeft een profiel nodig dat de generieke decoder dekt: kies er een uit de lijst of laat een 4BS-inleren het declareren.",
+      "plug_setting_required": "Kies een waarde: ook deze instelling wordt overschreven.",
+      "plug_overwrite_unconfirmed": "Vink dit vakje aan om de instellingen te verzenden. Er is niets verzonden.",
       "commissioning_identity_mismatch": "De gescande of ingevoerde ID komt niet exact overeen met het geselecteerde UI-relais. Er is geen radio verzonden.",
       "commissioning_identity_conflict": "De gescande identiteit is in tegenspraak met bestaand radio- of productbewijs. Er is geen radio verzonden.",
       "invalid_ubiwizz_repeater": "Kies precies D2-01-01 of D2-01-12 en repeaterniveau 1 of 2."
     },
     "abort": {
       "no_ui_devices": "Er valt niets te verwijderen: er is nog geen apparaat via de interface toegevoegd. Een in YAML gedeclareerd apparaat verwijdert u in configuration.yaml.",
+      "no_plug_settings_devices": "Er is via de interface geen NodOn-stekker met profiel D2-01-0A of D2-01-0B toegevoegd. Er is niets verzonden.",
+      "plug_settings_reported": "Instellingen naar {name} verzonden. De stekker meldt de gekozen waarden voor de knop en de detectie van stroomuitval. De led, de toestand na een stroomuitval en de gekoppelde schakelaars kan hij niet melden: controleer die op de stekker.",
+      "plug_settings_mismatch": "Instellingen naar {name} verzonden, maar de stekker meldt een andere waarde voor de knop of de detectie van stroomuitval. Controleer de stekker voordat u het opnieuw probeert.",
+      "plug_settings_unanswered": "De dongle heeft de instellingen naar {name} verzonden, maar de stekker heeft ze niet bevestigd. Ze zijn mogelijk wel of niet toegepast: controleer de stekker voordat u het opnieuw probeert.",
+      "plug_settings_rejected": "De dongle heeft het verzenden van de instellingen naar {name} niet bevestigd. Controleer of hij is aangesloten en controleer daarna de stekker voordat u het opnieuw probeert.",
+      "plug_settings_no_base_id": "De dongle heeft zijn Base ID nog niet doorgegeven, dus er is niets naar {name} verzonden. Probeer het zo dadelijk opnieuw.",
       "no_undeclared_devices": "Hier valt niets in te stellen: alle via de interface toegevoegde apparaten hebben al een profiel. Toont een ervan nog steeds geen waarden, controleer dan in het EnOcean-paneel of de dongle het hoort.",
       "no_commissionable_devices": "Er is geen UI-beheerd standaardrelais op kanaal 0 of 1 zonder tegenstrijdig radio-/productbewijs beschikbaar om te identificeren voor geassisteerde inbedrijfstelling.",
       "commissioning_device_disappeared": "De geselecteerde schakelaar is tijdens de inbedrijfstelling verwijderd; hij is niet opnieuw aangemaakt.",
@@ -684,6 +749,19 @@
       }
     },
     "event": {
+      "soft_button": {
+        "name": "Knop",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "simple_press": "Kort ingedrukt",
+              "double_press": "Dubbel ingedrukt",
+              "long_press": "Lang ingedrukt",
+              "long_press_released": "Losgelaten na lang indrukken"
+            }
+          }
+        }
+      },
       "rocker_event": {
         "name": "Drukknop",
         "state": {
@@ -805,6 +883,9 @@
       },
       "eep_actual_setpoint": {
         "name": "Actuele instelwaarde"
+      },
+      "eep_battery": {
+        "name": "Batterij"
       },
       "eep_humidity": {
         "name": "Luchtvochtigheid"

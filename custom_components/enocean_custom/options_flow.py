@@ -42,12 +42,15 @@ from .d2_01 import (
     CONF_D2_01_FEEDBACK_CHECK,
     CONF_D2_01_MEASUREMENT_POLL_MINUTES,
     CONF_D2_01_QUERY_ON_START,
+    DEFAULT_STATES,
     MEASUREMENT_POLL_MAX_MINUTES,
+    D201LocalSettings,
     D201Target,
     d2_01_measurement_targets,
     d2_01_targets,
     get_d2_01_runner,
     is_measurement_row,
+    local_settings_targets,
     measurement_companion_rows,
     measurement_poll_minutes,
     measurement_row_collides,
@@ -153,7 +156,28 @@ _TROUBLESHOOT_MENU: Final = (
     "ubiwizz_repeater",
     "init",
 )
-_PREFERENCES_MENU: Final = ("settings", "actuators", "simulation", "init")
+_PREFERENCES_MENU: Final = (
+    "settings",
+    "actuators",
+    "plug_settings",
+    "simulation",
+    "init",
+)
+# The CMD 0x2 form of the NodOn plugs. The frame rewrites every setting and
+# the plug cannot report most of them, so no field is ever pre-filled.
+_PLUG_STATUS_LED: Final = "status_led"
+_PLUG_DEFAULT_STATE: Final = "default_state"
+_PLUG_LOCAL_CONTROL: Final = "local_control"
+_PLUG_POWER_FAILURE: Final = "power_failure_detection"
+_PLUG_TAUGHT_IN: Final = "taught_in_devices"
+_PLUG_CONFIRM: Final = "confirm_overwrite"
+_PLUG_CHOICES: Final[dict[str, tuple[str, ...]]] = {
+    _PLUG_STATUS_LED: ("day", "night"),
+    _PLUG_DEFAULT_STATE: tuple(DEFAULT_STATES),
+    _PLUG_LOCAL_CONTROL: ("enabled", "disabled"),
+    _PLUG_POWER_FAILURE: ("enabled", "disabled"),
+    _PLUG_TAUGHT_IN: ("enabled", "disabled"),
+}
 # What a listening window that heard nothing new offers next: listen again,
 # type the ID instead, or go back to the list of ways to add a device.
 _LEARN_TIMEOUT_MENU: Final = ("learn", "qr_code", "add_device")
@@ -706,6 +730,7 @@ class EnOceanOptionsFlow(OptionsFlow):
         self._radio_probe_task: asyncio.Task[None] | None = None
         self._radio_probe_result: str | None = None
         self._ubiwizz_repeater_request: UbiwizzRepeaterDiagnosticRequest | None = None
+        self._plug_target: D201Target | None = None
         self._yaml_import_result: dict[str, int] | None = None
 
     def _pending_yaml_rows(self) -> list[dict[str, Any]]:
@@ -862,6 +887,106 @@ class EnOceanOptionsFlow(OptionsFlow):
                 "count": str(len(d2_01_targets(rows))),
                 "metering_count": str(len(d2_01_measurement_targets(rows))),
             },
+        )
+
+    def _plug_targets(self) -> dict[str, D201Target]:
+        """Return the plugs that support CMD 0x2, keyed by sender and channel."""
+        rows = valid_ui_devices(stored_ui_rows(self.config_entry.options))
+        return {
+            f"{target.sender:08X}-{target.channel}": target
+            for target in local_settings_targets(rows)
+        }
+
+    async def async_step_plug_settings(self, user_input=None):
+        """Pick the NodOn plug whose local settings will be rewritten."""
+        targets = self._plug_targets()
+        if not targets:
+            return self.async_abort(reason="no_plug_settings_devices")
+        if user_input is not None:
+            self._plug_target = targets.get(user_input.get("device"))
+            if self._plug_target is None:
+                return self.async_abort(reason="device_form_missing")
+            return await self.async_step_plug_settings_form()
+        return self.async_show_form(
+            step_id="plug_settings",
+            data_schema=vol.Schema(
+                {
+                    vol.Required("device"): vol.In(
+                        {
+                            key: f"{target.name} ({to_hex_string(target.dev_id)})"
+                            for key, target in targets.items()
+                        }
+                    )
+                }
+            ),
+        )
+
+    async def async_step_plug_settings_form(self, user_input=None):
+        """Send every local setting in one CMD 0x2, chosen field by field.
+
+        Nothing is pre-filled: the current values are unknown, and a field
+        shown with a value would read as the plug's own. The step ends on an
+        abort, so no option is written and the entry is not reloaded.
+        """
+        target = self._plug_target
+        if target is None or target not in self._plug_targets().values():
+            return self.async_abort(reason="device_form_missing")
+        submitted = user_input or {}
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            for key, choices in _PLUG_CHOICES.items():
+                if submitted.get(key) not in choices:
+                    errors[key] = "plug_setting_required"
+            if submitted.get(_PLUG_CONFIRM) is not True:
+                errors[_PLUG_CONFIRM] = "plug_overwrite_unconfirmed"
+            if not errors:
+                return await self._async_send_plug_settings(target, submitted)
+        schema: dict[Any, Any] = {}
+        for key, choices in _PLUG_CHOICES.items():
+            # Only what the operator just chose comes back after an error.
+            chosen = submitted.get(key)
+            marker = (
+                vol.Required(key, default=chosen)
+                if chosen in choices
+                else vol.Required(key)
+            )
+            schema[marker] = selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(choices), translation_key=f"plug_{key}"
+                )
+            )
+        schema[vol.Required(_PLUG_CONFIRM, default=False)] = selector.BooleanSelector()
+        return self.async_show_form(
+            step_id="plug_settings_form",
+            data_schema=vol.Schema(schema),
+            errors=errors,
+            description_placeholders={"name": target.name},
+        )
+
+    async def _async_send_plug_settings(
+        self, target: D201Target, values: dict[str, Any]
+    ):
+        """Transmit the confirmed settings once and say what was proven."""
+        gateway = get_gateway(self.hass)
+        if gateway is None or not getattr(gateway, "available", False):
+            outcome = "rejected"
+        else:
+            outcome = await get_d2_01_runner(
+                self.hass, self.config_entry.entry_id, gateway
+            ).async_set_local(
+                target,
+                D201LocalSettings(
+                    taught_in_devices=values[_PLUG_TAUGHT_IN] == "enabled",
+                    local_control=values[_PLUG_LOCAL_CONTROL] == "enabled",
+                    night_indication=values[_PLUG_STATUS_LED] == "night",
+                    power_failure_detection=values[_PLUG_POWER_FAILURE] == "enabled",
+                    default_state=values[_PLUG_DEFAULT_STATE],
+                ),
+            )
+        self._plug_target = None
+        return self.async_abort(
+            reason=f"plug_settings_{outcome}",
+            description_placeholders={"name": target.name},
         )
 
     async def async_step_simulation(self, user_input=None):

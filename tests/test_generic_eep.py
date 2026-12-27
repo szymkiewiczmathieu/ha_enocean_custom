@@ -104,8 +104,8 @@ def _row(eep: str, **extra):
 class CatalogTests(unittest.TestCase):
     def test_catalog_shape(self):
         profiles = generic_profiles()
-        # 43 vendored profiles plus eight additive 2.15 sensor layouts.
-        self.assertEqual(len(profiles), 51)
+        # 43 vendored profiles, eight additive 2.15 sensor layouts, D2-03-0A.
+        self.assertEqual(len(profiles), 52)
         for excluded in EXCLUDED_PROFILES:
             self.assertNotIn(excluded, profiles)
         self.assertNotIn("D2-01-12", profiles, "actuators are never generic")

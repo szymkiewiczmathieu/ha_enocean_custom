@@ -72,6 +72,127 @@
       ],
       "notes": "A plain RPS rocker row already decodes F6-02-01/02 without declaring an EEP (RPS carries none); this recipe is informational and declares nothing new."
     },
+    "nodon_sin_2_1_01": {
+      "manufacturer": "NodOn",
+      "model": "SIN-2-1-01 (multifunction relay module)",
+      "eep": "D2-01-0F",
+      "platforms": ["switch"],
+      "channels": [0],
+      "teach_in": "ute",
+      "support": "manual",
+      "evidence": [
+        "NodOn SIN-2-1-01 user guide (support.nodon.fr)",
+        "EEP 2.6.7 D2-01 capability table: one output channel"
+      ],
+      "notes": "Pairing: press the module's button 3 times in a row; the LED blinks red. For a gate or garage door, activate the control access mode first (5 brief presses). No radio capture of this module exists in this repository: channel 0 is assumed from the single output and must be checked on the device. The guided UTE association does not answer this profile yet."
+    },
+    "nodon_msp_2": {
+      "manufacturer": "NodOn",
+      "model": "MSP-2-1-x1 (Micro Smart Plug + Metering)",
+      "eep": "D2-01-0E",
+      "platforms": ["switch"],
+      "channels": [],
+      "teach_in": "ute",
+      "support": "manual",
+      "evidence": [
+        "NodOn MSP-2 user guide (support.nodon.fr)",
+        "EEP 2.6.7 D2-01 capability table: one output channel, energy and power"
+      ],
+      "notes": "Pairing: hold the plug's button for 2 seconds until the LED turns red. The I/O channel it answers on has not been captured here: read it from the plug's status before choosing the output. The guided UTE association does not answer this profile yet."
+    },
+    "nodon_ccs_2": {
+      "manufacturer": "NodOn",
+      "model": "CCS-2-1-0x (card switch)",
+      "eep": "F6-04-01",
+      "platforms": ["binary_sensor"],
+      "channels": [0],
+      "teach_in": "none",
+      "support": "manual",
+      "evidence": [
+        "NodOn CCS-2-1-01 user guide (support.nodon.fr)",
+        "EEP 2.6.7 F6-04-01"
+      ],
+      "notes": "Pairing: insert a card while Home Assistant listens. On means card inserted, off means card removed. Not tested on hardware."
+    },
+    "nodon_tsb_2": {
+      "manufacturer": "NodOn",
+      "model": "TSB-2-2-02 (Soft Button)",
+      "eep": "D2-03-0A",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "ute",
+      "support": "manual",
+      "evidence": [
+        "NodOn TSB-2-2-02 user guide (support.nodon.fr)",
+        "EnOcean Alliance EEPViewer D2-03-0A"
+      ],
+      "notes": "Pairing: 5 brief presses in a row. Add it as a sensor of class eep: it creates the battery level and a button event (short, double, long press, long press released). Not tested on hardware."
+    },
+    "nodon_sdo_2": {
+      "manufacturer": "NodOn",
+      "model": "SDO-2-1-0x (door and window opening sensor)",
+      "eep": "D5-00-01",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "1bs",
+      "support": "manual",
+      "evidence": [
+        "NodOn SDO-2-1-0x quick start guide (support.nodon.fr)"
+      ],
+      "notes": "Pairing: press the learning button inside the housing. The sensor is solar powered: expose a new one to light first. Not tested on hardware."
+    },
+    "nodon_swo_2": {
+      "manufacturer": "NodOn",
+      "model": "SWO-2-1-00 (invisible battery-free opening sensor)",
+      "eep": "D5-00-01",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "1bs",
+      "support": "manual",
+      "evidence": [
+        "NodOn SWO-2-1-00 user guide (support.nodon.fr)"
+      ],
+      "notes": "Pairing: hold the LRN button while pressing the spring; LRN alone has no power to transmit. It only transmits when the opening moves, so do not set a silence delay for it. Not tested on hardware."
+    },
+    "nodon_pir_2": {
+      "manufacturer": "NodOn",
+      "model": "PIR-2-1-0x (motion sensor)",
+      "eep": "A5-07-03",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "NodOn PIR-2-1-0x user guide (support.nodon.fr)"
+      ],
+      "notes": "Pairing: press the Pairing button once. Do not hold it: a 3 second press changes the auto-off time. Add it as a sensor of class eep. Not tested on hardware."
+    },
+    "nodon_stp_2": {
+      "manufacturer": "NodOn",
+      "model": "STP-2-1-0x (temperature sensor)",
+      "eep": "A5-02-05",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "NodOn STP-2-1-0x quick start guide (support.nodon.fr)"
+      ],
+      "notes": "Pairing: press the learning button inside the housing. The sensor is solar powered: expose a new one to light first. Not tested on hardware."
+    },
+    "nodon_stph_2": {
+      "manufacturer": "NodOn",
+      "model": "STPH-2-1-0x (temperature and humidity sensor)",
+      "eep": "A5-04-01",
+      "platforms": ["sensor"],
+      "channels": [0],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "NodOn STPH-2-1-0x quick start guide (support.nodon.fr)"
+      ],
+      "notes": "Pairing: press the learning button inside the housing. The sensor is solar powered: expose a new one to light first. Not tested on hardware."
+    },
     "eltako_ft55": {
       "manufacturer": "Eltako",
       "model": "FT55 (wireless rocker)",

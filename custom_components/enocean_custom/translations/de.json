@@ -46,6 +46,37 @@
     }
   },
   "selector": {
+    "plug_status_led": {
+      "options": {
+        "day": "Tagbetrieb",
+        "night": "Nachtbetrieb"
+      }
+    },
+    "plug_default_state": {
+      "options": {
+        "off": "Aus",
+        "on": "Ein",
+        "previous": "Wie vor dem Ausfall"
+      }
+    },
+    "plug_local_control": {
+      "options": {
+        "enabled": "Aktiviert",
+        "disabled": "Deaktiviert"
+      }
+    },
+    "plug_power_failure_detection": {
+      "options": {
+        "enabled": "Aktiviert",
+        "disabled": "Deaktiviert"
+      }
+    },
+    "plug_taught_in_devices": {
+      "options": {
+        "enabled": "Aktiviert",
+        "disabled": "Deaktiviert"
+      }
+    },
     "devices": {
       "options": {
         "manual": "Eigener Pfad"
@@ -184,12 +215,14 @@
         "menu_options": {
           "settings": "Verfügbarkeit und stumme Geräte",
           "actuators": "D2-01-Aktoren: Statusabfrage und Messwertabfrage",
+          "plug_settings": "NodOn-Zwischenstecker: LED, Taste und Stromausfall",
           "simulation": "Simulierte Telegramme (nur Administratoren)",
           "init": "Zurück zum Hauptmenü"
         },
         "menu_option_descriptions": {
           "settings": "Optional: nach welcher Zeit ein stummes Gerät nicht verfügbar wird und für welche eine Reparatur gemeldet wird.",
           "actuators": "Optionale Statusabfrage der Relais beim Start und periodisches Auslesen von Leistung und Energie. Beides standardmäßig aus.",
+          "plug_settings": "Alle lokalen Einstellungen eines ASP-2-1-00 oder ASP-2-1-01 auf einmal überschreiben. Sendet nur nach Ihrer Bestätigung.",
           "simulation": "Die Simulationsaktion für Ihre Tests erlauben. Standardmäßig aus; sendet nie Funk."
         }
       },
@@ -264,6 +297,30 @@
           "d2_01_query_on_start": "Sendet nach jedem Start oder Neuladen eine Funkabfrage pro Aktorkanal. Lassen Sie es aus, wenn diese Integration nie von sich aus senden soll.",
           "d2_01_feedback_check": "Standardmäßig aus. Nach einem gerichteten EIN/AUS-Befehl 1,5 Sekunden auf den gewünschten neuen Status warten, zweimal erneut senden und dann enocean_custom_no_feedback auslösen. Der angezeigte Status kommt weiterhin nur aus Rückmeldungen.",
           "d2_01_measurement_poll_minutes": "0 = nie (Standard): Weder die periodische Abfrage noch die Abfrage nach einem Befehl wird gesendet. Von 1 bis 1440: in diesem Abstand eine Abfrage je Messgröße, die das Profil meldet (Energie, Leistung), pro Kanal eines messenden Aktors, dazu eine einzige Abfrage etwa 3 Sekunden nach jedem EIN/AUS-Befehl, den Home Assistant an ihn sendet. Auf eine Änderung über die Taste des Aktors selbst folgt keine Abfrage; die nächste periodische Abfrage erfasst sie. Die 3 Sekunden nach dem Schalten gelesene Leistung ist noch ein vorübergehender Mittelwert (beobachtet an einer NodOn ASP-2-1-01 mit einer 14-W-Lampe: 4 W kurz nach dem Einschalten, 8 W kurz nach dem Ausschalten); die nächste periodische Abfrage liefert den eingeschwungenen Wert."
+        }
+      },
+      "plug_settings": {
+        "title": "Einstellungen eines NodOn-Zwischensteckers",
+        "description": "Wählen Sie den Zwischenstecker. In diesem Schritt wird nichts gesendet.",
+        "data": {
+          "device": "Zwischenstecker"
+        }
+      },
+      "plug_settings_form": {
+        "title": "In den Zwischenstecker zu schreibende Einstellungen",
+        "description": "**Alle folgenden Einstellungen werden gemeinsam in {name} geschrieben.** Der Zwischenstecker kann keine davon einzeln beibehalten und nicht alle melden. Die Felder sind deshalb zu Beginn leer: Sie zeigen nicht die aktuellen Einstellungen. Wählen Sie jeden Wert, auch die, die Sie nicht ändern möchten.",
+        "data": {
+          "status_led": "Status-LED",
+          "default_state": "Zustand nach einem Stromausfall",
+          "local_control": "Taste am Zwischenstecker",
+          "power_failure_detection": "Stromausfallerkennung",
+          "taught_in_devices": "Direkt mit dem Zwischenstecker gekoppelte Schalter",
+          "confirm_overwrite": "Ich verstehe, dass alle Einstellungen des Zwischensteckers überschrieben werden"
+        },
+        "data_description": {
+          "status_led": "Tag- oder Nachtbetrieb der Anzeige des Zwischensteckers.",
+          "local_control": "Deaktiviert: Die Taste schaltet die Last nicht mehr.",
+          "taught_in_devices": "Deaktiviert: Der Zwischenstecker ignoriert die mit ihm gekoppelten Fernbedienungen und Wandschalter."
         }
       },
       "simulation": {
@@ -507,12 +564,20 @@
       "invalid_eep": "Das manuelle EEP muss das exakte Hexadezimalformat XX-XX-XX haben, z. B. A5-12-01.",
       "profile_changes_identity": "Dieses Profil würde die vorhandene Entität in eine andere Entitätsklasse verwandeln. Entfernen Sie das Gerät und fügen Sie es stattdessen mit dem Profil neu hinzu.",
       "eep_unsupported": "Die Geräteklasse eep braucht ein Profil, das der generische Decoder abdeckt: Wählen Sie eines aus der Liste oder lassen Sie es durch ein 4BS-Einlernen deklarieren.",
+      "plug_setting_required": "Wählen Sie einen Wert: Auch diese Einstellung wird überschrieben.",
+      "plug_overwrite_unconfirmed": "Aktivieren Sie dieses Kästchen, um die Einstellungen zu senden. Es wurde nichts gesendet.",
       "commissioning_identity_mismatch": "Die gescannte oder eingegebene ID stimmt nicht exakt mit dem ausgewählten UI-Relais überein. Es wurde kein Funk gesendet.",
       "commissioning_identity_conflict": "Die gescannte Identität widerspricht vorhandenen Funk- oder Produktnachweisen. Es wurde kein Funk gesendet.",
       "invalid_ubiwizz_repeater": "Wählen Sie genau D2-01-01 oder D2-01-12 und Repeater-Stufe 1 oder 2."
     },
     "abort": {
       "no_ui_devices": "Es gibt nichts zu entfernen: Über die Oberfläche wurde noch kein Gerät hinzugefügt. Ein in YAML deklariertes Gerät wird in configuration.yaml entfernt.",
+      "no_plug_settings_devices": "Es wurde kein NodOn-Zwischenstecker mit dem Profil D2-01-0A oder D2-01-0B über die Oberfläche hinzugefügt. Es wurde nichts gesendet.",
+      "plug_settings_reported": "Einstellungen an {name} gesendet. Der Zwischenstecker meldet die gewählten Werte für Taste und Stromausfallerkennung. LED, Zustand nach einem Stromausfall und gekoppelte Schalter kann er nicht melden: Prüfen Sie diese am Zwischenstecker.",
+      "plug_settings_mismatch": "Einstellungen an {name} gesendet, aber der Zwischenstecker meldet einen anderen Wert für die Taste oder die Stromausfallerkennung. Prüfen Sie ihn, bevor Sie es erneut versuchen.",
+      "plug_settings_unanswered": "Der Dongle hat die Einstellungen an {name} gesendet, aber der Zwischenstecker hat sie nicht bestätigt. Sie wurden möglicherweise übernommen oder nicht: Prüfen Sie ihn, bevor Sie es erneut versuchen.",
+      "plug_settings_rejected": "Der Dongle hat das Senden der Einstellungen an {name} nicht bestätigt. Prüfen Sie, ob er verbunden ist, und dann den Zwischenstecker, bevor Sie es erneut versuchen.",
+      "plug_settings_no_base_id": "Der Dongle hat seine Base ID noch nicht mitgeteilt, daher wurde nichts an {name} gesendet. Versuchen Sie es gleich noch einmal.",
       "no_undeclared_devices": "Hier ist nichts einzustellen: Alle über die Oberfläche hinzugefügten Geräte haben bereits ein Profil. Wenn eines davon weiterhin keine Werte zeigt, prüfen Sie im EnOcean-Panel, ob der Dongle es hört.",
       "no_commissionable_devices": "Kein UI-verwaltetes Standardrelais auf Kanal 0 oder 1 ohne widersprüchliche Funk-/Produktnachweise steht für die assistierte Inbetriebnahme zur Identifizierung bereit.",
       "commissioning_device_disappeared": "Der ausgewählte Schalter wurde während der Inbetriebnahme entfernt; er wurde nicht neu erstellt.",
@@ -684,6 +749,19 @@
       }
     },
     "event": {
+      "soft_button": {
+        "name": "Taste",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "simple_press": "Kurzer Druck",
+              "double_press": "Doppelter Druck",
+              "long_press": "Langer Druck",
+              "long_press_released": "Langer Druck beendet"
+            }
+          }
+        }
+      },
       "rocker_event": {
         "name": "Taster",
         "state": {
@@ -805,6 +883,9 @@
       },
       "eep_actual_setpoint": {
         "name": "Aktueller Sollwert"
+      },
+      "eep_battery": {
+        "name": "Batterie"
       },
       "eep_humidity": {
         "name": "Luftfeuchtigkeit"

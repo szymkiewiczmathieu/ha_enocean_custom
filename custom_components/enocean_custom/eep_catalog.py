@@ -36,6 +36,9 @@ EXCLUDED_PROFILES: Final = frozenset({"A5-12-01", "A5-14-01", "A5-20-01", "A5-38
 GENERIC_RORGS: Final = (int(RORG.BS4), int(RORG.VLD))
 # VLD profiles are actuators except the multi-function sensors of FUNC 0x14.
 GENERIC_VLD_FUNCS: Final = frozenset({0x14})
+# Single VLD profiles decoded outside those families. D2-03-0A carries the
+# battery level here; its button action is an ``event`` entity (event.py).
+GENERIC_VLD_PROFILES: Final = frozenset({"D2-03-0A"})
 
 # The sensor row device_class that selects the generic decoder.
 GENERIC_SENSOR_DEVICE_CLASS: Final = "eep"
@@ -78,6 +81,7 @@ VALUE_SEMANTICS: Final[Mapping[str, FieldSemantics]] = MappingProxyType(
         "SVC": FieldSemantics(
             "eep_supply_voltage", "voltage", "V", diagnostic=True, enabled_default=False
         ),
+        "BATT": FieldSemantics("eep_battery", "battery", "%", diagnostic=True),
         "WND": FieldSemantics("eep_wind_speed", "wind_speed", "m/s"),
         "SP": FieldSemantics("eep_setpoint", None, None),
         "CVAR": FieldSemantics("eep_controller_output", None, "%"),
@@ -355,7 +359,11 @@ def _profile(rorg: int, func: int, type_: int, node: Any) -> EepProfile | None:
     eep = f"{rorg:02X}-{func:02X}-{type_:02X}"
     if eep in EXCLUDED_PROFILES:
         return None
-    if rorg == int(RORG.VLD) and func not in GENERIC_VLD_FUNCS:
+    if (
+        rorg == int(RORG.VLD)
+        and func not in GENERIC_VLD_FUNCS
+        and eep not in GENERIC_VLD_PROFILES
+    ):
         return None
     datas = node.find_all("data", recursive=False)
     if not datas or any(data.get("direction") for data in datas):

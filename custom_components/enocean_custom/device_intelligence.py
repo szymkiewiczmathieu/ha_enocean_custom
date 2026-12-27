@@ -163,6 +163,13 @@ EEP_IMPLEMENTATIONS: Mapping[str, EEPImplementation] = MappingProxyType(
         "D2-01-0A": EEPImplementation(("switch",), ConfigMode.MANUAL),
         # sensor._decode_d2_measurement handles D2-01 CMD 0x7 reports.
         "D2-01-0B": EEPImplementation(("sensor",), ConfigMode.ASSISTED),
+        # NodOn MSP-2 (0E, metering) and SIN-2-1-01 (0F): the same CMD 0x1/0x4
+        # switch as every D2-01 relay. No hardware capture of either yet.
+        "D2-01-0E": EEPImplementation(("switch",), ConfigMode.MANUAL),
+        "D2-01-0F": EEPImplementation(("switch",), ConfigMode.MANUAL),
+        # binary_sensor.EnOceanBinarySensor: the card's N-message (inserted)
+        # reads as pressed/on, its U-message (removed) as released/off.
+        "F6-04-01": EEPImplementation(("binary_sensor",), ConfigMode.MANUAL),
         # D2-05-00 TYPE 0x00 actuator with position/angle feedback; one cover,
         # channel fixed to zero (EEP 2.6.7 pp. 157-159).
         "D2-05-00": EEPImplementation(("cover",), ConfigMode.ASSISTED),

@@ -46,6 +46,37 @@
     }
   },
   "selector": {
+    "plug_status_led": {
+      "options": {
+        "day": "Day operation",
+        "night": "Night operation"
+      }
+    },
+    "plug_default_state": {
+      "options": {
+        "off": "Off",
+        "on": "On",
+        "previous": "Same as before the cut"
+      }
+    },
+    "plug_local_control": {
+      "options": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
+    },
+    "plug_power_failure_detection": {
+      "options": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
+    },
+    "plug_taught_in_devices": {
+      "options": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
+    },
     "devices": {
       "options": {
         "manual": "Custom path"
@@ -184,12 +215,14 @@
         "menu_options": {
           "settings": "Availability and silent devices",
           "actuators": "D2-01 actuators: state query and measurement read",
+          "plug_settings": "NodOn plug: LED, button and power cut settings",
           "simulation": "Simulated telegrams (admin only)",
           "init": "Back to the main menu"
         },
         "menu_option_descriptions": {
           "settings": "Optional: after how long a silent device becomes unavailable, and which ones raise a repair.",
           "actuators": "Optional state query of relays at start-up and periodic power and energy read. Both off by default.",
+          "plug_settings": "Rewrite every local setting of an ASP-2-1-00 or ASP-2-1-01 plug at once. Transmits only when you confirm.",
           "simulation": "Allow the simulate action for your tests. Off by default; it never transmits radio."
         }
       },
@@ -264,6 +297,30 @@
           "d2_01_query_on_start": "Transmits one radio query per actuator channel after each start-up or reload. Leave off if you prefer this integration to never transmit on its own.",
           "d2_01_feedback_check": "Off by default. After a directed ON/OFF command, wait 1.5 seconds for the requested new state; try twice more if needed, then fire enocean_custom_no_feedback. Displayed state remains feedback-only.",
           "d2_01_measurement_poll_minutes": "0 = never (default): neither the periodic read nor the read after a command is transmitted. From 1 to 1440: every that many minutes, one query per measurement the profile reports (energy, power) for each metering actuator channel, plus one single read about 3 seconds after each ON/OFF command Home Assistant sends to it. A change made with the actuator's own button is not followed by a read; the next periodic read covers it. The power read 3 seconds after switching is still a transient average (observed on a NodOn ASP-2-1-01 with a 14 W lamp: 4 W just after switching on, 8 W just after switching off); the next periodic read brings the settled value."
+        }
+      },
+      "plug_settings": {
+        "title": "NodOn plug settings",
+        "description": "Choose the plug to configure. Nothing is sent at this step.",
+        "data": {
+          "device": "Plug"
+        }
+      },
+      "plug_settings_form": {
+        "title": "Settings to write to the plug",
+        "description": "**All the settings below are written to {name} together.** The plug has no way to keep one of them unchanged and cannot report them all, so the fields start empty: they do not show its current settings. Choose every value, including those you do not want to change.",
+        "data": {
+          "status_led": "Status LED",
+          "default_state": "State after a power cut",
+          "local_control": "Button on the plug",
+          "power_failure_detection": "Power failure detection",
+          "taught_in_devices": "Switches paired directly with the plug",
+          "confirm_overwrite": "I understand that every setting of the plug is overwritten"
+        },
+        "data_description": {
+          "status_led": "Day or night operation of the plug's indicator.",
+          "local_control": "Disabled: the button no longer switches the load.",
+          "taught_in_devices": "Disabled: the plug ignores the remotes and wall switches paired with it."
         }
       },
       "simulation": {
@@ -507,12 +564,20 @@
       "invalid_eep": "The manual EEP must use the exact XX-XX-XX hexadecimal format, e.g. A5-12-01.",
       "profile_changes_identity": "This profile would turn the existing entity into a different entity class. Remove the device and add it again with the profile instead.",
       "eep_unsupported": "The eep device class needs a profile covered by the generic decoder: pick one from the list, or let a 4BS teach-in declare it.",
+      "plug_setting_required": "Choose a value: this setting is overwritten too.",
+      "plug_overwrite_unconfirmed": "Tick this box to send the settings. Nothing was sent.",
       "commissioning_identity_mismatch": "The scanned or typed ID does not exactly match the selected UI relay. No radio was sent.",
       "commissioning_identity_conflict": "The scanned identity contradicts existing radio or product evidence. No radio was sent.",
       "invalid_ubiwizz_repeater": "Choose exactly D2-01-01 or D2-01-12 and repeater level 1 or 2."
     },
     "abort": {
       "no_ui_devices": "There is nothing to remove: no device was added from the interface yet. A device declared in YAML is removed from configuration.yaml.",
+      "no_plug_settings_devices": "No NodOn plug with the D2-01-0A or D2-01-0B profile was added from the interface. Nothing was sent.",
+      "plug_settings_reported": "Settings sent to {name}. The plug reports the button and power failure detection settings you chose. It cannot report the LED, the state after a power cut or the paired switches: check those on the plug.",
+      "plug_settings_mismatch": "Settings sent to {name}, but the plug reports a different value for its button or for power failure detection. Check the plug before trying again.",
+      "plug_settings_unanswered": "The dongle sent the settings to {name}, but the plug did not confirm them. They may or may not have been applied: check the plug before trying again.",
+      "plug_settings_rejected": "The dongle did not confirm sending the settings to {name}. Check that it is connected, then check the plug before trying again.",
+      "plug_settings_no_base_id": "The dongle has not given its Base ID yet, so nothing was sent to {name}. Try again in a moment.",
       "no_undeclared_devices": "Nothing to set here: every device added from the interface already has a profile. If one of them still shows no values, check in the EnOcean panel that the dongle hears it.",
       "no_commissionable_devices": "No UI-managed default relay on channel 0 or 1 without contradictory radio/product evidence is available to identify for assisted commissioning.",
       "commissioning_device_disappeared": "The selected switch was removed during commissioning; it was not recreated.",
@@ -684,6 +749,19 @@
       }
     },
     "event": {
+      "soft_button": {
+        "name": "Button",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "simple_press": "Short press",
+              "double_press": "Double press",
+              "long_press": "Long press",
+              "long_press_released": "Long press released"
+            }
+          }
+        }
+      },
       "rocker_event": {
         "name": "Rocker",
         "state": {
@@ -805,6 +883,9 @@
       },
       "eep_actual_setpoint": {
         "name": "Actual set point"
+      },
+      "eep_battery": {
+        "name": "Battery"
       },
       "eep_humidity": {
         "name": "Humidity"
@@ -995,7 +1076,7 @@
       "message": "Simulated telegrams are disabled. Enable Configure → Settings → Simulated telegrams first. This action is restricted to administrators and never transmits radio."
     },
     "ubiwizz_repeater_target_unsupported": {
-      "message": "{name} is not a proven Ubiwizz module (explicit UBID1507C profile or UTE manufacturer 0x046). No repeater command was sent."
+      "message": "{name} is not a proven Ubiwizz module or NodOn plug (explicit UBID1507C profile or UTE manufacturer 0x046). No repeater command was sent."
     },
     "repeater_write_rejected": {
       "message": "The dongle refused the repeater setting; it is unchanged. Check that the dongle is connected and that its firmware supports CO_WR_REPEATER."

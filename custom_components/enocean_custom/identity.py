@@ -81,6 +81,10 @@ D2_14_30_SENSOR_KEYS: Final = (
 GENERIC_SENSOR_DEVICE_CLASS: Final = "eep"
 GENERIC_KEY_PREFIX: Final = "eep_"
 
+# D2-03-0A single push button (NodOn Soft Button): a generic sensor row for the
+# battery level plus one ``event`` entity for the button action.
+SOFT_BUTTON_EEP: Final = "D2-03-0A"
+
 # Per-sender radio diagnostics, added in 2.10.0: one set per device rather than
 # per row, disabled by default. They are not part of
 # ``ui_device_entity_identities`` (which stays frozen for parity with existing
@@ -186,6 +190,20 @@ def sender_diagnostic_identities(dev_id: list[int]) -> tuple[tuple[str, str], ..
 def rocker_event_unique_id(dev_id: list[int]) -> str:
     """Return the identity of the rocker's companion ``event`` entity (2.10.0)."""
     return f"{combine_hex(dev_id)}-rocker-event"
+
+
+def soft_button_event_unique_id(dev_id: list[int]) -> str:
+    """Return the identity of a D2-03-0A button's ``event`` entity."""
+    return f"{combine_hex(dev_id)}-d2-03-0a-button-event"
+
+
+def is_soft_button_row(row: Mapping[str, Any]) -> bool:
+    """Return whether a row is a generic sensor row declaring D2-03-0A."""
+    return (
+        row.get("platform") == "sensor"
+        and row.get("device_class") == GENERIC_SENSOR_DEVICE_CLASS
+        and (row.get("radio_metadata") or {}).get("eep") == SOFT_BUTTON_EEP
+    )
 
 
 def d2_01_0c_pilot_wire_unique_id(dev_id: list[int], channel: int) -> str:
@@ -334,6 +352,8 @@ def additive_ui_device_entity_identities(
         identities.extend(
             additive_generic_eep_identities(device["id"], metadata.get("eep"))
         )
+    if is_soft_button_row(device):
+        identities.append(("event", soft_button_event_unique_id(device["id"])))
     if (
         device.get("platform") == "sensor"
         and device.get("device_class", SENSOR_DEFAULT_DEVICE_CLASS)

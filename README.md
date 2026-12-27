@@ -253,8 +253,8 @@ own four-byte sender ID.
   a power/energy sensor row exists on the same sender to receive the answer.
   Rows emulating a rocker (Ubiwizz UBID1507C `RPS` rows) are never queried.
   The only local setting an actuator reports back, local control, is shown
-  read-only as `d2_local_control_enabled`; see Known limitations for why the
-  local-settings write (CMD 0x2) is not offered.
+  read-only as `d2_local_control_enabled`; see Known limitations for the
+  local-settings write (CMD 0x2), offered for the two NodOn plugs only.
 - **Metering D2-01 actuators can be read on a schedule.** Some of them, such
   as the NodOn ASP-2-1-01 smart plug, never send their power or energy on
   their own: the sensors only change when a query is answered. Besides the
@@ -624,14 +624,16 @@ true`, see [docs/device-intelligence.md](docs/device-intelligence.md#experimenta
 - **Changing the availability, D2-01 or simulation settings still reloads the
   whole entry** (entities are unavailable for about a second while the serial worker
   restarts). Adding, reconfiguring or removing a device no longer does.
-- **D2-01 local settings (CMD 0x2) and measurement settings (CMD 0x5) are not
-  written.** CMD 0x2 rewrites every local setting at once (taught-in devices
+- **D2-01 local settings (CMD 0x2) are written only to the NodOn ASP-2-1-00
+  and ASP-2-1-01 plugs, from one form; measurement settings (CMD 0x5) are
+  never written.** CMD 0x2 rewrites every local setting at once (taught-in devices
   enable, over-current behaviour, local control, dim timers, day/night mode,
   power-failure detection, default state) with no "keep" value, and the D2-01
   family defines no read-back for most of them ("Response Timing: None",
-  EEP 2.6.7 pp. 133-134), so a change could neither be limited to one setting
-  nor verified. Only the local-control flag the actuator reports in its own
-  status (CMD 0x4) is exposed, read-only.
+  EEP 2.6.7 pp. 133-134), so a change can neither be limited to one setting
+  nor fully verified. The form therefore asks for every value and shows none
+  as the plug's own. The auto-off timer (CMD 0xB) is not offered: the EEP
+  capability table does not give it to these two plugs.
 - **Metering D2-01 actuators are read, not subscribed to.** Because CMD 0x5
   is not written, an actuator that does not report on its own (the NodOn
   ASP-2-1-01 for instance) only updates its power and energy sensors when
@@ -753,6 +755,10 @@ state**, or set the read period described under
 configured before 2.19, or added by hand, gets its sensors from its
 **Reconfigure** form: tick **Enable consumption metering**; the switch keeps
 its entity and unique ID.
+
+**Configure → Settings → NodOn plug** writes the LED mode, the state after a
+power cut, the button, power failure detection and the paired switches, all at
+once ([details](docs/nodon-asp-pairing.md#plug-settings)).
 
 Read [NodOn ASP-2-1-x0 smart plugs: pairing](docs/nodon-asp-pairing.md) for
 the full procedure, the failure messages, the captured telegrams and what is

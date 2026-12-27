@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+Ideas and product data adapted from
+[NodOcean-for-HA](https://github.com/eHomeLabs/NodOcean-for-HA) (MIT, see
+`NOTICE`), checked against the EEP specification and NodOn's guides. Nothing
+below has been tested on real hardware yet.
+
+### Features
+
+- **NodOn plug settings.** *Configure → Settings* has a form for ASP-2-1-00 and
+  ASP-2-1-01: status LED, state after a power cut, button, power failure
+  detection and paired switches. The plug rewrites them all together, so the
+  form asks for every value, shows none as read from the plug, and sends only
+  after confirmation.
+- **The repeater action accepts the two NodOn plugs**, with the frame already
+  used for the Ubiwizz modules.
+- **Nine NodOn recipes** with their pairing instructions: SIN-2-1-01, MSP-2,
+  CCS-2, TSB-2, SDO-2, SWO-2, PIR-2, STP-2 and STPH-2.
+- **Soft Button (`D2-03-0A`)**: battery level and a button event for short,
+  double and long presses.
+
+### Not included
+
+- The auto-off timer: the EEP capability table does not give it to these plugs.
+- Reading a plug's repeater level: no independent source confirms the frame.
+
 ## 2.20.0 - 2026-12-24
 
 A UX release: one obvious way to add a device, screens that say what they

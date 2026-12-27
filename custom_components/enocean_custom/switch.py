@@ -48,7 +48,11 @@ from .enocean_library.utils import combine_hex, to_hex_string
 from .entity import EnOceanEntity, build_radio_optional, get_gateway_base_id
 from .identity import device_names_by_sender, row_names_the_device, switch_unique_id
 from .learn import register_known_id
-from .nodon import NODON_ASP_EEP_NO_METERING, valid_nodon_asp_channel
+from .nodon import (
+    NODON_ASP_EEP_NO_METERING,
+    is_nodon_asp_eep,
+    valid_nodon_asp_channel,
+)
 from .runtime import get_gateway
 from .schema import ENOCEAN_ID, exact_finite_int
 from .ubiwizz import (
@@ -403,15 +407,20 @@ class EnOceanSwitch(EnOceanEntity, SwitchEntity):
     async def async_set_ubiwizz_repeater(self, level: int) -> None:
         """Send one repeater write only after an explicit service call.
 
-        Both the explicit UBID1507C installation profile and a UTE row whose
-        captured manufacturer is exactly ``0x046`` are accepted. A bare D2 EEP
-        is not product proof and never enables this command. No entity state is
-        changed and no read-back is inferred from the ESP3 acknowledgement.
+        The explicit UBID1507C installation profile and a UTE row whose
+        captured manufacturer is exactly ``0x046`` are accepted, for the
+        Ubiwizz profiles and the two NodOn ASP plugs (same manufacturer ID and
+        same MSC frame). A bare D2 EEP is not product proof and never enables
+        this command. No entity state is changed and no read-back is inferred
+        from the ESP3 acknowledgement.
         """
         radio = self._radio_metadata
         is_ubiwizz = self._actuator_profile == UBIWIZZ_UBID1507C_PROFILE or (
             radio.get("manufacturer_id") == 0x046
-            and radio.get("eep") in ("D2-01-08", "D2-01-12")
+            and (
+                radio.get("eep") in ("D2-01-08", "D2-01-12")
+                or is_nodon_asp_eep(radio.get("eep"))
+            )
         )
         if not is_ubiwizz:
             raise HomeAssistantError(

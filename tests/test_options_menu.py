@@ -99,7 +99,7 @@ class OptionsMenuTests(unittest.IsolatedAsyncioTestCase):
             options, ["add_device", "troubleshoot", "manage", "preferences"]
         )
 
-    async def test_every_2_19_entry_is_reachable_exactly_once(self) -> None:
+    async def test_every_entry_is_reachable_exactly_once(self) -> None:
         reachable = [
             option for option in await self._menu("init") if option not in SUBMENUS
         ]
@@ -107,7 +107,7 @@ class OptionsMenuTests(unittest.IsolatedAsyncioTestCase):
             reachable += [
                 option for option in await self._menu(submenu) if option != "init"
             ]
-        self.assertEqual(sorted(reachable), sorted(ENTRIES_2_19))
+        self.assertEqual(sorted(reachable), sorted(ENTRIES_2_19 | {"plug_settings"}))
 
     async def test_each_submenu_ends_with_the_way_back(self) -> None:
         for submenu in SUBMENUS:
@@ -155,7 +155,13 @@ class OptionsMenuTextTests(unittest.TestCase):
                 "ubiwizz_repeater",
                 "init",
             },
-            "preferences": {"settings", "actuators", "simulation", "init"},
+            "preferences": {
+                "settings",
+                "actuators",
+                "plug_settings",
+                "simulation",
+                "init",
+            },
         }
         for name, document in _documents().items():
             steps = document["options"]["step"]

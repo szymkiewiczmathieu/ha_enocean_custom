@@ -1,4 +1,8 @@
-"""Event platform: one companion ``event`` entity per RPS rocker sender.
+"""Event platform: RPS rockers and the D2-03-0A single push button.
+
+One companion ``event`` entity exists per RPS rocker sender, and one per
+sensor row declaring D2-03-0A (:class:`EnOceanSoftButtonEvent`, which decodes
+its own telegram). The rest of this text is about the rocker entity.
 
 Home Assistant's native ``event`` domain is the modern way to expose a
 remote-control press: a translatable, typed timeline entry with no custom
@@ -24,6 +28,7 @@ anything that already reads it.
 from __future__ import annotations
 
 from datetime import datetime
+from time import monotonic
 from typing import Any, ClassVar, Final, override
 
 from homeassistant.components.event import EventDeviceClass, EventEntity
@@ -38,9 +43,17 @@ from .device_rows import (
     async_connect_subentry_setup,
     rows_by_subentry,
 )
+from .enocean_library.protocol.constants import RORG
 from .enocean_library.utils import combine_hex
 from .entity import EnOceanEntity
-from .identity import A514_EEP, D2_14_30_EEP, SMOKE_EEP, rocker_event_unique_id
+from .identity import (
+    A514_EEP,
+    D2_14_30_EEP,
+    SMOKE_EEP,
+    is_soft_button_row,
+    rocker_event_unique_id,
+    soft_button_event_unique_id,
+)
 
 # Nothing here polls, and reacting to the bus event never sends radio.
 PARALLEL_UPDATES = 0
@@ -71,6 +84,29 @@ EVENT_TYPES: Final = tuple(
 # never fires button_pressed: offering this companion for them would be dead.
 _NOT_A_ROCKER_EEPS: Final = frozenset((A514_EEP, SMOKE_EEP, D2_14_30_EEP))
 
+# D2-03-0A offset 8, "Button Action" (EEPViewer D2-03-0A.pdf p.5); every other
+# value is reserved. The button sends its own long press telegram.
+SOFT_BUTTON_ACTIONS: Final[dict[int, str]] = {
+    0x01: "simple_press",
+    0x02: "double_press",
+    0x03: "long_press",
+    0x04: "long_press_released",
+}
+# A repeated copy (repeater count above 0) of the telegram just handled is the
+# same press heard again through a repeater, not a new one.
+SOFT_BUTTON_REPEAT_SECONDS: Final = 0.5
+
+
+def _event_entities(rows: list[dict]) -> list[EnOceanEntity]:
+    """Build every event entity of one group of rows."""
+    return [*_rocker_event_entities(rows), *_soft_button_event_entities(rows)]
+
+
+def _soft_button_event_entities(rows: list[dict]) -> list[EnOceanSoftButtonEvent]:
+    """Build one event entity per sender declared as D2-03-0A."""
+    senders = {combine_hex(row["id"]): row for row in rows if is_soft_button_row(row)}
+    return [EnOceanSoftButtonEvent(row["id"], row["name"]) for row in senders.values()]
+
 
 def _rocker_event_entities(rows: list[dict]) -> list[EnOceanRockerEvent]:
     """Build one rocker event entity per sender of a group that may fire button_pressed."""
@@ -95,14 +131,12 @@ async def async_setup_entry(
     entry: ConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Create one rocker event entity per sender, one batch per device subentry."""
+    """Create one event entity per button sender, one batch per device subentry."""
     for subentry_id, rows in rows_by_subentry(entry):
         add_entities_for_group(
-            async_add_entities, _rocker_event_entities(rows), subentry_id, rows
+            async_add_entities, _event_entities(rows), subentry_id, rows
         )
-    async_connect_subentry_setup(
-        hass, entry, async_add_entities, _rocker_event_entities
-    )
+    async_connect_subentry_setup(hass, entry, async_add_entities, _event_entities)
 
 
 class EnOceanRockerEvent(EnOceanEntity, EventEntity):
@@ -171,3 +205,41 @@ class EnOceanRockerEvent(EnOceanEntity, EventEntity):
         for name in names:
             self._trigger_event(f"{name}_{suffix}", attributes)
             self.async_write_ha_state()
+
+
+class EnOceanSoftButtonEvent(EnOceanEntity, EventEntity):
+    """Button actions of a D2-03-0A single push button, decoded from radio."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "soft_button"
+    _attr_device_class = EventDeviceClass.BUTTON
+    _attr_event_types: ClassVar[list[str]] = list(SOFT_BUTTON_ACTIONS.values())
+
+    def __init__(self, dev_id: list[int], dev_name: str) -> None:
+        """Bind the event entity to one button."""
+        super().__init__(dev_id, dev_name)
+        self._attr_unique_id = soft_button_event_unique_id(dev_id)
+        self._last_payload: tuple[int, ...] | None = None
+        self._last_at = 0.0
+
+    @override
+    def value_changed(self, packet: Any) -> None:
+        """Fire the action of a two-byte D2-03-0A telegram; ignore the rest."""
+        data = packet.data
+        # RORG, two payload bytes, four sender bytes, status.
+        if len(data) != 8 or data[0] != RORG.VLD:
+            return
+        action = SOFT_BUTTON_ACTIONS.get(data[2])
+        if action is None:
+            return
+        now = monotonic()
+        payload = tuple(data[1:3])
+        if (
+            data[-1] & 0x0F
+            and payload == self._last_payload
+            and now - self._last_at < SOFT_BUTTON_REPEAT_SECONDS
+        ):
+            return
+        self._last_payload, self._last_at = payload, now
+        self._trigger_event(action)
+        self.schedule_update_ha_state()

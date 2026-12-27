@@ -138,6 +138,32 @@ If an automation of yours pressed **Refresh state** on a schedule to obtain
 these values, the setting replaces it: remove the automation once the period
 is set, so that the plug is not queried twice.
 
+## Plug settings
+
+**Configure → Settings → NodOn plug: LED, button and power cut settings**
+writes the plug's local settings with one telegram (D2-01 CMD `0x2`, EEP 2.6.7
+pp. 133-134). It has not been tested on a real plug yet.
+
+- **Every setting is overwritten.** The telegram has no "keep" value. The form
+  starts empty and asks for all five: status LED (day or night), state after a
+  power cut, the plug's button, power failure detection, and the switches
+  paired directly with the plug.
+- **Nothing is sent until you tick the confirmation box and submit.** No
+  start-up, automation or entity ever sends this telegram.
+- **Only two settings can be checked.** After the write, Home Assistant asks
+  for the plug's state once. The answer carries the button and the power
+  failure detection settings, and the result screen says whether they match.
+  Check the LED, the state after a power cut and the paired switches on the
+  plug.
+
+**Repeater.** A plug associated through the guided flow has a **Repeater**
+select. It sends the same manufacturer telegram as for the Ubiwizz modules
+(`D1 00 46 08`). Its level stays unknown until you choose one; the displayed
+value is then the last one requested, not one read from the plug.
+
+**Auto-off is not offered.** It belongs to CMD `0xB`, and the EEP capability
+table does not give "Auto OFF" to `D2-01-0A` or `D2-01-0B`.
+
 ## Radio reference
 
 Values captured on the two plugs. `<base>` is the dongle Base ID, `<plug>`

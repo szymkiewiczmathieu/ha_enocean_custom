@@ -82,6 +82,9 @@ Alliance certification nor tested hardware.
 | `D2-01-0C`   | additive six-mode `select.EnOceanD201PilotWireSelect`; explicit action sends CMD `0x8` then `0x9`, state comes only from CMD `0xA`; CMD `0x7` stays W/Wh | `switch`, `select`, `sensor` | `assisted` (profile must be declared)                     | `supported` |
 | `D2-01-08`   | Ubiwizz lighting profile from field-verified DolphinView capture | `light`, `switch` | manual (catalog recipe) | manual |
 | `D2-01-12`   | switch/light actuator with D2-01 feedback; explicit `ubiwizz_ubid1507c` limits documented UBID1507C rows to channels `0`/`1` | `light`, `switch` | manual (two valid platforms; EEP is not hardware identity) | manual |
+| `D2-01-0E`   | `switch.EnOceanSwitch`, CMD `0x1` and CMD `0x4` (NodOn MSP-2); not hardware-validated | `switch` | `manual` | `manual` |
+| `D2-01-0F`   | `switch.EnOceanSwitch`, CMD `0x1` and CMD `0x4` (NodOn SIN-2-1-01); not hardware-validated | `switch` | `manual` | `manual` |
+| `F6-04-01`   | `binary_sensor.EnOceanBinarySensor`: card inserted `0x70` is on, card removed `0x00` is off (NodOn CCS-2); not hardware-validated | `binary_sensor` | `manual` | `manual` |
 | `D2-05-00`   | `cover.EnOceanCover`: CMD 0x1 position, CMD 0x2 stop, CMD 0x3 query, CMD 0x4 position/angle/lock feedback; TYPE 0x00 channel `0` only | `cover` | `assisted` (one output; profile remains an operator assertion) | `supported` |
 | `D2-14-30`   | `d2_14.decode_d2_14_30`: smoke alarm (row entity), sensor-fault and maintenance flags, temperature, humidity, energy storage, hygrothermal comfort, indoor air analysis, weeks since maintenance, remaining lifetime. Layout from two agreeing implementations (openHAB `D2_14_30.java`, FHEM `multiFuncSensor.30`); **not yet validated on a real detector** | `binary_sensor`           | `assisted` (profile must be declared)                        | `supported` |
 
@@ -107,7 +110,7 @@ the documented range are ignored. The profile is pre-filled when a 4BS teach-in
 declared it, otherwise it is chosen from the list and recorded as a manual
 assertion.
 
-Profiles covered (51), excluding the dedicated decoders above, bidirectional
+Profiles covered (52), excluding the dedicated decoders above, bidirectional
 A5-20-01 and the A5-38-08 command profile:
 
 | Profile(s) | Description (EEP.xml) | Entities |
@@ -126,6 +129,7 @@ A5-20-01 and the A5-38-08 command profile:
 | `A5-11-03` | Blind status | blind position, blind angle |
 | `A5-13-01` (commands 1 and 2; A5-13-02 rides on the same row) | Weather station and sun intensity | dawn light, temperature, wind speed, rain, night, west/south/east lux |
 | `A5-30-03` | Digital inputs, wake and temperature | temperature |
+| `D2-03-0A` | Single push button (NodOn Soft Button) | battery, plus a button `event`: short, double, long press, long press released |
 | `D2-14-41` | Indoor temperature, humidity, acceleration, illumination, contact | temperature, humidity, illuminance, acceleration X/Y/Z, contact |
 
 The `EEP.xml` file dates from EEP 2.6.x. A generic profile is **implemented**,
@@ -172,7 +176,8 @@ for its next telegram. `d2_01.py` transcribes the relevant parts of EEP 2.6.7
 | Actuator Status Query, CMD 0x3 | EEP 2.6.7 p. 135 | Two data bytes (`D2 03 <channel>`), directed to the actuator, sent as the dongle's Base ID. Applies to every D2-01 TYPE. The CMD 0x4 answer "shall be received within a maximum of 300ms from the time of transmission"; the pass waits exactly that window from the physical write, then moves on, never retries. |
 | Actuator Measurement Query, CMD 0x6 | EEP 2.6.7 p. 137 | `D2 06 <qu|channel>` with `qu` (offset 10) selecting energy or power; same 300 ms window. Sent only for a TYPE whose capability matrix (pp. 131-132) marks "Measurement report on query", energy and power each following their own row, and only when a `powersensor` sensor row exists on the same sender to decode the CMD 0x7 answer. |
 | Capability matrix | EEP 2.6.7 pp. 131-132 | `ENERGY_MEASUREMENT_TYPES`, `POWER_MEASUREMENT_TYPES`, `MEASUREMENT_REPORT_ON_QUERY_TYPES`, `LOCAL_CONTROL_TYPES`, `POWER_FAILURE_DETECTION_TYPES`, `OUTPUT_CHANNELS_BY_TYPE`. D2-01-0A (ASP-2-1-00): no metering. D2-01-0B (ASP-2-1-01): energy + power, report on query. D2-01-12 (UBID1507C): no metering. |
-| Actuator Set Local, CMD 0x2 | EEP 2.6.7 pp. 133-134 | **Not implemented.** The message rewrites every local setting at once with no "keep" value and has "Response Timing: None"; only the local-control flag echoed in CMD 0x4 is exposed, read-only. |
+| Actuator Set Local, CMD 0x2 | EEP 2.6.7 pp. 133-134 | `D2-01-0A` and `D2-01-0B` only, from the *NodOn plug* form. The message rewrites every local setting at once with no "keep" value and has "Response Timing: None": every value is asked for, none is pre-filled, and one CMD 0x3 follows. CMD 0x4 confirms local control and power failure detection only. Never sent at start-up or by an entity. |
+| Set External Interface, CMD 0xB | EEPViewer D2-01 capability table | **Not implemented**: "Auto OFF" and "Delay OFF" are not given to `D2-01-0A` and `D2-01-0B`. |
 | Actuator Set Measurement, CMD 0x5 | EEP 2.6.7 p. 136 | **Not implemented**: changes the actuator's autonomous reporting, no read-back. |
 
 Triggers: the per-channel **Refresh state** button (on demand), the
@@ -285,7 +290,8 @@ additionally rest on radio captures of one plug of each model
 | ASP-2-1-00 SmartPlug                                | `D2-01-0A`; one-channel switching and status                                           | UTE association since 2.19.0; the captured plug answers as I/O channel `1`; channels `0` and `1` accepted; no consumption entity | Captured on one plug: association, status, switching. Other hardware revisions and the ASP-2-1-10 variant are not captured. |
 | ASP-2-1-01 SmartPlug with metering                  | `D2-01-0B`; switching, energy and power on query                                       | UTE association since 2.19.0; the captured plug answers as I/O channel `0`; power (W) and energy (Wh) sensors read with CMD `0x6`, on demand or at the opt-in period | Captured on one plug: association, status, switching, CMD `0x7` answers. The measurement-only periodic pass is not captured. |
 | CWS-2-1-01 wall switch                              | `F6-02-01` rocker                                                                      | Manual binary-sensor or switch mapping                   | Captured RPS fixture and decoder test.                               |
-| CCS-2-1-01 card switch                              | `F6-04-01` card insertion/removal                                                      | Unsupported                                              | Telegram fixture and decoder test.                                   |
+| CCS-2-1-01 card switch                              | `F6-04-01` card insertion/removal                                                      | Manual `binary_sensor`; frame-tested, not hardware-validated | One capture of a real insertion and removal.                     |
+| TSB-2-2-02 Soft Button                              | `D2-03-0A` single push button                                                          | Battery sensor and button event; frame-tested, not hardware-validated | One capture of each of the four actions.                |
 | SIN-2-FP-01 pilot-wire module                       | `D2-01-0C` heating modes and telemetry                                                 | Six-mode select and existing W/Wh sensors; protocol-tested, not hardware-validated | Real CMD `0x8`/`0x9`/`0xA` exchange and physical mode verification. |
 | SIN-2-2-01 lighting relay                           | `D2-01-12` ON/OFF actuator                                                             | Manual mapping; untested                                 | Directed-command and feedback fixtures, then safe physical proof.    |
 | SIN-2-RS-01 roller-shutter module                   | `D2-05-00` shutter actuator                                                            | Manual `cover`, TYPE 0x00 channel `0`; protocol-tested, not hardware-validated | Safe physical direction/position/stop validation and commissioning proof. |
@@ -384,6 +390,15 @@ convenience, never proof**.
 | NodOn ASP-2-1-00 (Smart Plug) | `D2-01-0A` | `switch` | yes |
 | NodOn ASP-2-1-01 (Smart Plug + Metering) | `D2-01-0B` | `switch` | yes; power and energy sensors are added from the device's *Reconfigure* form (*Enable consumption metering*) |
 | NodOn SIN-2-2-01 (dual switch micromodule) | `D2-01-12` | `switch` | yes |
+| NodOn SIN-2-1-01 (multifunction relay module) | `D2-01-0F` | `switch` | yes, not hardware-validated |
+| NodOn MSP-2-1-x1 (Micro Smart Plug + Metering) | `D2-01-0E` | `switch` | yes, not hardware-validated; the output must be read from the plug |
+| NodOn CCS-2-1-0x (card switch) | `F6-04-01` | `binary_sensor` | yes, not hardware-validated |
+| NodOn TSB-2-2-02 (Soft Button) | `D2-03-0A` | `sensor` | yes, not hardware-validated |
+| NodOn SDO-2-1-0x (opening sensor) | `D5-00-01` | `sensor` | yes, not hardware-validated |
+| NodOn SWO-2-1-00 (invisible opening sensor) | `D5-00-01` | `sensor` | yes, not hardware-validated |
+| NodOn PIR-2-1-0x (motion sensor) | `A5-07-03` | `sensor` | yes, not hardware-validated |
+| NodOn STP-2-1-0x (temperature sensor) | `A5-02-05` | `sensor` | yes, not hardware-validated |
+| NodOn STPH-2-1-0x (temperature and humidity sensor) | `A5-04-01` | `sensor` | yes, not hardware-validated |
 | NodOn SIN-2-RS-01 (roller shutter module) | `D2-05-00` | `cover` | yes, as an operator assertion; no hardware validation is implied |
 | NodOn CWS-2-1-01 (wireless wall switch) | `F6-02-01` | `binary_sensor` | yes, informational only (RPS declares no EEP) |
 | Eltako FT55 (wireless rocker) | `F6-02-01` | `binary_sensor` | yes, informational only |
@@ -391,6 +406,23 @@ convenience, never proof**.
 | Nexelec Insafe+ Origin (smoke / air quality) | `D2-14-30` | `binary_sensor` | yes |
 | Micropelt MVA005 (self-powered radiator valve) | `A5-20-06` | — | no: pending the experimental valve item |
 | Kieback & Peter MD15 (radiator actuator) | `A5-20-01` | — | no: pending the experimental valve item; configurable family, not a hardware certainty |
+
+How to make each NodOn device transmit its pairing telegram, from the
+manufacturer's guides:
+
+| Device | Action |
+| --- | --- |
+| SIN-2-1-01 | Press the button 3 times in a row |
+| MSP-2 | Hold the button for 2 seconds, until the LED turns red |
+| CCS-2 | Insert a card |
+| TSB-2 | 5 brief presses |
+| SDO-2, STP-2, STPH-2 | Press the learning button inside the housing, after exposing a new sensor to light |
+| SWO-2 | Hold the LRN button while pressing the spring |
+| PIR-2 | Press the Pairing button once, without holding it |
+
+The guided UTE association answers `D2-01-08`, `D2-01-12`, `D2-01-0A` and
+`D2-01-0B` only. SIN-2-1-01 and MSP-2 can be declared, but not yet associated
+from Home Assistant.
 
 Ubiwizz's own UBID1507C stays the original, hand-written
 `CommissioningProfile` in `device_catalog.py` (field-verified: real

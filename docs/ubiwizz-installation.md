@@ -238,7 +238,8 @@ state.
 The entity action `enocean_custom.ubiwizz_set_repeater` remains available for
 scripts and automation. It accepts an explicit UBID1507C profile or a UTE row
 captured with manufacturer `0x046` and EEP `D2-01-08` or `D2-01-12` (including
-the production modules converted as `D2-01-12`). Replace the example entity
+the production modules converted as `D2-01-12`), or EEP `D2-01-0A` or
+`D2-01-0B` (NodOn plugs). Replace the example entity
 with the actual module entity, then call:
 
 ```yaml

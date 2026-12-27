@@ -22,14 +22,19 @@ Energy Measurement and Local Control", pages 131-146:
   same 300 ms response window; CMD 0x7 (pages 137-138) is decoded by the
   existing power/energy sensors.
 
-CMD 0x2 "Actuator Set Local" (pages 133-134) is deliberately not implemented:
-it rewrites every local setting at once (taught-in devices enable, over
-current behaviour, local control, dim timers, day/night, power failure
-detection, default state) with no "keep" value, and the family defines no
-read-back for most of them ("Response Timing: None"); CMD 0x5 "Actuator Set
-Measurement" (page 136) likewise changes the device's autonomous reporting
-with no read-back. Only what the actuator itself reports in CMD 0x4 is
-exposed, read-only.
+CMD 0x2 "Actuator Set Local" (pages 133-134) rewrites every local setting at
+once (taught-in devices enable, over current behaviour, local control, dim
+timers, day/night, power failure detection, default state) with no "keep"
+value, and the family defines no read-back for most of them ("Response Timing:
+None"). It is therefore sent only to the TYPEs 0x0A and 0x0B, from one explicit
+form in which the operator chooses every setting, and never from an entity, an
+automation or at start-up. CMD 0x4 reports only local control and power failure
+detection; nothing else is ever presented as read.
+
+CMD 0xB "Set External Interface Settings" (auto-off timer) is not implemented:
+the capability table does not give "Auto OFF Timer" to TYPEs 0x0A and 0x0B.
+CMD 0x5 "Actuator Set Measurement" (page 136) changes the device's autonomous
+reporting with no read-back and is not implemented either.
 
 Radio discipline: a query is transmitted at start-up only when the operator
 enabled ``d2_01_query_on_start`` (off by default), when the per-actuator
@@ -67,6 +72,7 @@ from .identity import (
     additive_ui_device_entity_identities,
     ui_device_entity_identities,
 )
+from .nodon import NODON_MANUFACTURER_ID
 from .schema import UI_DEVICE_SCHEMA
 
 # Entry option: query every D2-01 actuator once after start-up. Off by default:
@@ -99,6 +105,7 @@ POST_COMMAND_READ_DELAY_SECONDS: Final = 3.0
 
 DATA_D2_01_RUNNERS: Final = "d2_01_runners"
 
+CMD_SET_LOCAL: Final = 0x02
 CMD_STATUS_QUERY: Final = 0x03
 CMD_STATUS_RESPONSE: Final = 0x04
 CMD_MEASUREMENT_QUERY: Final = 0x06
@@ -144,6 +151,12 @@ MEASUREMENT_REPORT_ON_QUERY_TYPES: Final = frozenset(
 )
 LOCAL_CONTROL_TYPES: Final = D2_01_TYPES - {0x06, 0x07}
 POWER_FAILURE_DETECTION_TYPES: Final = frozenset({0x0A, 0x0B})
+# TYPEs offered the CMD 0x2 form: the two NodOn ASP plugs. Both support local
+# control, taught-in devices, day/night, default state and power failure
+# detection; neither dims nor has a configurable over current shut down.
+LOCAL_SETTINGS_TYPES: Final = frozenset({0x0A, 0x0B})
+# CMD 0x2 offsets 26..27 (DS), EEP 2.6.7 p.134; 0b11 is "Not used".
+DEFAULT_STATES: Final[Mapping[str, int]] = {"off": 0, "on": 1, "previous": 2}
 OUTPUT_CHANNELS_BY_TYPE: Final[Mapping[int, int]] = {
     **dict.fromkeys(range(0x10), 1),
     0x10: 2,
@@ -421,6 +434,82 @@ def build_status_query(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class D201LocalSettings:
+    """Every CMD 0x2 setting a D2-01-0A/0B plug supports; none has a default."""
+
+    taught_in_devices: bool
+    local_control: bool
+    night_indication: bool
+    power_failure_detection: bool
+    default_state: str
+
+
+def supports_local_settings(eep: Any) -> bool:
+    """Return whether the CMD 0x2 form applies to a declared profile."""
+    return d2_01_type(eep) in LOCAL_SETTINGS_TYPES
+
+
+def local_settings_targets(rows: Iterable[Mapping[str, Any]]) -> list[D201Target]:
+    """Return the configured plugs CMD 0x2 may be sent to.
+
+    The declared TYPE must be 0x0A or 0x0B, and a manufacturer captured by
+    radio or label must not contradict NodOn (``0x046``).
+    """
+    rows = list(rows)
+    contradicted = {
+        combine_hex(row["id"])
+        for row in rows
+        if (row.get("radio_metadata") or {}).get("manufacturer_id")
+        not in (None, NODON_MANUFACTURER_ID)
+    }
+    return [
+        target
+        for target in d2_01_targets(rows)
+        if supports_local_settings(target.eep) and target.sender not in contradicted
+    ]
+
+
+def build_set_local(
+    sender_id: list[int],
+    destination: list[int],
+    channel: int,
+    settings: D201LocalSettings,
+) -> ESP3Packet:
+    """Return the CMD 0x2 Actuator Set Local frame (EEP 2.6.7 pp.133-134).
+
+    Over current (OC, RO) and the three dim timers stay 0: "static off", "not
+    active" and "not used". The two supported TYPEs have none of them.
+    """
+    flags = (
+        settings.taught_in_devices,
+        settings.local_control,
+        settings.night_indication,
+        settings.power_failure_detection,
+    )
+    if any(type(flag) is not bool for flag in flags):
+        raise TypeError("local settings flags must be booleans")
+    if settings.default_state not in DEFAULT_STATES:
+        raise ValueError("default state must be off, on or previous")
+    if type(channel) is not int or not 0 <= channel <= 0x1D:
+        raise ValueError("local settings need one output channel (0..29)")
+    return ESP3Packet(
+        PACKET.RADIO_ERP1,
+        data=[
+            RORG.VLD,
+            (0x80 if settings.taught_in_devices else 0x00) | CMD_SET_LOCAL,
+            (0x20 if settings.local_control else 0x00) | channel,
+            0x00,
+            (0x80 if settings.night_indication else 0x00)
+            | (0x40 if settings.power_failure_detection else 0x00)
+            | (DEFAULT_STATES[settings.default_state] << 4),
+            *sender_id,
+            0x00,
+        ],
+        optional=build_radio_optional(destination),
+    )
+
+
 def build_measurement_query(
     sender_id: list[int], destination: list[int], channel: int, *, power: bool
 ) -> ESP3Packet:
@@ -630,6 +719,61 @@ class D201QueryRunner:
             )
             return "accepted"
         return outcome
+
+    async def async_set_local(
+        self, target: D201Target, settings: D201LocalSettings
+    ) -> str:
+        """Send one CMD 0x2, then one CMD 0x3, on an explicit form submission.
+
+        Returns ``no_base_id``, ``rejected``, ``unanswered``, ``mismatch`` or
+        ``reported``. CMD 0x4 carries only local control and power failure
+        detection: ``reported`` means those two match the request, and says
+        nothing about the other settings. Nothing is retried.
+        """
+        if not supports_local_settings(target.eep):
+            raise ValueError("CMD 0x2 is limited to D2-01-0A and D2-01-0B")
+        statuses: list[Any] = []
+
+        @callback
+        def _status_received(packet: Any) -> None:
+            if is_matching_response(packet, target, CMD_STATUS_QUERY):
+                statuses.append(parse_d2_01_actuator_status(list(packet.data)))
+
+        async with self._lock:
+            sender_id = get_gateway_base_id(self.gateway)
+            if sender_id is None:
+                return "no_base_id"
+            destination = list(target.dev_id)
+            outcome = await self._async_send_and_wait(
+                target,
+                CMD_SET_LOCAL,
+                build_set_local(sender_id, destination, target.channel, settings),
+                expect_response=False,
+            )
+            if outcome != "answered":
+                return outcome
+            unsubscribe = async_dispatcher_connect(
+                self.hass, SIGNAL_RECEIVE_MESSAGE, _status_received
+            )
+            try:
+                outcome = await self._async_send_and_wait(
+                    target,
+                    CMD_STATUS_QUERY,
+                    build_status_query(sender_id, destination, target.channel),
+                )
+            finally:
+                unsubscribe()
+        if outcome != "answered" or not statuses:
+            # The write left the dongle; only the read-back is missing.
+            return "unanswered"
+        status = statuses[-1]
+        if (
+            status.local_control_enabled is settings.local_control
+            and status.power_failure_detection_enabled
+            is settings.power_failure_detection
+        ):
+            return "reported"
+        return "mismatch"
 
     async def async_pilot_wire_set(self, target: D201Target, mode: int) -> str:
         """Run exactly CMD 0x8 → ESP3 result → CMD 0x9 → CMD 0xA.

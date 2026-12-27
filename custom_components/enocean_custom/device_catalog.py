@@ -65,7 +65,7 @@ def get_commissioning_profile(profile_id: object) -> CommissioningProfile | None
 
 # Teach-in categories a ProductRecipe can name. "none" covers RPS rockers,
 # which have no teach-in telegram at all (never confuse that with evidence).
-TEACH_IN_KINDS: Final = ("none", "4bs", "ute")
+TEACH_IN_KINDS: Final = ("none", "1bs", "4bs", "ute")
 _SUPPORT_VALUES: Final = ("supported", "manual", "unsupported")
 
 
