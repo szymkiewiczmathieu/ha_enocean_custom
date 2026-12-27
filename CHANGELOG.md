@@ -1,14 +1,50 @@
 # Changelog
 
+## 2.22.0 - 2026-12-27
+
+Eltako radio support, **experimental: not tested on real Eltako hardware**.
+The frames come from Eltako's own telegram document and the EEP specification.
+The idea of a cover positioned by run time is taken from
+[home-assistant-eltako](https://github.com/grimmpp/home-assistant-eltako) by
+Philipp Grimm (MIT, see `NOTICE`). If you own one of these devices, please
+report what works and what does not in an issue.
+
+### Features
+
+- **Eltako radio shutters** (FSB61, FSB71, FJ62): open, close, stop, position
+  and, with a slat time, tilt. The position is estimated from the run times you
+  enter and from the actuator's confirmations.
+- **Eltako radio relays** (FSR61, FR62): on and off, with the state taken from
+  the relay's confirmation.
+- **Three sensor profiles**: water leak (`F6-05-01`), push button (`F6-01-01`)
+  and single input contact with low battery (`A5-30-01`).
+- **Six Eltako recipes**: FSR61, FR62, FSB61, FSB71, FJ62 and FWS81.
+
+### Good to know
+
+- Confirmation telegrams must be enabled on the Eltako actuator. Without them
+  its state and position stay unknown.
+- To change the run times of a shutter, remove it and add it again.
+- **Existing `binary_sensor` devices declared as `F6-01-01`, `F6-05-01` or
+  `A5-30-01` are now decoded with their own profile**, so their state may
+  differ. The last two also lose their button event entity. Check automations
+  that use them.
+
+### Not included
+
+- Eltako's wired RS485 bus (Series 14), dimmers beyond the existing A5-38-08
+  support, and multi-channel relays.
+
 ## 2.21.0 - 2026-12-27
 
 Ideas and product data adapted from
 [NodOcean-for-HA](https://github.com/eHomeLabs/NodOcean-for-HA) (MIT, see
-`NOTICE`), checked against the EEP specification and NodOn's guides. The Eltako
-part takes its idea of a cover positioned by run time from
-[home-assistant-eltako](https://github.com/grimmpp/home-assistant-eltako) by
-Philipp Grimm (MIT, see `NOTICE`); its frames come from Eltako's own telegram
-document. Nothing below has been tested on real hardware yet.
+`NOTICE`), checked against the EEP specification and NodOn's guides.
+
+Hardware status: after the release, one D2-01-0B plug accepted the settings
+form and reported its new power failure detection value. Its LED, its state
+after a power cut and its paired switches have not been checked. Nothing else
+below has been tested on real hardware.
 
 ### Features
 
@@ -23,14 +59,6 @@ document. Nothing below has been tested on real hardware yet.
   CCS-2, TSB-2, SDO-2, SWO-2, PIR-2, STP-2 and STPH-2.
 - **Soft Button (`D2-03-0A`)**: battery level and a button event for short,
   double and long presses.
-- **Eltako radio shutters** (FSB61, FSB71, FJ62): open, close, stop, position
-  and, with a slat time, tilt. The position is estimated from the run times you
-  enter and from the actuator's confirmations.
-- **Eltako radio relays** (FSR61, FR62): on and off, with the state taken from
-  the relay's confirmation.
-- **Three sensor profiles**: water leak (`F6-05-01`), push button (`F6-01-01`)
-  and single input contact with low battery (`A5-30-01`).
-- **Six Eltako recipes**: FSR61, FR62, FSB61, FSB71, FJ62 and FWS81.
 
 ### Not included
 
