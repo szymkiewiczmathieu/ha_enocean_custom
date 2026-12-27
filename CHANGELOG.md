@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.21.0 - 2026-12-27
 
 Ideas and product data adapted from
 [NodOcean-for-HA](https://github.com/eHomeLabs/NodOcean-for-HA) (MIT, see
