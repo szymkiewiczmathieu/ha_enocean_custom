@@ -17,6 +17,16 @@ from .device_intelligence import (
     SupportVerdict,
 )
 from .eep_catalog import is_generic_supported
+from .eltako import (
+    COVER_EEP,
+    COVER_TYPES,
+    ELTAKO_TYPE,
+    MAX_TILT_SECONDS,
+    MAX_TRAVEL_SECONDS,
+    MIN_TRAVEL_SECONDS,
+    RELAY_EEP,
+    is_eltako_row,
+)
 from .identity import GENERIC_SENSOR_DEVICE_CLASS
 from .nodon import valid_nodon_asp_channel
 from .ubiwizz import UBIWIZZ_ACTUATOR_PROFILES, valid_ubiwizz_actuator_channel
@@ -126,8 +136,34 @@ def _validate_radio_metadata_identity(device: dict) -> dict:
     return device
 
 
+def _validate_eltako_fields(device: dict) -> None:
+    """Validate an Eltako relay or cover row (``eltako.py``)."""
+    if not device.get("sender_id"):
+        raise vol.Invalid("sender_id is required for Eltako actuators")
+    if device["sender_id"] == device["id"]:
+        raise vol.Invalid("sender_id must differ from the actuator id")
+    if device["channel"] != 0:
+        raise vol.Invalid("Eltako actuators support channel 0 only")
+    if device.get("actuator_profile") is not None:
+        raise vol.Invalid("Eltako actuators take no actuator_profile")
+    is_cover = device["platform"] == "cover"
+    eep = (device.get(CONF_RADIO_METADATA) or {}).get("eep")
+    expected = COVER_EEP if is_cover else RELAY_EEP
+    if eep not in (None, expected):
+        raise vol.Invalid(f"this Eltako actuator requires the {expected} EEP when set")
+    if is_cover and not (device.get("time_opens") and device.get("time_closes")):
+        raise vol.Invalid("time_opens and time_closes are required for Eltako covers")
+    if is_cover and device.get("time_tilts", 0) >= min(
+        device["time_opens"], device["time_closes"]
+    ):
+        raise vol.Invalid("time_tilts must be shorter than both run times")
+
+
 def _validate_platform_fields(device: dict) -> dict:
     """Validate and populate platform-specific UI fields."""
+    if is_eltako_row(device):
+        _validate_eltako_fields(device)
+        return device
     if device["platform"] == "switch":
         eep = (device.get(CONF_RADIO_METADATA) or {}).get("eep")
         if not valid_nodon_asp_channel(eep, device["channel"]):
@@ -195,6 +231,10 @@ def _validate_platform_fields(device: dict) -> dict:
     return device
 
 
+_TRAVEL_SECONDS = vol.All(
+    finite_float, vol.Range(min=MIN_TRAVEL_SECONDS, max=MAX_TRAVEL_SECONDS)
+)
+
 UI_DEVICE_SCHEMA = vol.Schema(
     vol.All(
         {
@@ -212,7 +252,15 @@ UI_DEVICE_SCHEMA = vol.Schema(
                 None, vol.In(UBIWIZZ_ACTUATOR_PROFILES)
             ),
             vol.Optional("switch_type", default=None): vol.Any(
-                None, vol.In(("default", "RPS"))
+                None, vol.In(("default", "RPS", ELTAKO_TYPE))
+            ),
+            # No default: rows stored before these fields existed keep their
+            # exact normalized form.
+            vol.Optional("cover_type"): vol.In(COVER_TYPES),
+            vol.Optional("time_opens"): _TRAVEL_SECONDS,
+            vol.Optional("time_closes"): _TRAVEL_SECONDS,
+            vol.Optional("time_tilts"): vol.All(
+                finite_float, vol.Range(min=0, max=MAX_TILT_SECONDS)
             ),
             vol.Optional("sender_id", default=None): vol.Any(None, ENOCEAN_ID),
             vol.Optional("id_switch", default=None): vol.Any(None, ENOCEAN_ID),
@@ -275,7 +323,7 @@ def used_sender_ids(rows: Any) -> list[list[int]]:
     ids: list[list[int]] = []
     for row in valid_ui_devices(rows):
         platform = row.get("platform")
-        if platform == "light" and row.get("sender_id"):
+        if (platform == "light" or is_eltako_row(row)) and row.get("sender_id"):
             ids.append(list(row["sender_id"]))
         elif platform == "climate" and row.get("id_switch"):
             ids.append(list(row["id_switch"]))

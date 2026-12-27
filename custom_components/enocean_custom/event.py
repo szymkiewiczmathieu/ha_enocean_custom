@@ -49,7 +49,9 @@ from .entity import EnOceanEntity
 from .identity import (
     A514_EEP,
     D2_14_30_EEP,
+    SINGLE_INPUT_EEP,
     SMOKE_EEP,
+    WATER_LEAK_EEP,
     is_soft_button_row,
     rocker_event_unique_id,
     soft_button_event_unique_id,
@@ -82,7 +84,9 @@ EVENT_TYPES: Final = tuple(
 )
 # EEPs whose primary binary_sensor entity is not EnOceanBinarySensor and so
 # never fires button_pressed: offering this companion for them would be dead.
-_NOT_A_ROCKER_EEPS: Final = frozenset((A514_EEP, SMOKE_EEP, D2_14_30_EEP))
+_NOT_A_ROCKER_EEPS: Final = frozenset(
+    (A514_EEP, SMOKE_EEP, D2_14_30_EEP, WATER_LEAK_EEP, SINGLE_INPUT_EEP)
+)
 
 # D2-03-0A offset 8, "Button Action" (EEPViewer D2-03-0A.pdf p.5); every other
 # value is reserved. The button sends its own long press telegram.

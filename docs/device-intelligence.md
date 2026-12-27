@@ -76,7 +76,7 @@ Alliance certification nor tested hardware.
 | `A5-12-01`   | `sensor.EnOceanPowerSensor` / `EnOceanEnergySensor` via `parse_eep(0x12, 0x01)`, plus additive `EnOceanA51201EnergySensor` in kWh; the historical Wh entity is unchanged | `sensor`                  | `assisted`                                                   | `supported` |
 | `A5-14-01`   | `binary_sensor.EnOceanA514Contact`; optional disabled-by-default diagnostic `sensor.EnOceanA514Voltage`                      | `binary_sensor`           | `automatic`                                                  | `supported` |
 | `A5-20-04`   | `climate.EnOceanClimate` valve control                                                                                       | `climate`                 | `yaml_only` (the options flow persists SRC-D08 only)         | `manual`    |
-| `A5-38-08`   | `light.EnOceanLight` commands and teach-in (transmit only)                                                                   | `light`                   | `assisted` (a sender identity is required)                   | `supported` |
+| `A5-38-08`   | `light.EnOceanLight` commands and teach-in (transmit only); `eltako_entities.EnOceanEltakoSwitch` for an Eltako relay, with its confirmation (`switch`, chosen by hand)                                                                   | `light`                   | `assisted` (a sender identity is required)                   | `supported` |
 | `D2-01-0A`   | `switch.EnOceanSwitch` D2 CMD `0x1` switching and CMD `0x4` feedback                                                         | `switch`                  | `manual` (EEP does not prove NodOn hardware)                 | `manual`    |
 | `D2-01-0B`   | `sensor._decode_d2_measurement` for D2-01 CMD `0x7`                                                                          | `sensor`                  | `assisted`                                                   | `supported` |
 | `D2-01-0C`   | additive six-mode `select.EnOceanD201PilotWireSelect`; explicit action sends CMD `0x8` then `0x9`, state comes only from CMD `0xA`; CMD `0x7` stays W/Wh | `switch`, `select`, `sensor` | `assisted` (profile must be declared)                     | `supported` |
@@ -85,6 +85,10 @@ Alliance certification nor tested hardware.
 | `D2-01-0E`   | `switch.EnOceanSwitch`, CMD `0x1` and CMD `0x4` (NodOn MSP-2); not hardware-validated | `switch` | `manual` | `manual` |
 | `D2-01-0F`   | `switch.EnOceanSwitch`, CMD `0x1` and CMD `0x4` (NodOn SIN-2-1-01); not hardware-validated | `switch` | `manual` | `manual` |
 | `F6-04-01`   | `binary_sensor.EnOceanBinarySensor`: card inserted `0x70` is on, card removed `0x00` is off (NodOn CCS-2); not hardware-validated | `binary_sensor` | `manual` | `manual` |
+| `F6-01-01`   | `binary_sensor.EnOceanPushButton`: pressed `0x10`, released `0x00`, read from the data byte; not hardware-validated | `binary_sensor` | `manual` | `manual` |
+| `F6-05-01`   | `binary_sensor.EnOceanWaterLeak`: value `0x11`, status `0x3x` wet and `0x2x` dry (Eltako FWS81); not hardware-validated | `binary_sensor` | `assisted` (profile must be declared) | `supported` |
+| `A5-30-01`   | `binary_sensor.EnOceanSingleInputContact` (on = open) plus a diagnostic low-battery entity; not hardware-validated | `binary_sensor` | `assisted` | `supported` |
+| `A5-3F-7F`   | `eltako_entities.EnOceanEltakoCover`: Eltako run-time drive command, position estimated; not hardware-validated | `cover` | `manual` (Eltako's own layout, not an Alliance EEP) | `manual` |
 | `D2-05-00`   | `cover.EnOceanCover`: CMD 0x1 position, CMD 0x2 stop, CMD 0x3 query, CMD 0x4 position/angle/lock feedback; TYPE 0x00 channel `0` only | `cover` | `assisted` (one output; profile remains an operator assertion) | `supported` |
 | `D2-14-30`   | `d2_14.decode_d2_14_30`: smoke alarm (row entity), sensor-fault and maintenance flags, temperature, humidity, energy storage, hygrothermal comfort, indoor air analysis, weeks since maintenance, remaining lifetime. Layout from two agreeing implementations (openHAB `D2_14_30.java`, FHEM `multiFuncSensor.30`); **not yet validated on a real detector** | `binary_sensor`           | `assisted` (profile must be declared)                        | `supported` |
 
@@ -156,6 +160,37 @@ value 0 denotes its first channel. Position state is feedback-only; a queued
 command or ESP3 OK never changes it. `RestoreEntity` restores the previous HA
 position as provisional history until real feedback arrives. The unique ID is
 the additive `<sender>-0-d2-05-00-cover`; existing identities do not change.
+
+### Eltako radio relays and covers
+
+Not tested on real hardware. The bytes come from Eltako's own document,
+*Inhalte der Eltako-Funktelegramme* (main catalogue, chapter T).
+
+| What | Page | DB3 DB2 DB1 DB0 |
+| --- | --- | --- |
+| Relay on / off (FSR61, FR62) | T-15, T-16 | `01 00 00 09` / `01 00 00 08` |
+| Relay teach-in | T-15, T-16 | `E0 40 0D 80` |
+| Cover up / down (FSB61, FSB71, FJ62) | T-15, T-16 | run time in 100 ms on two bytes, `01` up or `02` down, `0A` |
+| Cover stop | T-15, T-16 | `00 00 00 0A` |
+| Cover teach-in | T-15, T-16 | `FF F8 0D 80` |
+| Relay confirmation | T-17 | RPS `70` on, `50` off |
+| Cover confirmation | T-17 | RPS `01`/`02` start up/down, `70`/`50` end up/down; 4BS with the time really run when stopped early |
+
+To set one up:
+
+1. Add the device with the actuator's own radio ID, platform `switch` or
+   `cover`, type `eltako`. For a cover, enter the opening and closing times you
+   measured, and the slat time for a blind.
+2. Put the actuator in learning mode, then press **Teach in actuator** on the
+   device page.
+3. Enable the confirmation telegrams on the actuator. Without them the state
+   and the position stay unknown.
+
+The position is an estimate: only the two ends are confirmed
+(`position_estimated: false`). It moves with the run time the actuator reports,
+not with the command. A partial position is refused until one end has been
+reached once. If a start is never followed by an end or a stop, the position
+becomes unknown again. Nothing is transmitted when Home Assistant starts.
 
 The separate `d2_01_feedback_check` option verifies directed D2-01 CMD 0x1
 switch commands. EEP 2.6.7 p. 133 gives "Response Timing: None", so the
@@ -401,6 +436,9 @@ convenience, never proof**.
 | NodOn STPH-2-1-0x (temperature and humidity sensor) | `A5-04-01` | `sensor` | yes, not hardware-validated |
 | NodOn SIN-2-RS-01 (roller shutter module) | `D2-05-00` | `cover` | yes, as an operator assertion; no hardware validation is implied |
 | NodOn CWS-2-1-01 (wireless wall switch) | `F6-02-01` | `binary_sensor` | yes, informational only (RPS declares no EEP) |
+| Eltako FSR61, FR62 (radio relays) | `A5-38-08` | `switch` | yes, not hardware-validated; choose the type `eltako` |
+| Eltako FSB61, FSB71, FJ62 (radio cover actuators) | `A5-3F-7F` | `cover` | yes, not hardware-validated; choose the type `eltako` |
+| Eltako FWS81 (water leak sensor) | `F6-05-01` | `binary_sensor` | yes, not hardware-validated |
 | Eltako FT55 (wireless rocker) | `F6-02-01` | `binary_sensor` | yes, informational only |
 | HOPPE SecuSignal (window handle) | `F6-10-00` | `sensor` | yes |
 | Nexelec Insafe+ Origin (smoke / air quality) | `D2-14-30` | `binary_sensor` | yes |

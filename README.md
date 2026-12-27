@@ -575,6 +575,9 @@ automation from the blueprint and fill in the inputs.
   compatible actuator such as a NodOn SIN-2-RS-01, then open, close, stop or
   set its open percentage. Home Assistant follows CMD 0x4 position replies
   rather than estimating movement from elapsed time.
+- **Eltako radio relays and shutters.** FSR61, FR62, FSB61, FSB71 and FJ62 use
+  the type `eltako`. The position of a shutter is estimated from its run time;
+  see [the setup steps](docs/device-intelligence.md#eltako-radio-relays-and-covers).
 
 ## Supported devices
 
@@ -587,7 +590,8 @@ temperature/humidity profiles with a manual scale, D2-14-30/41 multi-sensors,
 the generic EEP.xml sensor decoder, A5-38-08 dimmer commands, A5-20-04 valves
 (YAML), D2-01 actuators (D2-01-0A/0B/08/12, with power and energy read on
 query for a metering TYPE such as D2-01-0B), D2-01-0C pilot-wire mode selects,
-and D2-05-00 TYPE 0x00 roller shutters. A5-20-01 and A5-20-06 valves
+D2-05-00 TYPE 0x00 roller shutters, Eltako radio relays and shutters, F6-05-01
+water leak sensors, F6-01-01 push buttons and A5-30-01 contacts. A5-20-01 and A5-20-06 valves
 are also implemented but **experimental and not validated on real
 hardware**: YAML-only, refused without an explicit `experimental_valve_ack:
 true`, see [docs/device-intelligence.md](docs/device-intelligence.md#experimental-valve-strategies-a5-20-01-and-a5-20-06).
@@ -619,6 +623,8 @@ true`, see [docs/device-intelligence.md](docs/device-intelligence.md#experimenta
   alarm and locking configuration is not written, and slat angle is not exposed
   as a tilt control. Validate commissioning, direction and physical limits on
   the exact shutter before automating it.
+- **Eltako relays and covers are frame-tested, not hardware-validated.** A cover
+  position is an estimate, and both need the actuator's confirmation telegrams.
 - **ESP3 `OK` only proves the dongle transmitted.** It never proves that a
   relay switched or that a device retained a pairing.
 - **Changing the availability, D2-01 or simulation settings still reloads the

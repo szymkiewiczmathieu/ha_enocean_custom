@@ -22,6 +22,9 @@
       },
       "climate_teach_in_actor_switch": {
         "default": "mdi:toggle-switch"
+      },
+      "eltako_teach_in": {
+        "default": "mdi:radio-tower"
       }
     },
     "select": {

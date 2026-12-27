@@ -154,6 +154,12 @@
         "keep": "Keep/save without proven commissioning",
         "delete": "Cancel commissioning"
       }
+    },
+    "cover_type": {
+      "options": {
+        "d2_05_00": "D2-05-00 (reports its position)",
+        "eltako": "Eltako FSB61, FSB71, FJ62 (estimated position)"
+      }
     }
   },
   "options": {
@@ -419,12 +425,21 @@
           "max_temp": "Maximum temperature",
           "min_temp": "Minimum temperature",
           "range_from": "Raw range start",
-          "range_to": "Raw range end"
+          "range_to": "Raw range end",
+          "cover_type": "Cover type",
+          "time_opens": "Opening time",
+          "time_closes": "Closing time",
+          "time_tilts": "Slat turning time"
         },
         "data_description": {
           "device_class": "What the device detects or measures: it sets the icon and the wording. Leave empty for a wall switch or a remote.",
           "channel": "Output of the module, counted from 0: 0 is the first output, 1 the second. Keep 0 for a module with a single output.",
-          "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one."
+          "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one. eltako is for an Eltako radio relay (FSR61, FR62...).",
+          "sender_id": "Eltako only: the ID Home Assistant transmits with. The suggested value is free; the actuator learns it with the teach-in button of the device page.",
+          "cover_type": "Eltako covers have no position sensor: Home Assistant estimates the position from the run times below.",
+          "time_opens": "Eltako only: measured time from fully closed to fully open.",
+          "time_closes": "Eltako only: measured time from fully open to fully closed.",
+          "time_tilts": "Eltako blinds only: time the slats need to turn completely. Leave empty for a shutter."
         }
       },
       "import_yaml": {
@@ -551,7 +566,7 @@
       "invalid_channel_rps": "RPS switches only support channel 0 or 1.",
       "invalid_channel": "Channel must be an exact integer between 0 and 31.",
       "invalid_sender_id": "Sender ID must be 4 hex bytes, e.g. 05:9F:89:34.",
-      "sender_id_collision": "This sender ID is already used by another light, climate actor or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
+      "sender_id_collision": "This sender ID is already used by another light, climate actor, Eltako actuator or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
       "invalid_qr_code": "This is not an EnOcean ID. Type eight characters in four pairs, such as 05:8F:22:33 (digits and the letters A to F), or paste the full text of the EnOcean QR code on the label. An ID longer than that (48 bits) is not supported.",
       "invalid_ute_target": "Enter the exact four-byte module EURID as AA:BB:CC:DD or a supported commissioning label.",
       "ute_not_ready": "Confirm that you will start the local PRESS sequence once the listener is armed.",
@@ -654,12 +669,21 @@
             "max_temp": "Maximum temperature",
             "min_temp": "Minimum temperature",
             "range_from": "Raw range start",
-            "range_to": "Raw range end"
+            "range_to": "Raw range end",
+            "cover_type": "Cover type",
+            "time_opens": "Opening time",
+            "time_closes": "Closing time",
+            "time_tilts": "Slat turning time"
           },
           "data_description": {
             "device_class": "What the device detects or measures: it sets the icon and the wording. Leave empty for a wall switch or a remote.",
             "channel": "Output of the module, counted from 0: 0 is the first output, 1 the second. Keep 0 for a module with a single output.",
-            "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one."
+            "switch_type": "Keep default for a relay or a plug: Home Assistant commands it directly (D2-01). RPS emulates a wall switch, for a module that was taught like one. eltako is for an Eltako radio relay (FSR61, FR62...).",
+            "sender_id": "Eltako only: the ID Home Assistant transmits with. The suggested value is free; the actuator learns it with the teach-in button of the device page.",
+            "cover_type": "Eltako covers have no position sensor: Home Assistant estimates the position from the run times below.",
+            "time_opens": "Eltako only: measured time from fully closed to fully open.",
+            "time_closes": "Eltako only: measured time from fully open to fully closed.",
+            "time_tilts": "Eltako blinds only: time the slats need to turn completely. Leave empty for a shutter."
           }
         },
         "reconfigure": {
@@ -686,7 +710,7 @@
         "invalid_channel": "Channel must be an exact integer between 0 and 31.",
         "invalid_channel_rps": "RPS switches only support channel 0 or 1.",
         "invalid_sender_id": "Sender ID must be 4 hex bytes, e.g. 05:9F:89:34.",
-        "sender_id_collision": "This sender ID is already used by another light, climate actor or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
+        "sender_id_collision": "This sender ID is already used by another light, climate actor, Eltako actuator or RPS-emulated switch. Each one needs a distinct virtual identity; the suggested value above is free.",
         "invalid_exact_integer": "Value must be an exact integer within the displayed bounds.",
         "invalid_number": "Value must be a finite number within the displayed bounds.",
         "invalid_temperature_range": "Minimum temperature must be lower than maximum temperature.",
@@ -746,6 +770,9 @@
       },
       "climate_teach_in_actor_switch": {
         "name": "Teach in climate rocker input"
+      },
+      "eltako_teach_in": {
+        "name": "Teach in actuator"
       }
     },
     "event": {
@@ -1033,6 +1060,14 @@
     "reload": {
       "name": "Reload EnOcean YAML platforms",
       "description": "Reload YAML-configured EnOcean platforms from the current configuration."
+    },
+    "eltako_switch_teach_in": {
+      "name": "Send Eltako relay teach-in",
+      "description": "Send the Eltako A5-38-08 teach-in telegram with the selected relay's sender ID. Put the relay in learning mode first."
+    },
+    "eltako_cover_teach_in": {
+      "name": "Send Eltako cover teach-in",
+      "description": "Send the Eltako run-time drive teach-in telegram with the selected cover's sender ID. Put the actuator in learning mode first."
     }
   },
   "device_automation": {
@@ -1086,6 +1121,12 @@
     },
     "pilot_wire_readback_timeout": {
       "message": "The pilot-wire command for {name} was sent, but no valid mode response arrived within 300 ms. The displayed mode was not changed. Check the actuator and try again."
+    },
+    "cover_position_unknown": {
+      "message": "The position of {name} is not known yet. Open or close it completely once, then try again."
+    },
+    "cover_moving": {
+      "message": "{name} is moving. Stop it or wait for the end of the run, then try again."
     }
   },
   "issues": {

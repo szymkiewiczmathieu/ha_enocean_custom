@@ -4,8 +4,11 @@
 
 Ideas and product data adapted from
 [NodOcean-for-HA](https://github.com/eHomeLabs/NodOcean-for-HA) (MIT, see
-`NOTICE`), checked against the EEP specification and NodOn's guides. Nothing
-below has been tested on real hardware yet.
+`NOTICE`), checked against the EEP specification and NodOn's guides. The Eltako
+part takes its idea of a cover positioned by run time from
+[home-assistant-eltako](https://github.com/grimmpp/home-assistant-eltako) by
+Philipp Grimm (MIT, see `NOTICE`); its frames come from Eltako's own telegram
+document. Nothing below has been tested on real hardware yet.
 
 ### Features
 
@@ -20,6 +23,14 @@ below has been tested on real hardware yet.
   CCS-2, TSB-2, SDO-2, SWO-2, PIR-2, STP-2 and STPH-2.
 - **Soft Button (`D2-03-0A`)**: battery level and a button event for short,
   double and long presses.
+- **Eltako radio shutters** (FSB61, FSB71, FJ62): open, close, stop, position
+  and, with a slat time, tilt. The position is estimated from the run times you
+  enter and from the actuator's confirmations.
+- **Eltako radio relays** (FSR61, FR62): on and off, with the state taken from
+  the relay's confirmation.
+- **Three sensor profiles**: water leak (`F6-05-01`), push button (`F6-01-01`)
+  and single input contact with low battery (`A5-30-01`).
+- **Six Eltako recipes**: FSR61, FR62, FSB61, FSB71, FJ62 and FWS81.
 
 ### Not included
 

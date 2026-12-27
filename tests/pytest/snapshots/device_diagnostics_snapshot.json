@@ -24,6 +24,7 @@
     {
       "actuator_profile": null,
       "channel": 0,
+      "cover_type": null,
       "device_class": null,
       "platform": "switch",
       "profile": {},

@@ -154,6 +154,12 @@
         "keep": "Behalten/speichern ohne nachgewiesene Inbetriebnahme",
         "delete": "Inbetriebnahme abbrechen"
       }
+    },
+    "cover_type": {
+      "options": {
+        "d2_05_00": "D2-05-00 (meldet seine Position)",
+        "eltako": "Eltako FSB61, FSB71, FJ62 (geschätzte Position)"
+      }
     }
   },
   "options": {
@@ -419,12 +425,21 @@
           "max_temp": "Maximaltemperatur",
           "min_temp": "Minimaltemperatur",
           "range_from": "Rohwertbereich Anfang",
-          "range_to": "Rohwertbereich Ende"
+          "range_to": "Rohwertbereich Ende",
+          "cover_type": "Rollladentyp",
+          "time_opens": "Öffnungszeit",
+          "time_closes": "Schließzeit",
+          "time_tilts": "Wendezeit der Lamellen"
         },
         "data_description": {
           "device_class": "Was das Gerät erkennt oder misst: Das bestimmt Symbol und Wortlaut. Für einen Wandtaster oder eine Fernbedienung leer lassen.",
           "channel": "Ausgang des Moduls, ab 0 gezählt: 0 ist der erste Ausgang, 1 der zweite. Bei einem Modul mit nur einem Ausgang 0 belassen.",
-          "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde."
+          "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde. eltako ist für ein Eltako-Funkrelais (FSR61, FR62...).",
+          "sender_id": "Nur Eltako: die ID, mit der Home Assistant sendet. Der vorgeschlagene Wert ist frei; der Aktor lernt sie über die Einlern-Taste auf der Geräteseite.",
+          "cover_type": "Eltako-Aktoren haben keinen Positionssensor: Home Assistant schätzt die Position aus den Laufzeiten unten.",
+          "time_opens": "Nur Eltako: gemessene Zeit von ganz geschlossen bis ganz geöffnet.",
+          "time_closes": "Nur Eltako: gemessene Zeit von ganz geöffnet bis ganz geschlossen.",
+          "time_tilts": "Nur Eltako-Jalousien: Zeit für eine vollständige Drehung der Lamellen. Für einen Rollladen leer lassen."
         }
       },
       "import_yaml": {
@@ -551,7 +566,7 @@
       "invalid_channel_rps": "RPS-Schalter unterstützen nur Kanal 0 oder 1.",
       "invalid_channel": "Der Kanal muss eine exakte ganze Zahl zwischen 0 und 31 sein.",
       "invalid_sender_id": "Die Sender-ID muss aus 4 Hex-Bytes bestehen, z. B. 05:9F:89:34.",
-      "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
+      "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor, einem Eltako-Aktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
       "invalid_qr_code": "Das ist keine EnOcean-ID. Geben Sie acht Zeichen in vier Paaren ein, zum Beispiel 05:8F:22:33 (Ziffern und die Buchstaben A bis F), oder fügen Sie den vollständigen Text des EnOcean-QR-Codes vom Etikett ein. Eine längere ID (48 Bit) wird nicht unterstützt.",
       "invalid_ute_target": "Geben Sie die exakte Vier-Byte-EURID des Moduls als AA:BB:CC:DD oder ein unterstütztes Inbetriebnahme-Etikett ein.",
       "ute_not_ready": "Bestätigen Sie, dass Sie die lokale PRESS-Sequenz starten, sobald der Empfänger scharf ist.",
@@ -654,12 +669,21 @@
             "max_temp": "Maximaltemperatur",
             "min_temp": "Minimaltemperatur",
             "range_from": "Rohwertbereich Anfang",
-            "range_to": "Rohwertbereich Ende"
+            "range_to": "Rohwertbereich Ende",
+            "cover_type": "Rollladentyp",
+            "time_opens": "Öffnungszeit",
+            "time_closes": "Schließzeit",
+            "time_tilts": "Wendezeit der Lamellen"
           },
           "data_description": {
             "device_class": "Was das Gerät erkennt oder misst: Das bestimmt Symbol und Wortlaut. Für einen Wandtaster oder eine Fernbedienung leer lassen.",
             "channel": "Ausgang des Moduls, ab 0 gezählt: 0 ist der erste Ausgang, 1 der zweite. Bei einem Modul mit nur einem Ausgang 0 belassen.",
-            "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde."
+            "switch_type": "Für ein Relais oder einen Zwischenstecker default belassen: Home Assistant steuert es direkt (D2-01). RPS emuliert einen Wandtaster, für ein Modul, das so eingelernt wurde. eltako ist für ein Eltako-Funkrelais (FSR61, FR62...).",
+            "sender_id": "Nur Eltako: die ID, mit der Home Assistant sendet. Der vorgeschlagene Wert ist frei; der Aktor lernt sie über die Einlern-Taste auf der Geräteseite.",
+            "cover_type": "Eltako-Aktoren haben keinen Positionssensor: Home Assistant schätzt die Position aus den Laufzeiten unten.",
+            "time_opens": "Nur Eltako: gemessene Zeit von ganz geschlossen bis ganz geöffnet.",
+            "time_closes": "Nur Eltako: gemessene Zeit von ganz geöffnet bis ganz geschlossen.",
+            "time_tilts": "Nur Eltako-Jalousien: Zeit für eine vollständige Drehung der Lamellen. Für einen Rollladen leer lassen."
           }
         },
         "reconfigure": {
@@ -686,7 +710,7 @@
         "invalid_channel": "Der Kanal muss eine exakte ganze Zahl zwischen 0 und 31 sein.",
         "invalid_channel_rps": "RPS-Schalter unterstützen nur Kanal 0 oder 1.",
         "invalid_sender_id": "Die Sender-ID muss aus 4 Hex-Bytes bestehen, z. B. 05:9F:89:34.",
-        "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
+        "sender_id_collision": "Diese Sender-ID wird bereits von einer anderen Leuchte, einem Klimaaktor, einem Eltako-Aktor oder einem RPS-emulierten Schalter verwendet. Jeder braucht eine eigene virtuelle Identität; der oben vorgeschlagene Wert ist frei.",
         "invalid_exact_integer": "Der Wert muss eine exakte ganze Zahl innerhalb der angezeigten Grenzen sein.",
         "invalid_number": "Der Wert muss eine endliche Zahl innerhalb der angezeigten Grenzen sein.",
         "invalid_temperature_range": "Die Minimaltemperatur muss unter der Maximaltemperatur liegen.",
@@ -746,6 +770,9 @@
       },
       "climate_teach_in_actor_switch": {
         "name": "Klima-Tastereingang einlernen"
+      },
+      "eltako_teach_in": {
+        "name": "Aktor einlernen"
       }
     },
     "event": {
@@ -1033,6 +1060,14 @@
     "reload": {
       "name": "EnOcean-YAML-Plattformen neu laden",
       "description": "Lädt die per YAML konfigurierten EnOcean-Plattformen aus der aktuellen Konfiguration neu."
+    },
+    "eltako_switch_teach_in": {
+      "name": "Eltako-Relais-Einlernen senden",
+      "description": "Sendet das Eltako-A5-38-08-Einlerntelegramm mit der Sender-ID des ausgewählten Relais. Das Relais zuerst in den Einlernmodus versetzen."
+    },
+    "eltako_cover_teach_in": {
+      "name": "Eltako-Rollladen-Einlernen senden",
+      "description": "Sendet das Eltako-Einlerntelegramm für Fahrbefehle mit Laufzeit mit der Sender-ID des ausgewählten Rollladens. Den Aktor zuerst in den Einlernmodus versetzen."
     }
   },
   "device_automation": {
@@ -1086,6 +1121,12 @@
     },
     "pilot_wire_readback_timeout": {
       "message": "Der Pilotdraht-Befehl für {name} wurde gesendet, aber innerhalb von 300 ms ging keine gültige Modusantwort ein. Der angezeigte Modus wurde nicht geändert. Prüfen Sie den Aktor und versuchen Sie es erneut."
+    },
+    "cover_position_unknown": {
+      "message": "Die Position von {name} ist noch nicht bekannt. Einmal ganz öffnen oder schließen, dann erneut versuchen."
+    },
+    "cover_moving": {
+      "message": "{name} ist in Bewegung. Anhalten oder das Ende der Fahrt abwarten, dann erneut versuchen."
     }
   },
   "issues": {

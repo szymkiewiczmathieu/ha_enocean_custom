@@ -264,7 +264,18 @@ class ConfigurationTests(unittest.TestCase):
         schema = device_details_schema(
             "cover", suggested_sender_id="", declared_eep=None
         )
-        self.assertEqual(len(schema.schema), 1)
+        self.assertEqual(
+            [str(key) for key in schema.schema],
+            [
+                "channel",
+                "cover_type",
+                "sender_id",
+                "time_opens",
+                "time_closes",
+                "time_tilts",
+            ],
+        )
+        self.assertEqual(schema({"channel": 0})["cover_type"], "d2_05_00")
         outcome = validate_device_details(
             "cover",
             {"channel": 0},

@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any, Final
 
+from .eltako import ELTAKO_TYPE, is_eltako_row
 from .enocean_library.utils import combine_hex
 
 # Sensor entity description keys; each is the suffix of that entity's unique_id.
@@ -75,6 +76,13 @@ D2_14_30_SENSOR_KEYS: Final = (
     "d2_14_30_remaining_life",
 )
 
+# F6-05-01 water leak and A5-30-01 contact rows keep the historical primary
+# identity of a binary_sensor row; the battery companion of A5-30-01 is new.
+WATER_LEAK_EEP: Final = "F6-05-01"
+PUSH_BUTTON_EEP: Final = "F6-01-01"
+SINGLE_INPUT_EEP: Final = "A5-30-01"
+SINGLE_INPUT_BATTERY_UNIQUE_ID_SUFFIX: Final = "-a5-30-01-battery-low"
+
 # Generic EEP.xml-driven sensor rows (2.10.0): ``device_class: eep`` plus a
 # generic profile in ``radio_metadata.eep``. One entity per exposed field,
 # keyed by the specification shortcut (``<id>-eep_tmp``, ``<id>-eep_hum``).
@@ -134,6 +142,16 @@ def climate_unique_id(dev_id: list[int], channel: int = 0) -> str:
 def cover_unique_id(dev_id: list[int], channel: int = 0) -> str:
     """Return the additive identity of a D2-05-00 cover (2.13)."""
     return f"{combine_hex(dev_id)}-{channel}-d2-05-00-cover"
+
+
+def eltako_cover_unique_id(dev_id: list[int]) -> str:
+    """Return the identity of an Eltako run-time cover."""
+    return f"{combine_hex(dev_id)}-a5-3f-7f-cover"
+
+
+def single_input_battery_unique_id(dev_id: list[int]) -> str:
+    """Return the identity of the A5-30-01 low-battery companion."""
+    return f"{combine_hex(dev_id)}{SINGLE_INPUT_BATTERY_UNIQUE_ID_SUFFIX}"
 
 
 def binary_sensor_unique_id(dev_id: list[int], device_class: object) -> str:
@@ -248,6 +266,9 @@ def teach_in_button_identities(
             ("button", f"{target}-teach-in"),
             ("button", f"{target}-teach-in-rocker"),
         )
+    if is_eltako_row(device):
+        target = ui_device_entity_identities(device)[0][1]
+        return (("button", f"{target}-teach-in"),)
     return ()
 
 
@@ -407,6 +428,8 @@ def ui_device_entity_identities(
     if platform == "climate":
         return ((platform, climate_unique_id(dev_id)),)
     if platform == "cover":
+        if device.get("cover_type") == ELTAKO_TYPE:
+            return ((platform, eltako_cover_unique_id(dev_id)),)
         return ((platform, cover_unique_id(dev_id, device["channel"])),)
     if platform == "light":
         return ((platform, light_unique_id(dev_id, device.get("sender_id"))),)
@@ -422,6 +445,8 @@ def ui_device_entity_identities(
         primary = (platform, binary_sensor_unique_id(dev_id, device["device_class"]))
         if metadata.get("eep") == SMOKE_EEP:
             return (primary, (platform, smoke_battery_low_unique_id(dev_id)))
+        if metadata.get("eep") == SINGLE_INPUT_EEP:
+            return (primary, (platform, single_input_battery_unique_id(dev_id)))
         return (primary,)
     if platform == "sensor":
         if device.get("device_class") == GENERIC_SENSOR_DEVICE_CLASS:

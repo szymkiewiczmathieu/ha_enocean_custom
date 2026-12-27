@@ -53,6 +53,7 @@ _ROW_SHAPE_FIELDS = (
     "device_class",
     "channel",
     "switch_type",
+    "cover_type",
     "actuator_profile",
 )
 _METADATA_SHAPE_FIELDS = (

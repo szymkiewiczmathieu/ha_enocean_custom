@@ -1,4 +1,4 @@
-"""Cover platform for D2-05-00 roller shutters and blinds."""
+"""Cover platform: D2-05-00 actuators and Eltako run-time actuators."""
 
 from __future__ import annotations
 
@@ -16,11 +16,12 @@ from homeassistant.components.cover import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_platform
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, LOGGER
+from .const import DOMAIN, LOGGER, SERVICE_ELTAKO_COVER_TEACH_IN
 from .d2_05 import (
     build_position_command,
     build_query_command,
@@ -32,6 +33,8 @@ from .device_rows import (
     async_connect_subentry_setup,
     rows_by_subentry,
 )
+from .eltako import ELTAKO_TYPE, CoverTimes
+from .eltako_entities import EnOceanEltakoCover
 from .entity import EnOceanEntity, get_gateway_base_id
 from .identity import cover_unique_id, device_names_by_sender, row_names_the_device
 from .runtime import get_gateway
@@ -44,16 +47,25 @@ STARTUP_QUERY_BASE_ID_WAIT_SECONDS = 20.0
 POST_STOP_QUERY_DELAY_SECONDS = 2.0
 
 
-def _cover_entities(rows: list[dict]) -> list[EnOceanCover]:
-    """Build the D2-05-00 cover rows of one device group."""
+def _cover_entities(rows: list[dict]) -> list[EnOceanCover | EnOceanEltakoCover]:
+    """Build the cover rows of one device group."""
     names_by_sender = device_names_by_sender(rows)
-    entities: list[EnOceanCover] = []
+    entities: list[EnOceanCover | EnOceanEltakoCover] = []
     for row in rows:
         if row["platform"] != "cover":
             continue
-        entity = EnOceanCover(
-            row["id"], row["name"], row["channel"]
-        ).set_radio_metadata(row.get("radio_metadata"))
+        if row.get("cover_type") == ELTAKO_TYPE:
+            entity = EnOceanEltakoCover(
+                row["id"],
+                row["name"],
+                row["sender_id"],
+                CoverTimes(
+                    row["time_opens"], row["time_closes"], row.get("time_tilts", 0.0)
+                ),
+            )
+        else:
+            entity = EnOceanCover(row["id"], row["name"], row["channel"])
+        entity.set_radio_metadata(row.get("radio_metadata"))
         if row_names_the_device(row, names_by_sender):
             entity._attr_has_entity_name = True
             entity._attr_name = None
@@ -72,6 +84,14 @@ async def async_setup_entry(
             async_add_entities, _cover_entities(rows), subentry_id, rows
         )
     async_connect_subentry_setup(hass, entry, async_add_entities, _cover_entities)
+    try:
+        platform = entity_platform.async_get_current_platform()
+    except RuntimeError:
+        # Direct unit calls have no active EntityPlatform.
+        return
+    platform.async_register_entity_service(
+        SERVICE_ELTAKO_COVER_TEACH_IN, {}, "async_eltako_teach_in"
+    )
 
 
 class EnOceanCover(EnOceanEntity, CoverEntity, RestoreEntity):

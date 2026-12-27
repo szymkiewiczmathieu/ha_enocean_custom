@@ -25,19 +25,26 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, SERVICE_SEND_TEACH_IN
+from .const import (
+    DOMAIN,
+    SERVICE_ELTAKO_COVER_TEACH_IN,
+    SERVICE_ELTAKO_SWITCH_TEACH_IN,
+    SERVICE_SEND_TEACH_IN,
+)
 from .d2_01 import D201Target, d2_01_targets, get_d2_01_runner
 from .device_rows import (
     add_entities_for_group,
     async_connect_subentry_setup,
     rows_by_subentry,
 )
+from .eltako import is_eltako_row
 from .entity import EnOceanEntity, get_gateway_base_id
 from .identity import (
     climate_unique_id,
     d2_01_refresh_unique_id,
     light_unique_id,
     teach_in_button_identities,
+    ui_device_entity_identities,
 )
 from .runtime import get_gateway
 
@@ -55,22 +62,26 @@ def _teach_in_buttons(rows: list[dict]) -> list[EnOceanTeachInButton]:
     entities: list[EnOceanTeachInButton] = []
     for row in rows:
         platform = row["platform"]
-        if platform not in ("light", "climate"):
-            continue
         target_domain = platform
-        target_unique_id = (
-            light_unique_id(row["id"], row.get("sender_id"))
-            if platform == "light"
-            else climate_unique_id(row["id"])
-        )
-        actions = (
-            ((SERVICE_SEND_TEACH_IN, "light_teach_in"),)
-            if platform == "light"
-            else (
+        if platform == "light":
+            target_unique_id = light_unique_id(row["id"], row.get("sender_id"))
+            actions = ((SERVICE_SEND_TEACH_IN, "light_teach_in"),)
+        elif platform == "climate":
+            target_unique_id = climate_unique_id(row["id"])
+            actions = (
                 ("climate_teach_in_actor", "climate_teach_in_actor"),
                 ("climate_teach_in_actor_switch", "climate_teach_in_actor_switch"),
             )
-        )
+        elif is_eltako_row(row):
+            target_unique_id = ui_device_entity_identities(row)[0][1]
+            service = (
+                SERVICE_ELTAKO_COVER_TEACH_IN
+                if platform == "cover"
+                else SERVICE_ELTAKO_SWITCH_TEACH_IN
+            )
+            actions = ((service, "eltako_teach_in"),)
+        else:
+            continue
         identities = teach_in_button_identities(row)
         for (service, translation_key), (_domain, unique_id) in zip(
             actions, identities, strict=True

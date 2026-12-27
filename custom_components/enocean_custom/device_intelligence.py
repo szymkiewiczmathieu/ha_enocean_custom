@@ -170,6 +170,15 @@ EEP_IMPLEMENTATIONS: Mapping[str, EEPImplementation] = MappingProxyType(
         # binary_sensor.EnOceanBinarySensor: the card's N-message (inserted)
         # reads as pressed/on, its U-message (removed) as released/off.
         "F6-04-01": EEPImplementation(("binary_sensor",), ConfigMode.MANUAL),
+        # binary_sensor.EnOceanPushButton: DB0 bit 4, whatever the status bits.
+        "F6-01-01": EEPImplementation(("binary_sensor",), ConfigMode.MANUAL),
+        # binary_sensor.EnOceanWaterLeak; RPS never declares its EEP.
+        "F6-05-01": EEPImplementation(("binary_sensor",), ConfigMode.ASSISTED),
+        # binary_sensor.EnOceanSingleInputContact plus the battery companion.
+        "A5-30-01": EEPImplementation(("binary_sensor",), ConfigMode.ASSISTED),
+        # Eltako's own run-time drive command (eltako.py), not an Alliance EEP
+        # layout: other Eltako devices share the number, so never automatic.
+        "A5-3F-7F": EEPImplementation(("cover",), ConfigMode.MANUAL),
         # D2-05-00 TYPE 0x00 actuator with position/angle feedback; one cover,
         # channel fixed to zero (EEP 2.6.7 pp. 157-159).
         "D2-05-00": EEPImplementation(("cover",), ConfigMode.ASSISTED),

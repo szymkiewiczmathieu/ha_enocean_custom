@@ -44,6 +44,15 @@ from .device_intelligence import (
     recommended_platform,
 )
 from .eep_catalog import generic_profiles, is_generic_supported
+from .eltako import (
+    COVER_TYPE_D2_05,
+    COVER_TYPES,
+    ELTAKO_TYPE,
+    MAX_TILT_SECONDS,
+    MAX_TRAVEL_SECONDS,
+    MIN_TRAVEL_SECONDS,
+    is_eltako_row,
+)
 from .identity import GENERIC_SENSOR_DEVICE_CLASS, ui_device_entity_identities
 from .light import CONF_SENDER_ID
 from .schema import CONF_RADIO_METADATA, UI_CLIMATE_DEVICE_TYPES, UI_DEVICE_SCHEMA
@@ -191,6 +200,61 @@ def device_form_schema(
     return vol.Schema(schema)
 
 
+CONF_COVER_TYPE = "cover_type"
+CONF_TIME_OPENS, CONF_TIME_CLOSES = "time_opens", "time_closes"
+CONF_TIME_TILTS = "time_tilts"
+_COVER_TIME_FIELDS = (
+    (CONF_TIME_OPENS, MIN_TRAVEL_SECONDS, MAX_TRAVEL_SECONDS),
+    (CONF_TIME_CLOSES, MIN_TRAVEL_SECONDS, MAX_TRAVEL_SECONDS),
+    (CONF_TIME_TILTS, 0.0, MAX_TILT_SECONDS),
+)
+
+
+def _text_selector() -> selector.TextSelector:
+    return selector.TextSelector(
+        selector.TextSelectorConfig(type=selector.TextSelectorType.TEXT)
+    )
+
+
+def _eltako_sender_key(suggested_sender_id: str) -> vol.Optional:
+    """Return the sender field of a form where only the Eltako type uses it."""
+    if suggested_sender_id:
+        return vol.Optional(CONF_SENDER_ID, default=suggested_sender_id)
+    return vol.Optional(CONF_SENDER_ID)
+
+
+def _eltako_details(
+    platform: str,
+    values: dict[str, Any],
+    captured_id: list[int],
+    used_sender_ids: list[list[int]],
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """Validate the Eltako fields; return ``(row fields, errors)``."""
+    if exact_int(values.get(CONF_CHANNEL, 0)) != 0:
+        return {}, {CONF_CHANNEL: "invalid_channel"}
+    sender_id = parse_sender_id(values.get(CONF_SENDER_ID))
+    if sender_id is None:
+        return {}, {CONF_SENDER_ID: "invalid_sender_id"}
+    if sender_id in used_sender_ids or sender_id == captured_id:
+        return {}, {CONF_SENDER_ID: "sender_id_collision"}
+    fields: dict[str, Any] = {"sender_id": sender_id}
+    if platform == "cover":
+        fields[CONF_COVER_TYPE] = ELTAKO_TYPE
+        for field_name, minimum, maximum in _COVER_TIME_FIELDS:
+            raw = values.get(field_name)
+            if raw is None and field_name == CONF_TIME_TILTS:
+                raw = 0
+            seconds = finite_float(raw)
+            if seconds is None or not minimum <= seconds <= maximum:
+                return {}, {field_name: "invalid_number"}
+            fields[field_name] = seconds
+        if fields[CONF_TIME_TILTS] >= min(
+            fields[CONF_TIME_OPENS], fields[CONF_TIME_CLOSES]
+        ):
+            return {}, {CONF_TIME_TILTS: "invalid_number"}
+    return fields, {}
+
+
 def device_details_schema(
     platform: str, *, suggested_sender_id: str, declared_eep: str | None
 ) -> vol.Schema:
@@ -215,9 +279,10 @@ def device_details_schema(
         )
         schema_dict[vol.Required(CONF_SWITCH_TYPE, default="default")] = (
             selector.SelectSelector(
-                selector.SelectSelectorConfig(options=list(SWITCH_TYPES))
+                selector.SelectSelectorConfig(options=[*SWITCH_TYPES, ELTAKO_TYPE])
             )
         )
+        schema_dict[_eltako_sender_key(suggested_sender_id)] = _text_selector()
     elif platform == "cover":
         # D2-05-00 TYPE 0x00 has one output (EEP 2.6.7 pp. 157-158).
         schema_dict[vol.Optional(CONF_CHANNEL, default=0)] = selector.NumberSelector(
@@ -228,6 +293,24 @@ def device_details_schema(
                 mode=selector.NumberSelectorMode.BOX,
             )
         )
+        schema_dict[vol.Required(CONF_COVER_TYPE, default=COVER_TYPE_D2_05)] = (
+            selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=list(COVER_TYPES), translation_key=CONF_COVER_TYPE
+                )
+            )
+        )
+        schema_dict[_eltako_sender_key(suggested_sender_id)] = _text_selector()
+        for field_name, minimum, maximum in _COVER_TIME_FIELDS:
+            schema_dict[vol.Optional(field_name)] = selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=minimum,
+                    max=maximum,
+                    step=0.1,
+                    unit_of_measurement="s",
+                    mode=selector.NumberSelectorMode.BOX,
+                )
+            )
     elif platform == "light":
         schema_dict[vol.Required(CONF_SENDER_ID, default=suggested_sender_id)] = (
             selector.TextSelector(
@@ -360,8 +443,16 @@ def validate_device_details(
     """
     outcome = DeviceDetailsOutcome(radio_metadata=radio_metadata)
     values = dict(user_input)
+    eltako_fields: dict[str, Any] = {}
 
-    if platform == "switch":
+    if is_eltako_row({**values, CONF_PLATFORM: platform}):
+        channel = 0
+        eltako_fields, outcome.errors = _eltako_details(
+            platform, values, captured_id, used_sender_ids
+        )
+        if outcome.errors:
+            return outcome
+    elif platform == "switch":
         channel = exact_int(values.get(CONF_CHANNEL, 0))
         if channel is None or not 0 <= channel <= 31:
             outcome.errors = {CONF_CHANNEL: "invalid_channel"}
@@ -496,6 +587,7 @@ def validate_device_details(
         "min_temp": values.get(CONF_MIN_TEMP, 0),
         "range_from": values.get(CONF_RANGE_FROM, 255),
         "range_to": values.get(CONF_RANGE_TO, 0),
+        **eltako_fields,
     }
     try:
         outcome.row = UI_DEVICE_SCHEMA(device)

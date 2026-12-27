@@ -154,6 +154,12 @@
         "keep": "Garder/enregistrer sans commissioning prouvé",
         "delete": "Annuler le commissioning"
       }
+    },
+    "cover_type": {
+      "options": {
+        "d2_05_00": "D2-05-00 (indique sa position)",
+        "eltako": "Eltako FSB61, FSB71, FJ62 (position estimée)"
+      }
     }
   },
   "options": {
@@ -419,12 +425,21 @@
           "max_temp": "Température maximale",
           "min_temp": "Température minimale",
           "range_from": "Début de la plage brute",
-          "range_to": "Fin de la plage brute"
+          "range_to": "Fin de la plage brute",
+          "cover_type": "Type de volet",
+          "time_opens": "Temps d'ouverture",
+          "time_closes": "Temps de fermeture",
+          "time_tilts": "Temps de rotation des lames"
         },
         "data_description": {
           "device_class": "Ce que l'appareil détecte ou mesure : cela règle l'icône et les mots affichés. Laissez vide pour un interrupteur mural ou une télécommande.",
           "channel": "Sortie du module, comptée à partir de 0 : 0 est la première sortie, 1 la seconde. Gardez 0 pour un module à une seule sortie.",
-          "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon."
+          "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon. eltako correspond à un relais radio Eltako (FSR61, FR62...).",
+          "sender_id": "Eltako uniquement : l'ID avec lequel Home Assistant émet. La valeur suggérée est libre ; le module l'apprend avec le bouton d'appairage de la page de l'appareil.",
+          "cover_type": "Les volets Eltako n'ont pas de capteur de position : Home Assistant l'estime à partir des temps ci-dessous.",
+          "time_opens": "Eltako uniquement : temps mesuré de complètement fermé à complètement ouvert.",
+          "time_closes": "Eltako uniquement : temps mesuré de complètement ouvert à complètement fermé.",
+          "time_tilts": "Stores Eltako à lames uniquement : temps d'une rotation complète des lames. Laissez vide pour un volet roulant."
         }
       },
       "import_yaml": {
@@ -551,7 +566,7 @@
       "invalid_channel_rps": "Un interrupteur RPS n'accepte que le canal 0 ou 1.",
       "invalid_channel": "Le canal doit être un entier exact entre 0 et 31.",
       "invalid_sender_id": "L'ID émetteur doit être 4 octets hex, ex. 05:9F:89:34.",
-      "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
+      "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique, un module Eltako ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
       "invalid_qr_code": "Ce n'est pas un ID EnOcean. Saisissez huit caractères en quatre paires, par exemple 05:8F:22:33 (chiffres et lettres de A à F), ou collez le texte complet du code QR EnOcean de l'étiquette. Un ID plus long (48 bits) n'est pas pris en charge.",
       "invalid_ute_target": "Saisissez l'EURID exact à quatre octets au format AA:BB:CC:DD ou une étiquette de commissioning prise en charge.",
       "ute_not_ready": "Confirmez que vous lancerez la séquence PRESS locale une fois l’écoute armée.",
@@ -654,12 +669,21 @@
             "max_temp": "Température maximale",
             "min_temp": "Température minimale",
             "range_from": "Début de la plage brute",
-            "range_to": "Fin de la plage brute"
+            "range_to": "Fin de la plage brute",
+            "cover_type": "Type de volet",
+            "time_opens": "Temps d'ouverture",
+            "time_closes": "Temps de fermeture",
+            "time_tilts": "Temps de rotation des lames"
           },
           "data_description": {
             "device_class": "Ce que l'appareil détecte ou mesure : cela règle l'icône et les mots affichés. Laissez vide pour un interrupteur mural ou une télécommande.",
             "channel": "Sortie du module, comptée à partir de 0 : 0 est la première sortie, 1 la seconde. Gardez 0 pour un module à une seule sortie.",
-            "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon."
+            "switch_type": "Gardez default pour un relais ou une prise : Home Assistant le commande directement (D2-01). RPS imite un interrupteur mural, pour un module appairé de cette façon. eltako correspond à un relais radio Eltako (FSR61, FR62...).",
+            "sender_id": "Eltako uniquement : l'ID avec lequel Home Assistant émet. La valeur suggérée est libre ; le module l'apprend avec le bouton d'appairage de la page de l'appareil.",
+            "cover_type": "Les volets Eltako n'ont pas de capteur de position : Home Assistant l'estime à partir des temps ci-dessous.",
+            "time_opens": "Eltako uniquement : temps mesuré de complètement fermé à complètement ouvert.",
+            "time_closes": "Eltako uniquement : temps mesuré de complètement ouvert à complètement fermé.",
+            "time_tilts": "Stores Eltako à lames uniquement : temps d'une rotation complète des lames. Laissez vide pour un volet roulant."
           }
         },
         "reconfigure": {
@@ -686,7 +710,7 @@
         "invalid_channel": "Le canal doit être un entier exact entre 0 et 31.",
         "invalid_channel_rps": "Un interrupteur RPS n'accepte que le canal 0 ou 1.",
         "invalid_sender_id": "L'ID émetteur doit être 4 octets hex, ex. 05:9F:89:34.",
-        "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
+        "sender_id_collision": "Cet ID émetteur est déjà utilisé par une autre lumière, un autre acteur climatique, un module Eltako ou un interrupteur émulé RPS. Chacun a besoin d'une identité virtuelle distincte ; la valeur suggérée ci-dessus est libre.",
         "invalid_exact_integer": "La valeur doit être un entier exact dans les limites affichées.",
         "invalid_number": "La valeur doit être un nombre fini dans les limites affichées.",
         "invalid_temperature_range": "La température minimale doit être inférieure à la température maximale.",
@@ -746,6 +770,9 @@
       },
       "climate_teach_in_actor_switch": {
         "name": "Appairer l'entrée rocker climatique"
+      },
+      "eltako_teach_in": {
+        "name": "Appairer le module"
       }
     },
     "event": {
@@ -1033,6 +1060,14 @@
     "reload": {
       "name": "Recharger les plateformes YAML EnOcean",
       "description": "Recharge les plateformes EnOcean configurées en YAML depuis la configuration actuelle."
+    },
+    "eltako_switch_teach_in": {
+      "name": "Envoyer l'apprentissage du relais Eltako",
+      "description": "Envoie le télégramme d'apprentissage Eltako A5-38-08 avec l'ID d'émission du relais sélectionné. Mettez d'abord le relais en mode apprentissage."
+    },
+    "eltako_cover_teach_in": {
+      "name": "Envoyer l'apprentissage du volet Eltako",
+      "description": "Envoie le télégramme d'apprentissage Eltako de commande par temps de course avec l'ID d'émission du volet sélectionné. Mettez d'abord le module en mode apprentissage."
     }
   },
   "device_automation": {
@@ -1086,6 +1121,12 @@
     },
     "pilot_wire_readback_timeout": {
       "message": "La commande fil pilote pour {name} a été envoyée, mais aucune réponse de mode valide n'est arrivée sous 300 ms. Le mode affiché n'a pas changé. Vérifiez l'actionneur et réessayez."
+    },
+    "cover_position_unknown": {
+      "message": "La position de {name} n'est pas encore connue. Ouvrez-le ou fermez-le complètement une fois, puis réessayez."
+    },
+    "cover_moving": {
+      "message": "{name} est en mouvement. Arrêtez-le ou attendez la fin de la course, puis réessayez."
     }
   },
   "issues": {

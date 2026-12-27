@@ -154,6 +154,12 @@
         "keep": "Behouden/opslaan zonder bewezen inbedrijfstelling",
         "delete": "Inbedrijfstelling annuleren"
       }
+    },
+    "cover_type": {
+      "options": {
+        "d2_05_00": "D2-05-00 (meldt zijn positie)",
+        "eltako": "Eltako FSB61, FSB71, FJ62 (geschatte positie)"
+      }
     }
   },
   "options": {
@@ -419,12 +425,21 @@
           "max_temp": "Maximumtemperatuur",
           "min_temp": "Minimumtemperatuur",
           "range_from": "Begin van het ruwe bereik",
-          "range_to": "Einde van het ruwe bereik"
+          "range_to": "Einde van het ruwe bereik",
+          "cover_type": "Type rolluik",
+          "time_opens": "Openingstijd",
+          "time_closes": "Sluitingstijd",
+          "time_tilts": "Draaitijd van de lamellen"
         },
         "data_description": {
           "device_class": "Wat het apparaat detecteert of meet: dit bepaalt het pictogram en de woorden. Laat leeg voor een wandschakelaar of een afstandsbediening.",
           "channel": "Uitgang van de module, geteld vanaf 0: 0 is de eerste uitgang, 1 de tweede. Laat 0 staan voor een module met één uitgang.",
-          "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd."
+          "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd. eltako is voor een Eltako-radiorelais (FSR61, FR62...).",
+          "sender_id": "Alleen Eltako: de ID waarmee Home Assistant zendt. De voorgestelde waarde is vrij; de actor leert die met de inleerknop op de apparaatpagina.",
+          "cover_type": "Eltako-actoren hebben geen positiesensor: Home Assistant schat de positie op basis van de looptijden hieronder.",
+          "time_opens": "Alleen Eltako: gemeten tijd van volledig gesloten tot volledig open.",
+          "time_closes": "Alleen Eltako: gemeten tijd van volledig open tot volledig gesloten.",
+          "time_tilts": "Alleen Eltako-jaloezieën: tijd voor een volledige draai van de lamellen. Laat leeg voor een rolluik."
         }
       },
       "import_yaml": {
@@ -551,7 +566,7 @@
       "invalid_channel_rps": "RPS-schakelaars ondersteunen alleen kanaal 0 of 1.",
       "invalid_channel": "Het kanaal moet een exact geheel getal tussen 0 en 31 zijn.",
       "invalid_sender_id": "De zender-ID moet uit 4 hex-bytes bestaan, bijv. 05:9F:89:34.",
-      "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
+      "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor, Eltako-actor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
       "invalid_qr_code": "Dit is geen EnOcean-ID. Typ acht tekens in vier paren, bijvoorbeeld 05:8F:22:33 (cijfers en de letters A tot F), of plak de volledige tekst van de EnOcean-QR-code op het etiket. Een langere ID (48 bits) wordt niet ondersteund.",
       "invalid_ute_target": "Voer de exacte vier-byte EURID van de module in als AA:BB:CC:DD of een ondersteund inbedrijfstellingslabel.",
       "ute_not_ready": "Bevestig dat u de lokale PRESS-reeks start zodra de ontvanger actief is.",
@@ -654,12 +669,21 @@
             "max_temp": "Maximumtemperatuur",
             "min_temp": "Minimumtemperatuur",
             "range_from": "Begin van het ruwe bereik",
-            "range_to": "Einde van het ruwe bereik"
+            "range_to": "Einde van het ruwe bereik",
+            "cover_type": "Type rolluik",
+            "time_opens": "Openingstijd",
+            "time_closes": "Sluitingstijd",
+            "time_tilts": "Draaitijd van de lamellen"
           },
           "data_description": {
             "device_class": "Wat het apparaat detecteert of meet: dit bepaalt het pictogram en de woorden. Laat leeg voor een wandschakelaar of een afstandsbediening.",
             "channel": "Uitgang van de module, geteld vanaf 0: 0 is de eerste uitgang, 1 de tweede. Laat 0 staan voor een module met één uitgang.",
-            "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd."
+            "switch_type": "Laat default staan voor een relais of een stekker: Home Assistant stuurt die rechtstreeks aan (D2-01). RPS bootst een wandschakelaar na, voor een module die zo is ingeleerd. eltako is voor een Eltako-radiorelais (FSR61, FR62...).",
+            "sender_id": "Alleen Eltako: de ID waarmee Home Assistant zendt. De voorgestelde waarde is vrij; de actor leert die met de inleerknop op de apparaatpagina.",
+            "cover_type": "Eltako-actoren hebben geen positiesensor: Home Assistant schat de positie op basis van de looptijden hieronder.",
+            "time_opens": "Alleen Eltako: gemeten tijd van volledig gesloten tot volledig open.",
+            "time_closes": "Alleen Eltako: gemeten tijd van volledig open tot volledig gesloten.",
+            "time_tilts": "Alleen Eltako-jaloezieën: tijd voor een volledige draai van de lamellen. Laat leeg voor een rolluik."
           }
         },
         "reconfigure": {
@@ -686,7 +710,7 @@
         "invalid_channel": "Het kanaal moet een exact geheel getal tussen 0 en 31 zijn.",
         "invalid_channel_rps": "RPS-schakelaars ondersteunen alleen kanaal 0 of 1.",
         "invalid_sender_id": "De zender-ID moet uit 4 hex-bytes bestaan, bijv. 05:9F:89:34.",
-        "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
+        "sender_id_collision": "Deze zender-ID wordt al gebruikt door een andere lamp, klimaatactor, Eltako-actor of RPS-geëmuleerde schakelaar. Elk heeft een eigen virtuele identiteit nodig; de hierboven voorgestelde waarde is vrij.",
         "invalid_exact_integer": "De waarde moet een exact geheel getal binnen de getoonde grenzen zijn.",
         "invalid_number": "De waarde moet een eindig getal binnen de getoonde grenzen zijn.",
         "invalid_temperature_range": "De minimumtemperatuur moet lager zijn dan de maximumtemperatuur.",
@@ -746,6 +770,9 @@
       },
       "climate_teach_in_actor_switch": {
         "name": "Klimaat-drukknopingang inleren"
+      },
+      "eltako_teach_in": {
+        "name": "Actor inleren"
       }
     },
     "event": {
@@ -1033,6 +1060,14 @@
     "reload": {
       "name": "EnOcean-YAML-platforms herladen",
       "description": "Herlaadt de via YAML geconfigureerde EnOcean-platforms vanuit de huidige configuratie."
+    },
+    "eltako_switch_teach_in": {
+      "name": "Eltako-relais-inleren verzenden",
+      "description": "Verzendt het Eltako A5-38-08-inleertelegram met de zender-ID van het geselecteerde relais. Zet het relais eerst in de inleermodus."
+    },
+    "eltako_cover_teach_in": {
+      "name": "Eltako-rolluik-inleren verzenden",
+      "description": "Verzendt het Eltako-inleertelegram voor looptijdcommando's met de zender-ID van het geselecteerde rolluik. Zet de actor eerst in de inleermodus."
     }
   },
   "device_automation": {
@@ -1086,6 +1121,12 @@
     },
     "pilot_wire_readback_timeout": {
       "message": "Het pilotdraadcommando voor {name} is verzonden, maar er kwam binnen 300 ms geen geldige modusrespons. De weergegeven modus is niet gewijzigd. Controleer de actuator en probeer opnieuw."
+    },
+    "cover_position_unknown": {
+      "message": "De positie van {name} is nog niet bekend. Open of sluit hem één keer volledig en probeer het opnieuw."
+    },
+    "cover_moving": {
+      "message": "{name} beweegt. Stop hem of wacht op het einde van de beweging en probeer het opnieuw."
     }
   },
   "issues": {

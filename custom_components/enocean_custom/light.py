@@ -32,6 +32,7 @@ from .device_rows import (
     async_connect_subentry_setup,
     rows_by_subentry,
 )
+from .eltako import relay_teach_in
 from .enocean_library.protocol.constants import RORG
 from .enocean_library.protocol.d2 import parse_d2_01_actuator_status
 from .enocean_library.utils import to_hex_string
@@ -47,9 +48,6 @@ PARALLEL_UPDATES = 0
 CONF_CHANNEL = "channel"
 CONF_SENDER_ID = "sender_id"
 DEFAULT_NAME = "EnOcean Light"
-
-# A5-38-08, 4BS teach-in variation 2, Eltako manufacturer identifier 0x00D.
-_A5_38_08_ELTAKO_TEACH_IN = (0xE0, 0x40, 0x0D, 0x80)
 
 PLATFORM_SCHEMA = LIGHT_PLATFORM_SCHEMA.extend(
     {
@@ -244,12 +242,7 @@ class EnOceanLight(EnOceanEntity, LightEntity):
                 translation_key="light_sender_missing",
                 translation_placeholders={"name": self.dev_name},
             )
-        data = [
-            RORG.BS4,
-            *_A5_38_08_ELTAKO_TEACH_IN,
-            *self._sender_id,
-            0x00,
-        ]
+        data = relay_teach_in(self._sender_id)
         if not self.send_command(data, build_radio_optional(), 0x01):
             raise HomeAssistantError(
                 translation_domain=DOMAIN,

@@ -46,13 +46,17 @@ from .identity import (
     D2_14_30_EEP,
     GATEWAY_KEY_CONNECTED,
     GENERIC_SENSOR_DEVICE_CLASS,
+    PUSH_BUTTON_EEP,
+    SINGLE_INPUT_EEP,
     SMOKE_EEP,
+    WATER_LEAK_EEP,
     a514_contact_unique_id,
     binary_sensor_unique_id,
     device_names_by_sender,
     generic_field_key,
     row_names_the_device,
     sensor_unique_id,
+    single_input_battery_unique_id,
     smoke_battery_low_unique_id,
 )
 from .learn import register_known_id
@@ -233,7 +237,74 @@ def _entities_for_row(row: dict) -> list[EnOceanEntity]:
                 row["id"], row["name"], D2_14_30_BINARY_SUFFIXES[1], "maintenance_due"
             ),
         ]
+    if eep == SINGLE_INPUT_EEP:
+        return [
+            EnOceanSingleInputContact(row["id"], row["name"], row["device_class"]),
+            EnOceanSingleInputBatteryLow(row["id"], row["name"]),
+        ]
+    if eep == WATER_LEAK_EEP:
+        return [EnOceanWaterLeak(row["id"], row["name"], row["device_class"])]
+    if eep == PUSH_BUTTON_EEP:
+        return [EnOceanPushButton(row["id"], row["name"], row["device_class"])]
     return [EnOceanBinarySensor(row["id"], row["name"], row["device_class"])]
+
+
+def decode_a5_30_01(packet) -> tuple[bool, bool] | None:
+    """Return ``(contact open, battery low)`` of an A5-30-01 data telegram.
+
+    EEP 2.6.8: DB2 0..120 battery low, 121..255 OK; DB1 0..195 contact closed,
+    196..255 open; DB0 bit 3 is 0 in a teach-in telegram, which is ignored.
+    """
+    data = getattr(packet, "data", None) or ()
+    if len(data) != 10 or data[0] != RORG.BS4 or not data[4] & 0x08:
+        return None
+    return data[3] >= 196, data[2] <= 120
+
+
+class EnOceanSingleInputContact(EnOceanEntity, BinarySensorEntity):
+    """A5-30-01 contact, on when open like every contact of this integration."""
+
+    def __init__(
+        self,
+        dev_id: list[int],
+        dev_name: str,
+        device_class: BinarySensorDeviceClass | str | None,
+    ) -> None:
+        """Keep the row's historical identity."""
+        super().__init__(dev_id, dev_name)
+        self._attr_name = dev_name
+        self._attr_device_class = device_class
+        self._attr_unique_id = binary_sensor_unique_id(dev_id, device_class)
+
+    @override
+    def value_changed(self, packet) -> None:
+        """Apply the contact state."""
+        if (decoded := decode_a5_30_01(packet)) is None:
+            return
+        self._attr_is_on = decoded[0]
+        self.schedule_update_ha_state()
+
+
+class EnOceanSingleInputBatteryLow(EnOceanEntity, BinarySensorEntity):
+    """A5-30-01 low-battery companion (on = battery low)."""
+
+    _attr_device_class = BinarySensorDeviceClass.BATTERY
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_translation_key = "smoke_battery_low"
+
+    def __init__(self, dev_id: list[int], dev_name: str) -> None:
+        """Bind the companion to the contact's sender."""
+        super().__init__(dev_id, dev_name)
+        self._attr_unique_id = single_input_battery_unique_id(dev_id)
+
+    @override
+    def value_changed(self, packet) -> None:
+        """Apply the battery state."""
+        if (decoded := decode_a5_30_01(packet)) is None:
+            return
+        self._attr_is_on = decoded[1]
+        self.schedule_update_ha_state()
 
 
 class EnOceanD21430SmokeAlarm(EnOceanEntity, BinarySensorEntity):
@@ -464,6 +535,10 @@ class EnOceanBinarySensor(EnOceanEntity, BinarySensorEntity):
             )
         )
 
+    def _pushed(self, packet) -> int | None:
+        """Return press (1) or release (0) from the RPS status bits T21/NU."""
+        return {3: 1, 2: 0}.get(packet.status >> 4)
+
     @override
     def value_changed(self, packet) -> None:
         """Decode supported RPS rocker and D5-00-01 contact telegrams."""
@@ -480,8 +555,7 @@ class EnOceanBinarySensor(EnOceanEntity, BinarySensorEntity):
             return
 
         status = packet.status
-        message_kind = status >> 4
-        pushed = 1 if message_kind == 3 else 0 if message_kind == 2 else None
+        pushed = self._pushed(packet)
         self.repeated_telegram = status & 0x0F
 
         if (
@@ -540,3 +614,36 @@ class EnOceanA514Contact(EnOceanEntity, BinarySensorEntity):
             return
         self._attr_is_on = bool(data_bytes[3] & 0x01)
         self.schedule_update_ha_state()
+
+
+class EnOceanPushButton(EnOceanBinarySensor):
+    """F6-01-01 push button: DB0 bit 4 is the state, the status bits say nothing."""
+
+    @override
+    def _pushed(self, packet) -> int | None:
+        """Return press or release from the data byte (EEP 2.6.8, F6-01-01)."""
+        return {0x10: 1, 0x00: 0}.get(packet.data[1])
+
+
+class EnOceanWaterLeak(EnOceanBinarySensor):
+    """F6-05-01 leak sensor: 0x11 is the only documented value.
+
+    Status 0x30 means water (EEP 2.6.8). Eltako documents status 0x20 as "no
+    water" for its FWS81; both are the press/release bits of the parent class.
+    """
+
+    def __init__(
+        self,
+        dev_id: list[int],
+        dev_name: str,
+        device_class: BinarySensorDeviceClass | str | None,
+    ) -> None:
+        """Show moisture unless the row chose another class; identity unchanged."""
+        super().__init__(dev_id, dev_name, device_class)
+        self._attr_device_class = device_class or BinarySensorDeviceClass.MOISTURE
+
+    @override
+    def value_changed(self, packet) -> None:
+        """Ignore anything but the documented value."""
+        if packet.rorg == RORG.RPS and len(packet.data) == 7 and packet.data[1] == 0x11:
+            super().value_changed(packet)

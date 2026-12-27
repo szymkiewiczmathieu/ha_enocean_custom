@@ -258,6 +258,109 @@
         "Kieback & Peter MD15-FTL product documentation"
       ],
       "notes": "The MD15 family is configurable (A5-20-01, A5-10-10 or D5-00-01 depending on setup); A5-20-01 is the documented default, not a hardware certainty for every unit. A5-20-01 is an experimental, disabled-by-default climate strategy pending hardware validation; not yet selectable from this picker."
+    },
+    "eltako_fsr61": {
+      "manufacturer": "Eltako",
+      "model": "FSR61 (radio relay)",
+      "eep": "A5-38-08",
+      "platforms": [
+        "switch"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T, pp. T-15 and T-17"
+      ],
+      "notes": "Not tested on real hardware. Add it as a switch of type eltako, with the relay's own ID; then put the relay in learning mode and press the teach-in button of the device page. The state only follows the relay's confirmation telegrams, which must be enabled on the relay."
+    },
+    "eltako_fr62": {
+      "manufacturer": "Eltako",
+      "model": "FR62 (radio relay)",
+      "eep": "A5-38-08",
+      "platforms": [
+        "switch"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T, pp. T-16 and T-17"
+      ],
+      "notes": "Not tested on real hardware. Add it as a switch of type eltako, with the relay's own ID; then put the relay in learning mode and press the teach-in button of the device page. The state only follows the relay's confirmation telegrams, which must be enabled on the relay."
+    },
+    "eltako_fsb61": {
+      "manufacturer": "Eltako",
+      "model": "FSB61 (radio cover actuator)",
+      "eep": "A5-3F-7F",
+      "platforms": [
+        "cover"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T, pp. T-15 and T-17"
+      ],
+      "notes": "Not tested on real hardware. Add it as a cover of type eltako, with the actuator's own ID and the measured run times; then put the actuator in learning mode and press the teach-in button of the device page. The position is an estimate and needs the actuator's confirmation telegrams."
+    },
+    "eltako_fsb71": {
+      "manufacturer": "Eltako",
+      "model": "FSB71 (radio cover actuator)",
+      "eep": "A5-3F-7F",
+      "platforms": [
+        "cover"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T, pp. T-15 and T-17"
+      ],
+      "notes": "Not tested on real hardware. Add it as a cover of type eltako, with the actuator's own ID and the measured run times; then put the actuator in learning mode and press the teach-in button of the device page. The position is an estimate and needs the actuator's confirmation telegrams."
+    },
+    "eltako_fj62": {
+      "manufacturer": "Eltako",
+      "model": "FJ62 (radio cover actuator)",
+      "eep": "A5-3F-7F",
+      "platforms": [
+        "cover"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "4bs",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T, pp. T-16 and T-17"
+      ],
+      "notes": "Not tested on real hardware. Add it as a cover of type eltako, with the actuator's own ID and the measured run times; then put the actuator in learning mode and press the teach-in button of the device page. The position is an estimate and needs the actuator's confirmation telegrams."
+    },
+    "eltako_fws81": {
+      "manufacturer": "Eltako",
+      "model": "FWS81 (water leak sensor)",
+      "eep": "F6-05-01",
+      "platforms": [
+        "binary_sensor"
+      ],
+      "channels": [
+        0
+      ],
+      "teach_in": "none",
+      "support": "manual",
+      "evidence": [
+        "Eltako, 'Inhalte der Eltako-Funktelegramme', main catalogue chapter T",
+        "EnOcean Equipment Profiles 2.6.8, F6-05-01"
+      ],
+      "notes": "Not tested on real hardware. RPS carries no EEP, so the profile is always chosen by hand."
     }
   }
 }

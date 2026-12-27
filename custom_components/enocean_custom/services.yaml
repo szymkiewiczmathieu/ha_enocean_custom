@@ -85,6 +85,22 @@ ubiwizz_set_repeater:
             - "1"
             - "2"
 
+eltako_switch_teach_in:
+  name: Send Eltako relay teach-in
+  description: Send the Eltako A5-38-08 teach-in telegram with the selected relay's sender ID. Put the relay in learning mode first.
+  target:
+    entity:
+      domain: switch
+      integration: enocean_custom
+
+eltako_cover_teach_in:
+  name: Send Eltako cover teach-in
+  description: Send the Eltako run-time drive teach-in telegram with the selected cover's sender ID. Put the actuator in learning mode first.
+  target:
+    entity:
+      domain: cover
+      integration: enocean_custom
+
 send_teach_in:
   name: Send dimmer teach-in
   description: Send an A5-38-08 4BS teach-in telegram using the selected light entity's sender ID.

@@ -26,7 +26,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.typing import ConfigType, DiscoveryInfoType
 
-from .const import DOMAIN, EVENT_NO_FEEDBACK, LOGGER, SERVICE_UBIWIZZ_SET_REPEATER
+from .const import (
+    DOMAIN,
+    EVENT_NO_FEEDBACK,
+    LOGGER,
+    SERVICE_ELTAKO_SWITCH_TEACH_IN,
+    SERVICE_UBIWIZZ_SET_REPEATER,
+)
 from .d2_01 import (
     CONF_D2_01_FEEDBACK_CHECK,
     POST_COMMAND_READ_DELAY_SECONDS,
@@ -42,6 +48,8 @@ from .device_rows import (
     rows_by_subentry,
     sender_identifier,
 )
+from .eltako import ELTAKO_TYPE
+from .eltako_entities import EnOceanEltakoSwitch
 from .enocean_library.protocol.constants import RORG
 from .enocean_library.protocol.d2 import parse_d2_01_actuator_status
 from .enocean_library.utils import combine_hex, to_hex_string
@@ -172,6 +180,18 @@ async def async_setup_platform(
     _async_register_ubiwizz_repeater_service()
 
 
+def _async_register_eltako_teach_in_service() -> None:
+    """Register the teach-in action behind the Eltako device-page button."""
+    try:
+        platform = entity_platform.async_get_current_platform()
+    except RuntimeError:
+        # Direct unit calls have no active EntityPlatform.
+        return
+    platform.async_register_entity_service(
+        SERVICE_ELTAKO_SWITCH_TEACH_IN, {}, "async_eltako_teach_in"
+    )
+
+
 def _async_register_ubiwizz_repeater_service() -> None:
     """Publish the explicit, entity-scoped Ubiwizz repeater write action."""
     try:
@@ -191,7 +211,7 @@ def _async_register_ubiwizz_repeater_service() -> None:
 
 def _switch_entities(
     rows: list[dict], *, feedback_check: bool = False, measurement_read: bool = False
-) -> list[EnOceanSwitch]:
+) -> list[EnOceanSwitch | EnOceanEltakoSwitch]:
     """Build the switches of one group of rows (legacy list or one subentry).
 
     The actuator profile is read from the row only. It is never inferred from
@@ -217,20 +237,24 @@ def _switch_entities(
         if row["platform"] != "switch":
             continue
         switch_type = row.get("switch_type") or "default"
-        entity = EnOceanSwitch(
-            row["id"],
-            row["name"],
-            row["channel"],
-            switch_type,
-            (row.get("radio_metadata") or {}).get("eep"),
-            row.get(CONF_ACTUATOR_PROFILE),
-            feedback_check=feedback_check,
-            measurement_target=(
-                measured.get((combine_hex(row["id"]), row["channel"]))
-                if switch_type == "default"
-                else None
-            ),
-        ).set_radio_metadata(row.get("radio_metadata"))
+        if switch_type == ELTAKO_TYPE:
+            entity = EnOceanEltakoSwitch(row["id"], row["name"], row["sender_id"])
+        else:
+            entity = EnOceanSwitch(
+                row["id"],
+                row["name"],
+                row["channel"],
+                switch_type,
+                (row.get("radio_metadata") or {}).get("eep"),
+                row.get(CONF_ACTUATOR_PROFILE),
+                feedback_check=feedback_check,
+                measurement_target=(
+                    measured.get((combine_hex(row["id"]), row["channel"]))
+                    if switch_type == "default"
+                    else None
+                ),
+            )
+        entity.set_radio_metadata(row.get("radio_metadata"))
         if row_names_the_device(row, names_by_sender):
             # Bronze has-entity-name: Home Assistant then renders this
             # entity's name as the device's own name, the exact string
@@ -253,7 +277,7 @@ async def async_setup_entry(
     # read here stay true for as long as these entities live.
     measurement_read = measurement_poll_minutes(options) > 0
 
-    def build(rows: list[dict]) -> list[EnOceanSwitch]:
+    def build(rows: list[dict]) -> list[EnOceanSwitch | EnOceanEltakoSwitch]:
         return _switch_entities(
             rows, feedback_check=feedback_check, measurement_read=measurement_read
         )
@@ -262,6 +286,7 @@ async def async_setup_entry(
         add_entities_for_group(async_add_entities, build(rows), subentry_id, rows)
     async_connect_subentry_setup(hass, entry, async_add_entities, build)
     _async_register_ubiwizz_repeater_service()
+    _async_register_eltako_teach_in_service()
 
 
 class EnOceanSwitch(EnOceanEntity, SwitchEntity):
